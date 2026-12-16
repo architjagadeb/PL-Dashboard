@@ -405,7 +405,7 @@ The system must support relevant performance statistics, subject to source avail
 
 The system must retain historical performance information associated with the relevant player and time period.
 
-Historical grain (decided in Phase 1, see docs/data/ANALYTICAL_FEASIBILITY.md section 6):
+Historical grain (decided in Phase 1, see docs/data/ANALYTICAL_FEASIBILITY.md section 4.4):
 
 - Per player per match from season 2026/27 onwards, captured by PL-Dashboard and kept permanently.
 - Per player per season for 2025/26 and earlier, as provided by the FPL API (totals only, with no club or position).
