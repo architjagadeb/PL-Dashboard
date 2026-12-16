@@ -208,7 +208,7 @@ These contracts work whether similarity is precomputed or computed per request (
 | Item | Defined or written by | Persisted in | Read by |
 |---|---|---|---|
 | Capture run metadata (manifest: requests, failures, skips, labels) | S1 | S2 | C1, C3 |
-| **Ingestion run records** (source run ID, timing, outcome, errors, latest final gameweek) | **C3** | C4. **Failed runs are recorded outside the data commit.** | C8 (FR-61, FR-62, FR-68) |
+| **Ingestion run records** (source run ID, timing, outcome, errors, validation warnings such as per-90 mismatches, latest final gameweek) | **C3** | C4. **Failed runs are recorded outside the data commit.** | C8 (FR-61, FR-62, FR-68) |
 | Provider lifecycle signal and original status | **C1** (FPL mapping) | C4, with the status kept as received | C3 |
 | **Lifecycle rules and transitions** (reversible) | **C3** (general: AC-125, AC-131) | C4 **lifecycle history**: each transition, with the run that caused it | C8, C5 |
 | Metric definitions | **C5** | S3 | C5, T1 |
@@ -253,7 +253,11 @@ Ingestion accepts data by category, not by endpoint label alone.
 6. **Player match statistics and past-season totals:** taken only from `element-summary` files labelled `final`, or established as final under D4. Each history row's gameweek must also be `data_checked` in the same run's bootstrap.
 7. **Bootstrap statistical fields are never stored as authoritative.** They are used only for validation:
    - **Additive equality checks apply only to additive season statistics:** the 26 statistics whose bootstrap season totals equal the sum of the player's match rows (DATA_DICTIONARY 2.2). If the sum of final match rows does not equal the bootstrap total, the run is rejected.
-   - **Per-90 values** are recalculated through C5 from the final match rows. They are compared with the bootstrap `*_per_90` fields where the definitions and inputs allow it: for example, not for players with 0 minutes. Whether a per-90 mismatch rejects the run or is only recorded is still open (section 12.2).
+   - **Per-90 values** are recalculated by C5 from the underlying data. They are compared with the bootstrap `*_per_90` fields only where the metric and its inputs make a valid comparison possible. **A mismatch is a diagnostic warning, not a reason to reject the run** (decided 2026-12-17):
+     - each warning records the player, metric, expected value (C5), observed value (FPL), difference and reason;
+     - undefined cases, such as players with 0 minutes, are excluded from comparison;
+     - missing or unrecorded inputs are kept distinct from zero and are never compared as 0;
+     - comparison tolerances are defined during C5 metric design, not here.
    - **Ranks, form, points per game, FPL points, value fields and other provider-derived values** are not subjected to additive equality checks, and are never authoritative.
 8. **FPL game fields** (price, transfers, expected points, chips, game settings) are not ingested. No requirement uses them.
 9. **A run containing any `provisional`-labelled file is rejected entirely.** Ingesting only its reference data would be a partial ingestion, which D2 rules out.
@@ -338,7 +342,7 @@ This run satisfies D4.
 
 1. **Bootstrap statistics:** whether they can be provisional can't be observed in the archive. D1 avoids depending on the answer.
 2. **Finality is checked at the start of a run.** Both versions of the capture script record `data_checked` from the bootstrap fetched first. The D1.7 additive check catches a mid-run change that alters totals, but not every possible change.
-3. **Per-90 mismatches (D1.7):** whether a mismatch rejects the run or is only recorded is not decided.
+3. **Per-90 mismatches (D1.7):** **Resolved 2026-12-17.** They are diagnostic warnings, not ingestion blockers. Tolerances are still to be defined in C5 metric design (section 13).
 4. **`event/{gw}/live`:** it is required for completeness (D2.6). Whether C4 stores it or only uses it as a cross-check is a Phase 3 question. How double gameweeks are represented is unverified.
 5. **`finished_provisional`:** its meaning is unverified (DATA_SOURCE_ANALYSIS 10, question 3). Fixture results depend on gameweek-level `data_checked` instead.
 6. **Lifecycle updates happen only with complete final runs.** A status change in a rejected run waits for the next accepted run.
@@ -353,6 +357,7 @@ This run satisfies D4.
 | The store must support atomic commits of one ingestion unit, with full rollback on failure | Phase 3 | Section 10; NFR-05, NFR-07, FR-63 |
 | The schema must hold lifecycle history, the original provider status, provider-ID mappings, ingestion run records and "not recorded" values | Phase 3 | Sections 8 and 9; NFR-09, NFR-12, AC-125, AC-131 |
 | C1 must read v1 and v2 manifests | Phase 4 | D4 |
+| Per-90 comparison tolerances must be defined as part of C5 metric design | C5 metric design | D1.7 |
 | Ingestion must implement D1–D3 as validation rules | Phase 4 | Section 11 |
 | T1 must reuse the C5 and C6 code | Phase 5 | Section 5, rule 5 |
 
