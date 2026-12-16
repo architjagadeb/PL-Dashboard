@@ -131,7 +131,7 @@ The user should receive consistent and validated information, with visibility in
 |---|---|---|
 | FR-20 | The system shall allow a user to select a player for similarity analysis. | P0 |
 | FR-21 | The system shall identify eligible comparison candidates. | P0 |
-| FR-22 | The system shall support position-aware comparisons where the data supports them. | P0 |
+| FR-22 | The system shall support position-aware comparisons using the provider's position groups (FPL: GKP, DEF, MID, FWD). | P0 |
 | FR-23 | The system shall calculate similarity using an approved statistical methodology. | P0 |
 | FR-24 | The system shall rank eligible candidates by calculated similarity. | P0 |
 | FR-25 | The system shall display the leading similarity results. | P0 |
@@ -140,7 +140,7 @@ The user should receive consistent and validated information, with visibility in
 | FR-28 | The system shall exclude players who do not meet the configured minimum playing-time threshold from recommendations. | P0 |
 | FR-29 | The system shall not exclude otherwise searchable players from the general player directory solely because of insufficient playing time. | P0 |
 | FR-30 | The system shall communicate when insufficient data prevents reliable similarity analysis. | P0 |
-| FR-67 | The similarity methodology shall be evaluated before release, separately by position group: (a) Jaccard overlap of each player's top-10 matches between odd and even gameweeks, using a documented minimum-minutes rule for each half; (b) the same measure for a baseline that picks the nearest players on ICT index per 90 within the same position; (c) the overlap expected from random selection. | P0 |
+| FR-67 | The similarity methodology shall be evaluated before release, separately by position group: (a) Jaccard overlap of each player's top-10 matches (top-5 for GKP and FWD, whose pools are too small for top-10) between odd and even gameweeks, using a documented minimum-minutes rule for each half; (b) the same measure for a baseline that picks the nearest players on ICT index per 90 within the same position; (c) the overlap expected from random selection. | P0 |
 
 Stability does not prove footballing similarity. A sample of results must also be reviewed by a person with football knowledge.
 
@@ -372,6 +372,7 @@ The following rules define important application behavior.
 | BR-08 | Similarity scores represent statistical resemblance, not the probability of recruitment success or player interchangeability. |
 | BR-09 | Derived statistics must use documented formulas and consistent definitions. |
 | BR-10 | V1 shortlists are browser-local and do not require user authentication. |
+| BR-11 | V1 is built and run for private and personal use only. FPL data, raw or stored, is not published, shared or deployed publicly. Revisit before Phase 9 (see docs/data/DATA_SOURCE_ANALYSIS.md section 7). |
 
 ---
 
@@ -404,7 +405,12 @@ The system must support relevant performance statistics, subject to source avail
 
 The system must retain historical performance information associated with the relevant player and time period.
 
-The exact data grain, historical coverage and retention approach will be finalized during data research and database design.
+Historical grain (decided in Phase 1, see docs/data/ANALYTICAL_FEASIBILITY.md section 6):
+
+- Per player per match from season 2026/27 onwards, captured by PL-Dashboard and kept permanently.
+- Per player per season for 2025/26 and earlier, as provided by the FPL API (totals only, with no club or position).
+
+The retention approach will be finalized during database design.
 
 ## 6.4 Derived Data
 
