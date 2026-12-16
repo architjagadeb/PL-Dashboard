@@ -212,7 +212,7 @@ Then missing values shall be handled consistently according to the documented so
 
 ## US-07: Combine and Reset Filters
 
-**Related Requirements:** FR-07, FR-37  
+**Related Requirements:** FR-07, FR-71  
 **Priority:** P0
 
 ### AC-020: Apply Multiple Filters
@@ -324,7 +324,7 @@ Then the system shall display the percentile as unavailable rather than producin
 
 ## US-11: Understand Missing Statistics
 
-**Related Requirements:** FR-18, FR-19  
+**Related Requirements:** FR-18, FR-19, FR-49  
 **Priority:** P0
 
 ### AC-033: Distinguish Zero from Missing
@@ -739,7 +739,7 @@ Then the system shall communicate that the information is unavailable.
 
 ## US-28: Preserve Historical Performance
 
-**Related Requirements:** FR-45, FR-50  
+**Related Requirements:** FR-45, FR-46, FR-50, FR-60  
 **Priority:** P0
 
 ### AC-081: Retain Previous Observations
@@ -862,7 +862,7 @@ Then the system shall prevent duplicate entries.
 
 ## US-33: Automatically Update Player Data
 
-**Related Requirements:** FR-57, FR-59, FR-64  
+**Related Requirements:** FR-57, FR-59, FR-64, FR-65  
 **Priority:** P0
 
 ### AC-095: Retrieve Source Data
@@ -888,6 +888,12 @@ Then the system shall update the corresponding records without creating unintend
 Given that the same source data is ingested multiple times,  
 When subsequent ingestion runs execute,  
 Then the database shall remain consistent and free from unintended duplicate records.
+
+### AC-130: Run Updates Automatically
+
+Given that a gameweek has been finalised,  
+When the scheduled update runs,  
+Then the data shall be updated with no manual step.
 
 ---
 
@@ -981,7 +987,7 @@ Then relevant diagnostic information shall be available for investigation.
 ## US-37: Support Future Data Providers
 
 **Related Requirements:** FR-66  
-**Priority:** P1
+**Priority:** P0
 
 ### AC-110: Separate Provider Integration
 
@@ -1067,11 +1073,15 @@ These criteria apply to multiple user stories and system components.
 
 ### AC-112: Handle Unexpected Errors
 
+**Related Requirements:** NFR-08
+
 Given that an unexpected application error occurs,  
 When the affected operation is executed,  
 Then the system shall handle the error without exposing sensitive implementation details or crashing unrelated functionality.
 
 ### AC-113: Preserve Data Integrity
+
+**Related Requirements:** NFR-10, NFR-14
 
 Given that a database operation modifies stored information,  
 When the operation completes,  
@@ -1081,11 +1091,15 @@ Then all applicable integrity constraints shall remain satisfied.
 
 ### AC-114: Display Loading Feedback
 
+**Related Requirements:** NFR-24
+
 Given that an operation requires processing time,  
 When the operation is in progress,  
 Then the interface shall communicate its loading state.
 
 ### AC-115: Display Empty States
+
+**Related Requirements:** NFR-24, FR-09
 
 Given that an operation produces no results,  
 When the results are displayed,  
@@ -1093,11 +1107,15 @@ Then the interface shall provide a meaningful empty state.
 
 ### AC-116: Display Error Feedback
 
+**Related Requirements:** NFR-24
+
 Given that an operation fails,  
 When the failure is returned to the interface,  
 Then the user shall receive understandable feedback and an appropriate recovery option where possible.
 
 ### AC-117: Provide Responsive Layouts
+
+**Related Requirements:** NFR-25
 
 Given that the application is accessed using a supported screen size,  
 When the interface is displayed,  
@@ -1107,17 +1125,23 @@ Then its core functionality shall remain accessible and usable.
 
 ### AC-118: Reproducible Statistical Calculations
 
+**Related Requirements:** NFR-27
+
 Given that identical input data and calculation configurations are provided,  
 When the same deterministic statistical calculation is executed,  
 Then the result shall be reproducible.
 
 ### AC-119: Consistent Metric Definitions
 
+**Related Requirements:** NFR-13
+
 Given that a statistical metric is displayed in multiple parts of the application,  
 When the metric is retrieved or calculated,  
 Then its definition, unit and calculation methodology shall remain consistent.
 
 ### AC-120: Communicate Data Limitations
+
+**Related Requirements:** NFR-30, FR-30
 
 Given that a feature depends on unavailable or insufficient data,  
 When the user accesses that feature,  

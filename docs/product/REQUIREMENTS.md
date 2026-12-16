@@ -91,6 +91,7 @@ The user should receive consistent and validated information, with visibility in
 | FR-09 | The system shall display an appropriate message when no players match the search criteria. | P0 |
 | FR-10 | The system shall allow users to access an individual player's profile from the directory. | P0 |
 | FR-70 | The system shall provide a landing screen with player search, links to position and club filters, shortlisted players and data status. | P0 |
+| FR-71 | The system shall allow users to remove individual directory filters and reset all directory filters. | P0 |
 
 ### Acceptance Criteria
 

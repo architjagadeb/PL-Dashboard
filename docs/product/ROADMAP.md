@@ -756,6 +756,24 @@ For example:
 - Unit tests can be written alongside implementation.
 - Documentation should be updated throughout development rather than postponed until release.
 
+## 13.2 Requirement Coverage by Phase
+
+This table shows where each P0 requirement is built or verified. A requirement may appear in more than one phase.
+
+| Requirements | Phase or milestone |
+|---|---|
+| FR-66, NFR-08, NFR-15 to NFR-18, NFR-32, NFR-33, NFR-35 | Phase 2 — System Architecture and Technical Design |
+| FR-46, FR-61, FR-62, NFR-09 to NFR-14 | Phase 3 — Database Design and Implementation |
+| FR-45, FR-46, FR-50, FR-57 to FR-66, FR-68 (recording), FR-69, NFR-05 to NFR-08, NFR-14, NFR-40 | Phase 4 — Data Engineering and Ingestion Pipeline |
+| FR-16, FR-20 to FR-26, FR-28 to FR-30, FR-67, NFR-27 to NFR-31 | Phase 5 — Statistical Analysis and Machine Learning |
+| FR-01 to FR-16, FR-18 to FR-26, FR-28 to FR-40, FR-44, FR-49, FR-68 (status retrieval), FR-71 | Phase 6 — Backend Development |
+| FR-01 to FR-16, FR-18 to FR-26, FR-28 to FR-40, FR-44, FR-49, FR-51 to FR-55, FR-68 (display), FR-70, FR-71, NFR-22 to NFR-24, NFR-26, NFR-34 | Phase 7 — Frontend Development |
+| NFR-01, NFR-02, NFR-39 | Phase 8 — Integration and System Testing |
+| FR-65, NFR-32, NFR-33, NFR-38, NFR-40 | Phase 9 — Deployment and Documentation |
+| FR-01, FR-02, FR-57, FR-64 | Milestone M1A: Thin Vertical Slice |
+
+Phase 8 verifies all P0 requirements through its completion criteria. This table lists only the requirements that Phase 8 specifically targets.
+
 ---
 
 # 14. Development and AI Collaboration Strategy

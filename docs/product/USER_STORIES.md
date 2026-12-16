@@ -111,7 +111,7 @@ Primary goals:
 
 ### US-04: Filter Players by Age and Playing Time
 
-**As a** independent scout,  
+**As an** independent scout,  
 **I want** to filter players by age and minutes played,  
 **so that** I can identify candidates who satisfy specific recruitment constraints.
 
@@ -143,7 +143,7 @@ Primary goals:
 **so that** I can explore different candidate groups efficiently.
 
 - Priority: P0
-- Related requirements: FR-07
+- Related requirements: FR-07, FR-71
 
 ---
 
@@ -183,7 +183,7 @@ Primary goals:
 **so that** I do not draw incorrect conclusions from incomplete information.
 
 - Priority: P0
-- Related requirements: FR-18, FR-19
+- Related requirements: FR-18, FR-19, FR-49
 
 ---
 
@@ -191,7 +191,7 @@ Primary goals:
 
 ### US-12: Find Similar Players
 
-**As a** independent scout,  
+**As an** independent scout,  
 **I want** to select a player and discover statistically similar players,  
 **so that** I can identify potential alternatives for recruitment.
 
@@ -227,7 +227,7 @@ Primary goals:
 
 ### US-16: Exclude Insufficiently Played Candidates
 
-**As a** independent scout,  
+**As an** independent scout,  
 **I want** similarity recommendations to exclude players below the approved minimum playing-time threshold,  
 **so that** recommendations are not disproportionately influenced by insufficient samples.
 
@@ -249,7 +249,7 @@ Primary goals:
 
 ### US-18: Define Recruitment Criteria
 
-**As a** independent scout,  
+**As an** independent scout,  
 **I want** to define custom eligibility criteria such as position, age and playing time,  
 **so that** I can identify players who satisfy my recruitment requirements.
 
@@ -258,7 +258,7 @@ Primary goals:
 
 ### US-19: Rank Eligible Candidates
 
-**As a** independent scout,  
+**As an** independent scout,  
 **I want** eligible players to be ranked using selected statistical criteria,  
 **so that** I can prioritize the most relevant candidates.
 
@@ -352,7 +352,7 @@ Primary goals:
 **so that** previous observations remain available for analysis.
 
 - Priority: P0
-- Related requirements: FR-45, FR-50
+- Related requirements: FR-45, FR-46, FR-50, FR-60
 
 ---
 
@@ -387,7 +387,7 @@ Primary goals:
 
 ### US-32: Organize Multiple Shortlists
 
-**As a** independent scout,  
+**As an** independent scout,  
 **I want** to organize players into multiple shortlists,  
 **so that** I can group candidates according to different recruitment projects or requirements.
 
@@ -407,7 +407,7 @@ These stories describe system-level behavior that supports the user experience. 
 **so that** the application can provide current information without manual data entry.
 
 - Priority: P0
-- Related requirements: FR-57, FR-59, FR-64
+- Related requirements: FR-57, FR-59, FR-64, FR-65
 
 ### US-34: Validate Incoming Data
 
@@ -442,7 +442,7 @@ These stories describe system-level behavior that supports the user experience. 
 **I want** provider-specific ingestion logic to remain separate from core application logic,  
 **so that** additional data providers can be integrated in future releases.
 
-- Priority: P1
+- Priority: P0
 - Related requirements: FR-66
 
 ### US-47: Evaluate Similarity Quality
@@ -457,7 +457,7 @@ These stories describe system-level behavior that supports the user experience. 
 **As a** scout, **I want** to see how current the data is, **so that** I can judge whether to rely on it.
 
 - Priority: P0
-- Related requirements: FR-68
+- Related requirements: FR-61, FR-68
 
 ### US-49: Keep Departed Players' History
 
@@ -528,7 +528,7 @@ Related requirements: NFR-15 through NFR-18.
 | Player Comparison | US-21, US-22, US-25 | US-23, US-24 |
 | Performance Monitoring | US-28 | US-26, US-27 |
 | Shortlists | US-29 to US-31 | US-32 |
-| Data Management | US-33 to US-35, US-47 to US-50 | US-36, US-37 |
+| Data Management | US-33 to US-35, US-37, US-47 to US-50 | US-36 |
 
 ---
 
