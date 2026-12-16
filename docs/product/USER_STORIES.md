@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## User Stories
 
-**Version:** 0.1  
+**Version:** 0.2  
 **Status:** Initial Draft  
 **Related Documents:** PRD.md, REQUIREMENTS.md  
 **Product:** PL-Dashboard  
@@ -46,15 +46,15 @@ Each story includes:
 
 # 2. User Personas
 
-### Persona 1: Recruitment Scout
+### Persona 1: Independent Scout / Football Analyst
 
-Responsible for identifying potential transfer targets and evaluating players against recruitment requirements.
+Conducts independent player research and statistical analysis.
 
 Primary goals:
-- Find suitable recruitment candidates.
-- Identify statistical alternatives to existing players.
-- Compare potential targets.
-- Evaluate player performance.
+- Explore player statistics.
+- Investigate performance patterns.
+- Compare players.
+- Maintain lists of interesting players.
 
 ### Persona 2: Talent Identification Scout
 
@@ -66,15 +66,15 @@ Primary goals:
 - Monitor player performance.
 - Compare players within relevant positions.
 
-### Persona 3: Independent Scout / Football Analyst
+### Persona 3: Recruitment Scout (secondary)
 
-Conducts independent player research and statistical analysis.
+Responsible for identifying potential transfer targets and evaluating players against recruitment requirements.
 
 Primary goals:
-- Explore player statistics.
-- Investigate performance patterns.
-- Compare players.
-- Maintain lists of interesting players.
+- Find suitable recruitment candidates.
+- Identify statistical alternatives to existing players.
+- Compare potential targets.
+- Evaluate player performance.
 
 ---
 
@@ -111,7 +111,7 @@ Primary goals:
 
 ### US-04: Filter Players by Age and Playing Time
 
-**As a** recruitment scout,  
+**As a** independent scout,  
 **I want** to filter players by age and minutes played,  
 **so that** I can identify candidates who satisfy specific recruitment constraints.
 
@@ -191,7 +191,7 @@ Primary goals:
 
 ### US-12: Find Similar Players
 
-**As a** recruitment scout,  
+**As a** independent scout,  
 **I want** to select a player and discover statistically similar players,  
 **so that** I can identify potential alternatives for recruitment.
 
@@ -227,7 +227,7 @@ Primary goals:
 
 ### US-16: Exclude Insufficiently Played Candidates
 
-**As a** recruitment scout,  
+**As a** independent scout,  
 **I want** similarity recommendations to exclude players below the approved minimum playing-time threshold,  
 **so that** recommendations are not disproportionately influenced by insufficient samples.
 
@@ -249,7 +249,7 @@ Primary goals:
 
 ### US-18: Define Recruitment Criteria
 
-**As a** recruitment scout,  
+**As a** independent scout,  
 **I want** to define custom eligibility criteria such as position, age and playing time,  
 **so that** I can identify players who satisfy my recruitment requirements.
 
@@ -258,7 +258,7 @@ Primary goals:
 
 ### US-19: Rank Eligible Candidates
 
-**As a** recruitment scout,  
+**As a** independent scout,  
 **I want** eligible players to be ranked using selected statistical criteria,  
 **so that** I can prioritize the most relevant candidates.
 
@@ -387,7 +387,7 @@ Primary goals:
 
 ### US-32: Organize Multiple Shortlists
 
-**As a** recruitment scout,  
+**As a** independent scout,  
 **I want** to organize players into multiple shortlists,  
 **so that** I can group candidates according to different recruitment projects or requirements.
 
@@ -445,6 +445,34 @@ These stories describe system-level behavior that supports the user experience. 
 - Priority: P1
 - Related requirements: FR-66
 
+### US-47: Evaluate Similarity Quality
+
+**As a** developer, **I want** to test the similarity method against a baseline, **so that** I do not release recommendations that are unstable or no better than a simple rule.
+
+- Priority: P0
+- Related requirements: FR-67
+
+### US-48: See Data Status
+
+**As a** scout, **I want** to see how current the data is, **so that** I can judge whether to rely on it.
+
+- Priority: P0
+- Related requirements: FR-68
+
+### US-49: Keep Departed Players' History
+
+**As a** scout, **I want** players who have left to remain findable and clearly marked, **so that** their history is not lost.
+
+- Priority: P0
+- Related requirements: FR-59, FR-69
+
+### US-50: Start From a Dashboard
+
+**As a** scout, **I want** a simple landing screen, **so that** I can begin searching or return to saved players quickly.
+
+- Priority: P0
+- Related requirements: FR-70
+
 ---
 
 # 4. Cross-Cutting User Expectations
@@ -500,7 +528,7 @@ Related requirements: NFR-15 through NFR-18.
 | Player Comparison | US-21, US-22, US-25 | US-23, US-24 |
 | Performance Monitoring | US-28 | US-26, US-27 |
 | Shortlists | US-29 to US-31 | US-32 |
-| Data Management | US-33 to US-35 | US-36, US-37 |
+| Data Management | US-33 to US-35, US-47 to US-50 | US-36, US-37 |
 
 ---
 
@@ -559,4 +587,4 @@ During development:
 
 ---
 
-**End of USER_STORIES v0.1**
+**End of USER_STORIES v0.2**

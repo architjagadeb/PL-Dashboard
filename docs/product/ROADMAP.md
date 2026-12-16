@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Product Development Roadmap
 
-**Version:** 0.1  
+**Version:** 0.2  
 **Status:** Initial Draft  
 **Related Documents:** PRD.md, REQUIREMENTS.md  
 **Product:** PL-Dashboard  
@@ -64,6 +64,10 @@ Each phase will produce documented deliverables and must satisfy defined complet
 - [ ] Review and finalize REQUIREMENTS.
 - [ ] Establish requirement priorities and dependencies.
 - [ ] Define measurable V1 success metrics.
+- [ ] Speak to 2 or 3 independent scouts or analysts.
+- [ ] Record how they find comparable players and which statistics they use.
+- [ ] Show them the proposed workflows and record what is useful, confusing or missing.
+- [ ] Update requirements from the findings.
 
 ### Deliverables
 
@@ -71,6 +75,7 @@ Each phase will produce documented deliverables and must satisfy defined complet
 - `docs/product/REQUIREMENTS.md`
 - `docs/product/USER_STORIES.md`
 - `docs/product/ACCEPTANCE_CRITERIA.md`
+- `docs/product/USER_RESEARCH.md`
 
 ### Completion Criteria
 
@@ -98,6 +103,7 @@ Each phase will produce documented deliverables and must satisfy defined complet
 8. Examine data update behavior and potential limitations.
 9. Investigate usage, redistribution and licensing constraints.
 10. Assess whether the data supports the intended scouting capabilities.
+11. After reviewing provider terms and storage limits, and with my explicit approval, save raw source responses with retrieval time, source and season. Capture all required match-level history before the 2026-27 season ends.
 
 ### Data Quality Investigation
 
@@ -139,6 +145,18 @@ Investigate whether the available data can support:
 - Unsupported analytical capabilities are excluded or explicitly qualified.
 
 **Dependency:** Phase 0.
+
+---
+
+## Milestone M1A: Thin Vertical Slice
+
+**Objective:** Prove the path end to end with a small validated dataset: ingestion, database, one search endpoint, one search screen.
+
+**Completion criteria:** A user can search stored players in the browser, and re-running ingestion creates no duplicates.
+
+**Note:** This is a provisional schema and design. Phases 2 and 3 may replace it.
+
+**Dependency:** Phase 1.
 
 ---
 
@@ -527,7 +545,7 @@ Actual endpoints and request formats will be finalized during API design.
 
 | Screen | Purpose |
 |---|---|
-| Dashboard | Entry point and overview |
+| Dashboard | Landing screen: search, filter links, shortlist, data status (FR-70) |
 | Player Directory | Search and browse players |
 | Player Profile | Individual player intelligence |
 | Similar Players | Statistical recommendations |
@@ -675,7 +693,7 @@ Actual endpoints and request formats will be finalized during API design.
 
 ### Tasks
 
-1. Identify potential independent and professional scouts.
+1. Return to earlier interviewees and recruit more independent scouts and analysts.
 2. Conduct usability sessions.
 3. Observe player discovery workflows.
 4. Gather feedback on similarity recommendations.
@@ -713,6 +731,7 @@ Actual endpoints and request formats will be finalized during API design.
 |---|---|
 | M0 — Product Defined | PRD and requirements approved |
 | M1 — Data Understood | Data audit completed |
+| M1A: Thin Slice | One search flow works end to end |
 | M2 — Architecture Approved | System design documented |
 | M3 — Database Ready | Schema implemented and tested |
 | M4 — Data Pipeline Ready | Reliable ingestion operational |
@@ -826,4 +845,4 @@ Changes to the roadmap should be documented with their reasoning.
 
 ---
 
-**End of ROADMAP v0.1**
+**End of ROADMAP v0.2**

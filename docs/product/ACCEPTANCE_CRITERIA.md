@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Acceptance Criteria
 
-**Version:** 0.1  
+**Version:** 0.2  
 **Status:** Initial Draft  
 **Related Documents:** PRD.md, REQUIREMENTS.md, USER_STORIES.md  
 **Product:** PL-Dashboard  
@@ -995,6 +995,68 @@ Given that an additional data provider is introduced in the future,
 When its data is integrated,  
 Then it should be possible to map provider-specific records into the internal data model without rewriting unrelated application components.
 
+## US-47: Evaluate Similarity Quality
+
+### AC-121: Beat the Baseline
+
+Given that the evaluation has run,  
+When results are reported for each position group,  
+Then the selected method's median top-10 Jaccard overlap shall exceed both the baseline and random selection, or the limitation shall be documented and shown to users for that group.
+
+### AC-122: Record Football Review
+
+Given that candidate results exist,  
+When at least 10 reference players across position groups are reviewed,  
+Then the judgments and reviewer shall be recorded.
+
+## US-48: See Data Status
+
+### AC-123: Show Current Status
+
+Given a successful update,  
+When a user opens the dashboard,  
+Then the update time and latest gameweek are visible.
+
+### AC-124: Show Failed Update
+
+Given the latest update failed,  
+When a user opens the dashboard,  
+Then the failure is indicated and the last successful data is still shown.
+
+## US-49: Keep Departed Players' History
+
+### AC-125: Mark Inactive
+
+Given a stored player is absent from a validated, complete source response,  
+When ingestion completes,  
+Then the player is marked inactive and not deleted.
+
+### AC-126: Preserve History
+
+Given an inactive player,  
+When their profile is opened,  
+Then historical statistics are available and the inactive status is shown.
+
+### AC-127: Exclude From Recommendations
+
+Given an inactive player,  
+When similarity or discovery results are generated,  
+Then they are excluded by default.
+
+## US-50: Start From a Dashboard
+
+### AC-128: Show Entry Points
+
+Given the application is opened,  
+When the dashboard loads,  
+Then search, filter links, shortlisted players and data status are visible.
+
+### AC-129: Empty Shortlist
+
+Given no saved players,  
+When the dashboard loads,  
+Then an empty shortlist message is shown.
+
 ---
 
 # 10. Cross-Cutting Acceptance Criteria
@@ -1077,6 +1139,8 @@ The following table maps important non-functional requirements to their verifica
 | NFR-22 to NFR-26 | Usability and responsive-interface testing |
 | NFR-27 to NFR-31 | Statistical validation and analytical review |
 | NFR-32 to NFR-35 | Security and privacy review |
+| NFR-39 | Similarity response-time testing |
+| NFR-40 | Update timing checks against gameweek finalisation |
 | NFR-36 to NFR-38 | Compatibility and deployment verification |
 
 Quantitative performance targets, browser support versions and security test requirements will be specified during technical design.
@@ -1154,4 +1218,4 @@ The documentation relationship is:
 | TEST_PLAN.md | Testing strategy and coverage |
 | TEST_CASES | Executable verification scenarios |
 
-**End of ACCEPTANCE_CRITERIA v0.1**
+**End of ACCEPTANCE_CRITERIA v0.2**

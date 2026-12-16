@@ -1,12 +1,12 @@
 # PL-Dashboard
 ## Product Requirements Document (PRD)
 
-**Version:** 0.1  
+**Version:** 0.2  
 **Status:** Initial Draft  
 **Product:** PL-Dashboard  
 **Competition:** English Premier League (EPL)  
 **Initial Data Source:** Fantasy Premier League (FPL) API  
-**Primary Audience:** Recruitment Scouts and Talent Identification Scouts
+**Primary Audience:** Independent Football Scouts and Football Analysts
 
 ---
 
@@ -41,7 +41,7 @@ PL-Dashboard aims to provide a centralized environment where scouts can perform 
 
 ## 3. Product Vision
 
-To build an accessible, data-driven football scouting platform that helps recruitment professionals and independent scouts make better-informed player discovery and evaluation decisions.
+To build an accessible, data-driven football scouting platform that helps independent scouts and analysts shortlist and compare players using transparent statistics.
 
 The long-term vision is to evolve PL-Dashboard into a modular football intelligence platform capable of supporting increasingly sophisticated scouting workflows and analytical capabilities.
 
@@ -49,37 +49,13 @@ The long-term vision is to evolve PL-Dashboard into a modular football intellige
 
 ### 4.1 Primary Users
 
-**Recruitment Scouts**
+**Independent Scouts and Football Analysts**: research players, find statistical alternatives, compare them and keep shortlists.
 
-Professionals responsible for identifying potential transfer targets and evaluating players against recruitment requirements.
-
-Their needs include:
-- Finding alternatives to existing players.
-- Identifying players who meet specific statistical criteria.
-- Comparing potential recruitment targets.
-- Evaluating performance across relevant metrics.
-
-**Talent Identification Scouts**
-
-Scouts responsible for identifying players with promising performance profiles and potential recruitment suitability.
-
-Their needs include:
-- Discovering players through statistical filters.
-- Identifying lesser-known candidates.
-- Monitoring player development and performance.
-- Comparing players within relevant positions.
+**Talent Identification Enthusiasts and Emerging Recruitment Professionals**: discover lesser-known players through filters and follow their form.
 
 ### 4.2 Secondary Users
 
-**Independent Scouts and Football Analysts**
-
-Individuals who conduct independent player research, statistical analysis and recruitment-related evaluation.
-
-**Heads of Recruitment**
-
-Decision-makers who may use aggregated player information and comparisons to support recruitment discussions.
-
-These secondary users are relevant to the product's direction, but the initial experience will prioritize recruitment and talent identification workflows.
+**Professional Recruitment Teams**: may use the product as a first-pass shortlisting aid. The current data (no passing, progression, pressing or aerial duel data) does not support professional-grade recruitment decisions.
 
 ## 5. Product Goals
 
@@ -200,6 +176,10 @@ Initial release:
 
 Future releases may introduce accounts, cloud synchronization and personal scouting notes.
 
+### 6.8 Dashboard
+
+A simple landing screen with player search, key filters, shortlisted players and data status. It is not a separate analytics product.
+
 ## 7. Data Strategy
 
 ### 7.1 Initial Data Provider
@@ -243,9 +223,13 @@ Data coverage, historical availability, field definitions, reliability and permi
 | Similar Player Search | Must have |
 | Custom Player Discovery | Must have |
 | Player Comparison | Must have |
-| Performance Monitoring | Should have |
-| Local Scouting Shortlists | Should have |
+| Historical data retention | Must have |
+| Performance monitoring views | Should have |
+| Local shortlist (save, remove, view) | Must have |
+| Multiple shortlists | Should have |
 | Automated Data Updates | Must have |
+| Visible data status | Must have |
+| Dashboard landing screen | Must have |
 | Explainable statistical recommendations | Must have |
 
 ### 8.2 Excluded from V1
@@ -309,7 +293,7 @@ The initial release will be considered successful when:
 9. Data updates do not corrupt existing records when ingestion fails.
 10. The application provides a coherent and usable scouting workflow from discovery to evaluation.
 
-Quantitative targets for response times, recommendation quality and data freshness will be defined in the requirements document.
+Provisional response-time and freshness targets are defined in REQUIREMENTS.md (NFR-01, NFR-39, NFR-40). Recommendation quality is evaluated under FR-67.
 
 ## 11. Technical Direction
 
@@ -395,6 +379,6 @@ These decisions should be documented and updated as the project progresses.
 
 ---
 
-**End of PRD v0.1**
+**End of PRD v0.2**
 
 **Next document:** `REQUIREMENTS.md` — translating this product definition into precise, testable functional and non-functional requirements.

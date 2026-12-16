@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Software Requirements Specification (REQUIREMENTS)
 
-**Version:** 0.1  
+**Version:** 0.2  
 **Status:** Initial Draft  
 **Related Document:** PRD.md  
 **Product:** PL-Dashboard  
@@ -90,6 +90,7 @@ The user should receive consistent and validated information, with visibility in
 | FR-08 | The system shall allow players to be sorted using available statistical metrics. | P0 |
 | FR-09 | The system shall display an appropriate message when no players match the search criteria. | P0 |
 | FR-10 | The system shall allow users to access an individual player's profile from the directory. | P0 |
+| FR-70 | The system shall provide a landing screen with player search, links to position and club filters, shortlisted players and data status. | P0 |
 
 ### Acceptance Criteria
 
@@ -138,6 +139,9 @@ The user should receive consistent and validated information, with visibility in
 | FR-28 | The system shall exclude players who do not meet the configured minimum playing-time threshold from recommendations. | P0 |
 | FR-29 | The system shall not exclude otherwise searchable players from the general player directory solely because of insufficient playing time. | P0 |
 | FR-30 | The system shall communicate when insufficient data prevents reliable similarity analysis. | P0 |
+| FR-67 | The similarity methodology shall be evaluated before release, separately by position group: (a) Jaccard overlap of each player's top-10 matches between odd and even gameweeks, using a documented minimum-minutes rule for each half; (b) the same measure for a baseline that picks the nearest players on ICT index per 90 within the same position; (c) the overlap expected from random selection. | P0 |
+
+Stability does not prove footballing similarity. A sample of results must also be reviewed by a person with football knowledge.
 
 ### Acceptance Criteria
 
@@ -161,7 +165,7 @@ The user should receive consistent and validated information, with visibility in
 | FR-33 | The system shall allow users to define numerical thresholds for supported statistics. | P0 |
 | FR-34 | The system shall identify players satisfying all active eligibility conditions. | P0 |
 | FR-35 | The system shall rank eligible players using selected statistical criteria. | P0 |
-| FR-36 | The system shall display the statistics responsible for candidate ranking. | P1 |
+| FR-36 | The system shall display the statistics responsible for candidate ranking. | P0 |
 | FR-37 | The system shall allow users to modify and reset discovery filters. | P0 |
 
 ### Acceptance Criteria
@@ -244,8 +248,10 @@ The user should receive consistent and validated information, with visibility in
 | FR-62 | The system shall record ingestion errors and update failures. | P0 |
 | FR-63 | The system shall avoid replacing valid stored data with incomplete or invalid incoming data. | P0 |
 | FR-64 | The system shall support repeatable ingestion without unintended duplication. | P0 |
-| FR-65 | The system should provide a mechanism for initiating or scheduling data updates. | P1 |
+| FR-65 | The system shall run data updates automatically without manual data entry. The scheduling mechanism is an implementation choice. | P0 |
 | FR-66 | The system shall separate provider-specific ingestion logic from core application logic. | P0 |
+| FR-68 | The interface shall show the last successful update time, the latest gameweek included and whether the most recent update failed. | P0 |
+| FR-69 | The system shall mark players who have left the league or are no longer returned by the provider as inactive, and keep their historical records searchable. | P0 |
 
 ### Acceptance Criteria
 
@@ -264,12 +270,14 @@ The user should receive consistent and validated information, with visibility in
 
 | ID | Requirement | Priority |
 |---|---|---|
-| NFR-01 | The player directory shall respond to normal search and filter operations without unnecessary delays. | P0 |
+| NFR-01 | Typical player search and filter operations shall respond in under 1 second (provisional). | P0 |
 | NFR-02 | The system shall support efficient retrieval of player profiles and historical records. | P0 |
 | NFR-03 | Similarity calculations shall be designed to avoid unnecessary repeated computation. | P1 |
 | NFR-04 | Database queries shall use appropriate indexes where justified by query patterns. | P1 |
+| NFR-39 | A typical similarity search shall return in under 3 seconds (provisional). | P0 |
+| NFR-40 | Data shall be updated within 24 hours of a gameweek being finalised (provisional). | P0 |
 
-Quantitative response-time targets will be defined after architecture and performance testing.
+These targets are provisional and will be confirmed after the data audit and performance testing. An availability target will be set once the deployment architecture is decided.
 
 ## 4.2 Reliability and Availability
 
@@ -494,6 +502,6 @@ These decisions will be resolved through research, experimentation and system de
 
 ---
 
-**End of REQUIREMENTS v0.1**
+**End of REQUIREMENTS v0.2**
 
 **Next document:** `ROADMAP.md` — development phases, milestones, dependencies, deliverables and completion criteria.
