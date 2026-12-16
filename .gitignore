@@ -30,3 +30,6 @@ Thumbs.db
 # IDEs
 .vscode/
 .idea/
+
+# Raw FPL archive (private, BR-11): never commit
+data/raw/
