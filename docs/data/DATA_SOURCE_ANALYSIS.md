@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Data Source Analysis — Fantasy Premier League API
 
-**Version:** 0.1  
+**Version:** 0.2  
 **Status:** Initial Draft  
 **Related Documents:** DATA_DICTIONARY.md, ANALYTICAL_FEASIBILITY.md, PRD.md, REQUIREMENTS.md, ROADMAP.md  
 **Product:** PL-Dashboard  
@@ -120,22 +120,129 @@ Many independent FPL tools use this API publicly. That shows the API is reachabl
 
 # 8. Raw response archive (ROADMAP Phase 1, task 11)
 
-**Status: not started.** Option A is chosen. Starting the archive still needs the owner's explicit go-ahead (ROADMAP Phase 1, task 11).
+**Status: archival has started, and the initial capture is complete.**
 
-Proposed design, if approved under Option A:
-- **Storage location:** `data/raw/fpl/<season>/<endpoint>/<retrieved_at_utc>.json.gz`, git-ignored and private.
-- **Recorded with each file:** source URL, retrieval time (UTC), season, gameweek, HTTP status and a SHA-256 hash, all in a JSON sidecar.
-- **Schedule:** once after each gameweek's `data_checked` becomes true, plus a full capture before the season ends in May 2027.
-- **Pacing:** 1 request per second, and stop on repeated errors.
+The archive is approved under Option A (BR-11). It is private, kept only on the owner's machine and git-ignored (`data/raw/`).
+
+## 8.1 Initial capture
+
+| Item | Value |
+|---|---|
+| Run ID | `20261216T154842Z` |
+| Time (UTC) | 2026-12-16, 15:48:42 to 16:00:26 (704 seconds) |
+| Requests | 700, with 0 failures and 0 retries |
+| Season | 2026-27 |
+| Current gameweek | 15, confirmed final (`data_checked = true`) |
+| Coverage | `bootstrap-static` (683 players, 20 clubs, 38 gameweeks); `fixtures` (380 fixtures, 150 finished); `event/{gw}/live` for gameweeks 1–15; `element-summary` for all 683 players (9,950 match rows for this season, 2,117 past-season total rows) |
+| Size | 22.7 MB of raw responses, 6.1 MB gzipped |
+| Verification | **Passed.** All 700 files were present, decompressed, matched their SHA-256 hashes and parsed as JSON. Counts matched what was expected. For every player, match minutes summed to their season minutes. |
+
+This run was made with script version 1.0. Its run ID is precise to the second, and its manifest has no finality labels (manifest version 1). It still verifies with the current script.
+
+## 8.2 Implementation
+
+**Script:** `scripts/archive_fpl_raw.py`. It uses the Python standard library only. Tests are in `tests/test_archive_fpl_raw.py` and run against a local mock server.
+
+**Directory structure:**
+
+```
+data/raw/fpl/<season>/
+  bootstrap-static/<retrieved_at>.json.gz         + <retrieved_at>.meta.json
+  fixtures/<retrieved_at>.json.gz                 + .meta.json
+  event-live/<gameweek>/<retrieved_at>.json.gz    + .meta.json
+  element-summary/<fpl_id>/<retrieved_at>.json.gz + .meta.json
+  runs/<run_id>.json                 (run manifest)
+  runs/<run_id>.verification.json    (verification result)
+```
+
+- **Timestamps:** run IDs and file names are UTC times to the microsecond, for example `20261217T101500.123456Z`. The first run used whole seconds.
+- **Player folders:** `<fpl_id>` is the current season's FPL ID. It is unique within a season folder.
+- **Season label:** the API has no season field, so `<season>` comes from the year of gameweek 1's deadline. Each file records how it was derived.
+
+**Endpoint categories captured in each run:**
+
+| Category | When it is captured |
+|---|---|
+| `bootstrap-static` | Every run |
+| `fixtures` | Every run |
+| `event/{gw}/live` | Every gameweek that is finished and has `data_checked = true`. Earlier gameweeks are fetched again on every run, so later FPL corrections are kept as new snapshots. |
+| `element-summary/{id}` | Every player in that run's bootstrap, when the current gameweek is final. Otherwise see section 8.3. |
+
+**Raw responses are preserved.** Each response body is gzipped byte for byte, never parsed and re-written. The server sends bodies uncompressed.
+
+**Sidecar** (`.meta.json`) for every file:
+- source URL and API path;
+- retrieval time (UTC, to the microsecond);
+- season and how it was derived;
+- gameweek and the current gameweek at capture;
+- `data_finality`;
+- HTTP status, content type, attempts and body size;
+- hash, stored file name and run ID.
+
+**Hash:** SHA-256, calculated over the **uncompressed** response body exactly as received. The sidecar states the algorithm and what the hash covers.
+
+**Manifest** (`runs/<run_id>.json`, version 2):
+- run ID and status (`complete`, `partial` or `aborted`);
+- start and end times;
+- current gameweek and its `data_checked` value;
+- `include_provisional`, `data_finality` for each category, `contains_provisional_data`, `provisional_categories` and `skipped` (each skipped category with its reason);
+- live gameweeks captured and skipped;
+- expected and captured counts;
+- failures, every file with its hash and label, and the request pacing used.
+
+**Run ID safety:** a run reserves its ID by creating its manifest exclusively. If the ID is already taken, it moves forward one microsecond. Data files and sidecars are also created exclusively. If a name is taken, `-1`, `-2` and so on is added. An existing file is never overwritten.
+
+**Requests:**
+- At least 1 second between any two requests, including retries.
+- Up to 3 attempts, with backoff of 2 seconds then 4 seconds.
+- `Retry-After` is honoured on 429 and 503 responses.
+- A 404 is not retried.
+- The run aborts after 5 consecutive failed requests. An aborted run still writes its manifest.
+
+**Progress output** is flushed line by line, so it shows when output goes to a log file.
+
+## 8.3 Final, provisional and skipped data
+
+Finality comes only from FPL's `data_checked` flag. It is never inferred from deadlines.
+
+| Category | Current gameweek `data_checked = true` | Not final, default | Not final, `--include-provisional` |
+|---|---|---|---|
+| `bootstrap-static`, `fixtures` | final | captured, **provisional** | captured, **provisional** |
+| `event/{gw}/live` | final (final gameweeks only) | final (final gameweeks only); others listed as skipped | same as default |
+| `element-summary` | final | **skipped**, with the reason recorded | captured, **provisional** |
+
+- `bootstrap-static` and `fixtures` are season-to-date snapshots, so while a gameweek is in progress they include provisional figures. They are never labelled final in that state.
+- `element-summary` is a player-level summary (this season's matches plus past-season totals), not a per-gameweek endpoint. A run with summaries skipped still has status `complete`. The skip and its reason are in `skipped`.
+- Verification fails if any file is labelled final while the current gameweek was not `data_checked` (live gameweeks excepted, since each is checked individually), or if labels in the manifest and the sidecars disagree.
+
+## 8.4 How to run
+
+From the repository root:
+
+```
+python3 scripts/archive_fpl_raw.py                        # new capture, verified automatically
+python3 scripts/archive_fpl_raw.py --include-provisional  # also capture summaries mid-gameweek
+python3 scripts/archive_fpl_raw.py --verify <run_id>      # re-verify an earlier run
+python3 -m unittest discover -s tests -v                  # run the tests (no real API calls)
+```
+
+Run a capture after FPL marks the latest gameweek final (`data_checked`), and make a full capture before the season ends in May 2027. A capture exits with 0 only when the run is complete and verification passes. `--verify` exits with 0 when verification passes.
+
+## 8.5 Known limitations
+
+- **Manual execution.** Nothing schedules captures. Scheduling will be decided once the deployment and storage approach is clear.
+- **Capture duration.** A full run takes about 12 minutes for about 700 requests, because of the 1-second pacing. Requests are deliberately not run in parallel. Each file's own timestamp is the reliable time, and a run is not an instant snapshot.
+- **Undocumented rate limits.** One request per second has worked without throttling. The limit is not known and has not been probed.
+- **Season label** is derived, as described in section 8.2.
 
 # 9. Open items
 
 1. Read the FPL terms in a browser and add them to section 7.
 2. ~~Owner decision: Option A, B or C (section 7).~~ Decided: Option A (BR-11).
-3. Owner approval for the raw archive (section 8).
+3. ~~Owner approval for the raw archive (section 8).~~ Approved. Initial capture complete (run `20261216T154842Z`).
 4. Update ROADMAP Phase 9 and the PRD's deployment assumptions to match Option A.
 5. The GitHub repository is public. Do not commit FPL data (raw or stored) to it.
 
 ---
 
-**End of DATA_SOURCE_ANALYSIS v0.1**
+**End of DATA_SOURCE_ANALYSIS v0.2**

@@ -104,6 +104,8 @@ Each phase will produce documented deliverables and must satisfy defined complet
 9. Investigate usage, redistribution and licensing constraints.
 10. Assess whether the data supports the intended scouting capabilities.
 11. After reviewing provider terms and storage limits, and with my explicit approval, save raw source responses with retrieval time, source and season. Capture all required match-level history before the 2026-27 season ends.
+    - [x] Initial archive capture complete: run `20261216T154842Z` (2026-12-16, gameweeks 1–15, all 683 players, verified). See DATA_SOURCE_ANALYSIS.md section 8.
+    - [ ] Capture after each later gameweek, and make a final full capture before the 2026-27 season ends.
 
 ### Data Quality Investigation
 
