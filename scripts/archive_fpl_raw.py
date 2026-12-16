@@ -19,9 +19,13 @@ One capture run:
   4. Verifies every file it wrote (hash, gzip, JSON parse, expected counts,
      finality labels).
 
-Every stored file is labelled final or provisional in its sidecar and in the
-manifest. bootstrap-static and fixtures are season-to-date snapshots, so they are
-labelled final only when the current gameweek is data_checked.
+Every stored file carries a data_finality label in its sidecar and the manifest:
+  snapshot     bootstrap-static and fixtures: the source's state at retrieval
+               time. Point-in-time data, not a guarantee of finality.
+  final        event/{gw}/live for finished, data_checked gameweeks, and player
+               summaries captured while the current gameweek is data_checked.
+  provisional  player summaries captured with --include-provisional while the
+               current gameweek is not data_checked.
 
 Layout:
   data/raw/fpl/<season>/<endpoint>[/<key>]/<retrieved_at_utc>.json.gz
@@ -78,6 +82,7 @@ RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
 
 FINAL = "final"
 PROVISIONAL = "provisional"
+SNAPSHOT = "snapshot"  # point-in-time state of the source; not a finality guarantee
 SKIPPED = "skipped"
 
 HASH_INFO = {
@@ -90,6 +95,13 @@ ENDPOINT_BOOTSTRAP = "bootstrap-static"
 ENDPOINT_FIXTURES = "fixtures"
 ENDPOINT_EVENT_LIVE = "event-live"          # API path: event/{gw}/live/
 ENDPOINT_ELEMENT_SUMMARY = "element-summary"  # API path: element-summary/{id}/
+
+ALLOWED_LABELS = {
+    ENDPOINT_BOOTSTRAP: {SNAPSHOT},
+    ENDPOINT_FIXTURES: {SNAPSHOT},
+    ENDPOINT_EVENT_LIVE: {FINAL},
+    ENDPOINT_ELEMENT_SUMMARY: {FINAL, PROVISIONAL},
+}
 
 
 class AbortCapture(Exception):
@@ -291,6 +303,7 @@ class ArchiveRun:
         self.season: Optional[str] = None
         self.season_method: Optional[str] = None
         self.current_gameweek: Optional[int] = None
+        self.current_data_checked: Optional[bool] = None
         self.files: list[dict[str, Any]] = []
         self.failures: list[dict[str, Any]] = []
 
@@ -357,6 +370,7 @@ class ArchiveRun:
             "season_derivation": self.season_method,
             "gameweek": gameweek,
             "current_gameweek_at_capture": self.current_gameweek,
+            "current_gameweek_data_checked": self.current_data_checked,
             "data_finality": finality,
             "http_status": result["status"],
             "content_type": result.get("content_type"),
@@ -417,19 +431,18 @@ def run_capture(
         current_data_checked = bool(current.get("data_checked")) if current else None
         # Finality is taken only from FPL's data_checked flag, never from deadlines.
         current_final = current_data_checked is True
-        snapshot_finality = FINAL if current_final else PROVISIONAL
         run.reserve()
         print(f"    run {run.run_id}: season {run.season}, current gameweek "
               f"{run.current_gameweek}, data_checked={current_data_checked}")
-        data_finality["bootstrap_static"] = snapshot_finality
+        run.current_data_checked = current_data_checked
+        data_finality["bootstrap_static"] = SNAPSHOT
         run.store(ENDPOINT_BOOTSTRAP, "bootstrap-static/", None, run.current_gameweek,
-                  bootstrap_result, snapshot_finality)
+                  bootstrap_result, SNAPSHOT)
 
         # 2. fixtures
         print("\n[2/4] fixtures/")
-        data_finality["fixtures"] = snapshot_finality
-        run.capture(ENDPOINT_FIXTURES, "fixtures/", None, run.current_gameweek,
-                    snapshot_finality)
+        data_finality["fixtures"] = SNAPSHOT
+        run.capture(ENDPOINT_FIXTURES, "fixtures/", None, run.current_gameweek, SNAPSHOT)
 
         # 3. event/{gw}/live/ for confirmed-final gameweeks only. Earlier final
         # gameweeks are fetched again on every run, so later FPL corrections are kept.
@@ -636,7 +649,10 @@ def verify_run(manifest_path: Path, archive_dir: Path) -> dict[str, Any]:
             label = finality.get(category_of[entry["endpoint"]])
             if entry.get("data_finality") != label or sidecar.get("data_finality") != label:
                 problems.append(f"finality label mismatch: {entry['path']}")
-            if label == FINAL and entry["endpoint"] != ENDPOINT_EVENT_LIVE \
+            if label not in ALLOWED_LABELS[entry["endpoint"]]:
+                problems.append(f"label '{label}' not allowed for {entry['endpoint']}: "
+                                f"{entry['path']}")
+            if label == FINAL and entry["endpoint"] == ENDPOINT_ELEMENT_SUMMARY \
                     and manifest.get("current_gameweek_data_checked") is not True:
                 problems.append(f"labelled final but current gameweek not data_checked: "
                                 f"{entry['path']}")

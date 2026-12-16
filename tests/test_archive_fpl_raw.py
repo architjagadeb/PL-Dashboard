@@ -155,7 +155,7 @@ class FinalityTests(ArchiveTestCase):
         self.assertEqual(manifest["status"], "complete")
         self.assertEqual(manifest["captured_counts"]["element_summary"], 3)
         self.assertEqual(manifest["data_finality"], {
-            "bootstrap_static": "final", "fixtures": "final",
+            "bootstrap_static": "snapshot", "fixtures": "snapshot",
             "event_live": "final", "element_summary": "final"})
         self.assertFalse(manifest["contains_provisional_data"])
         self.assertEqual(manifest["skipped"], [])
@@ -194,6 +194,7 @@ class FinalityTests(ArchiveTestCase):
         # Nothing provisional is ever labelled final.
         finals = [e for e in manifest["files"] if e["data_finality"] == "final"]
         self.assertTrue(all(e["endpoint"] == "event-live" for e in finals))
+        self.assertEqual(manifest["provisional_categories"], ["element_summary"])
         self.assertTrue(self.verify(path)["passed"], self.verify(path)["problems"])
 
     def test_4_finished_gameweeks_still_captured(self) -> None:
@@ -211,8 +212,36 @@ class FinalityTests(ArchiveTestCase):
         _, manifest = self.capture()
         self.assertEqual(manifest["captured_counts"]["bootstrap_static"], 1)
         self.assertEqual(manifest["captured_counts"]["fixtures"], 1)
-        self.assertEqual(manifest["data_finality"]["bootstrap_static"], "provisional")
-        self.assertEqual(manifest["data_finality"]["fixtures"], "provisional")
+        self.assertEqual(manifest["data_finality"]["bootstrap_static"], "snapshot")
+        self.assertEqual(manifest["data_finality"]["fixtures"], "snapshot")
+        self.assertFalse(manifest["contains_provisional_data"])
+
+    def test_bootstrap_and_fixtures_are_snapshot_whether_or_not_final(self) -> None:
+        for checked in (True, False):
+            self.fpl.state["events"] = make_events(3, checked)
+            path, manifest = self.capture()
+            for entry in manifest["files"]:
+                if entry["endpoint"] in ("bootstrap-static", "fixtures"):
+                    self.assertEqual(entry["data_finality"], "snapshot")
+                    sidecar = json.loads((self.tmp / entry["sidecar"]).read_text())
+                    self.assertEqual(sidecar["data_finality"], "snapshot")
+                    self.assertIs(sidecar["current_gameweek_data_checked"], checked)
+            self.assertTrue(self.verify(path)["passed"], self.verify(path)["problems"])
+
+    def test_verify_rejects_wrong_label_for_category(self) -> None:
+        path, manifest = self.capture()
+        manifest["data_finality"]["fixtures"] = "final"
+        for entry in manifest["files"]:
+            if entry["endpoint"] == "fixtures":
+                entry["data_finality"] = "final"
+                sidecar_path = self.tmp / entry["sidecar"]
+                sidecar = json.loads(sidecar_path.read_text())
+                sidecar["data_finality"] = "final"
+                sidecar_path.write_text(json.dumps(sidecar))
+        path.write_text(json.dumps(manifest))
+        problems = self.verify(path)["problems"]
+        self.assertTrue(any("label 'final' not allowed for fixtures" in p for p in problems),
+                        problems)
 
     def test_recapture_keeps_earlier_final_gameweeks(self) -> None:
         self.capture()

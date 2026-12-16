@@ -174,8 +174,8 @@ data/raw/fpl/<season>/
 - source URL and API path;
 - retrieval time (UTC, to the microsecond);
 - season and how it was derived;
-- gameweek and the current gameweek at capture;
-- `data_finality`;
+- gameweek, the current gameweek at capture and its `data_checked` value;
+- `data_finality` (section 8.3);
 - HTTP status, content type, attempts and body size;
 - hash, stored file name and run ID.
 
@@ -185,7 +185,7 @@ data/raw/fpl/<season>/
 - run ID and status (`complete`, `partial` or `aborted`);
 - start and end times;
 - current gameweek and its `data_checked` value;
-- `include_provisional`, `data_finality` for each category, `contains_provisional_data`, `provisional_categories` and `skipped` (each skipped category with its reason);
+- `include_provisional`, `data_finality` for each category (section 8.3), `contains_provisional_data`, `provisional_categories` and `skipped` (each skipped category with its reason);
 - live gameweeks captured and skipped;
 - expected and captured counts;
 - failures, every file with its hash and label, and the request pacing used.
@@ -201,19 +201,37 @@ data/raw/fpl/<season>/
 
 **Progress output** is flushed line by line, so it shows when output goes to a log file.
 
-## 8.3 Final, provisional and skipped data
+## 8.3 Data labels: snapshot, final, provisional and skipped
 
-Finality comes only from FPL's `data_checked` flag. It is never inferred from deadlines.
+Every stored file has a `data_finality` label in its sidecar and in the manifest.
 
-| Category | Current gameweek `data_checked = true` | Not final, default | Not final, `--include-provisional` |
-|---|---|---|---|
-| `bootstrap-static`, `fixtures` | final | captured, **provisional** | captured, **provisional** |
-| `event/{gw}/live` | final (final gameweeks only) | final (final gameweeks only); others listed as skipped | same as default |
-| `element-summary` | final | **skipped**, with the reason recorded | captured, **provisional** |
+| Label | Meaning |
+|---|---|
+| `snapshot` | The source's state at the moment of retrieval. **Point-in-time data, not a guarantee of finality.** It may hold a mix of settled and changing values. |
+| `final` | FPL has confirmed the data as final (`data_checked = true`). |
+| `provisional` | Captured on purpose with `--include-provisional` while the current gameweek was not yet final. |
+| `skipped` | Used in the manifest only: the category was not captured in this run, and the reason is recorded in `skipped`. |
 
-- `bootstrap-static` and `fixtures` are season-to-date snapshots, so while a gameweek is in progress they include provisional figures. They are never labelled final in that state.
-- `element-summary` is a player-level summary (this season's matches plus past-season totals), not a per-gameweek endpoint. A run with summaries skipped still has status `complete`. The skip and its reason are in `skipped`.
-- Verification fails if any file is labelled final while the current gameweek was not `data_checked` (live gameweeks excepted, since each is checked individually), or if labels in the manifest and the sidecars disagree.
+| Data category | Label |
+|---|---|
+| `bootstrap-static` | `snapshot`, always |
+| `fixtures` | `snapshot`, always |
+| `event/{gw}/live` for a finished gameweek with `data_checked = true` | `final` (other gameweeks are not captured and are listed as skipped) |
+| `element-summary` while the current gameweek is `data_checked = true` | `final` |
+| `element-summary` while it is not, default | not captured: `skipped`, with the reason recorded |
+| `element-summary` while it is not, with `--include-provisional` | `provisional` |
+
+- **Why bootstrap and fixtures are snapshots:**
+  - `bootstrap-static` holds season totals that change during a live gameweek.
+  - `fixtures` can mix scheduled, live and finished matches in one response.
+  
+  Neither response is final or provisional as a whole. Their sidecars record the current gameweek and its `data_checked` value, so anyone using the data can tell what state the source was in.
+- **Finality** comes only from FPL's `data_checked` flag. It is never inferred from deadlines.
+- **`element-summary`** is a player-level summary (this season's matches plus past-season totals), not a per-gameweek endpoint. A run with summaries skipped still has status `complete`. The skip and its reason are in `skipped`.
+- **Verification fails** if:
+  - a file has a label its category doesn't allow;
+  - a player summary is labelled `final` while the current gameweek was not `data_checked`;
+  - the labels in the manifest and the sidecars disagree.
 
 ## 8.4 How to run
 
