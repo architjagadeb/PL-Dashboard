@@ -78,7 +78,7 @@ This document traces every P0 functional and non-functional requirement to its u
 | FR-55 | US-31 | AC-089 to AC-091 | Phase 7 |
 | FR-57 | US-33 | AC-095 to AC-098, AC-130 | Phase 4, M1A |
 | FR-58 | US-34 | AC-099 to AC-102 | Phase 4 |
-| FR-59 | US-33, US-49 | AC-095 to AC-098, AC-125 to AC-127, AC-130 | Phase 4 |
+| FR-59 | US-33, US-49 | AC-095 to AC-098, AC-125 to AC-127, AC-130, AC-131 | Phase 4 |
 | FR-60 | US-28 | AC-081 to AC-083 | Phase 4 |
 | FR-61 | US-36, US-48 | AC-107 to AC-109, AC-123, AC-124 | Phase 3, Phase 4 |
 | FR-62 | US-35, US-36 | AC-103 to AC-109 | Phase 3, Phase 4 |
@@ -88,7 +88,7 @@ This document traces every P0 functional and non-functional requirement to its u
 | FR-66 | US-37 | AC-110, AC-111 | Phase 2, Phase 4 |
 | FR-67 | US-47 | AC-121, AC-122 | Phase 5 |
 | FR-68 | US-48 | AC-123, AC-124 | Phase 4, Phase 6, Phase 7 |
-| FR-69 | US-49 | AC-125 to AC-127 | Phase 4 |
+| FR-69 | US-49 | AC-125 to AC-127, AC-131 | Phase 4 |
 | FR-70 | US-50 | AC-128, AC-129 | Phase 7 |
 | FR-71 | US-07 | AC-020 to AC-022 | Phase 6, Phase 7 |
 

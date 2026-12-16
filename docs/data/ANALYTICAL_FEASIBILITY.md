@@ -433,6 +433,8 @@ The random baseline differs by up to 0.02 because it is simulated.
 3. **Adding FPL scoring composites hurts goalkeepers:** from 0.24 to 0.15, the same as random.
 4. **FWD** never clearly beats random at K = 5 with 270+ per half.
 
+**Why the mean, not the median.** Each player's Jaccard overlap can take only a few values (for K = 10: 0, 0.053, 0.111, …), so medians often tie. At gameweek 15, DEF's median is 0.05 for the model, the ICT baseline and random selection alike. Its mean separates them: 0.10 against 0.06 and 0.06. MID's median is 0.11 against 0.05 and 0.05; GKP's (K = 5) is 0.25 against 0.11 and 0.11; FWD's (K = 5) is 0.11 for all three. AC-121 uses the mean (section 8). The 95% intervals in this section are supporting evidence only. They are not a release condition.
+
 ## 5.3 How close are the matches? (E10, full season, 450+)
 
 | Position | Features | Median distance to nearest match | 90th percentile nearest distance | Median (distance to K-th) ÷ (distance to 1st) − 1 |
@@ -603,6 +605,8 @@ v0.1's Phase 5 inputs are now open decisions 1, 2, 5 and 10 above, instead of fi
 
 **The evidence still supports excluding `bps`, `influence`, `ict_index` (except as the FR-67 baseline) and `defensive_contribution`** (sections 2.1, 4.7, 4.8).
 
+**Resolved after review (OQ-13, 2026-12-17).** AC-121 now matches FR-67. The release check passes for a position group when the method's **mean** Jaccard overlap, at FR-67's top-K (10 for DEF and MID, 5 for GKP and FWD), exceeds both the ICT-per-90 baseline and random selection. Otherwise the limitation is documented and shown to users for that group. The 95% interval is not a pass condition. Timing remains open (decision 12).
+
 ---
 
 # 9. Recommendations for V1
@@ -634,6 +638,7 @@ These recommend evidence and next steps. They do not select an algorithm or weig
 | **Reclassified** v0.1's "Decision" items (900 minimum minutes; feature exclusions; percentile pool of 15) as open decisions with evidence. The exclusions remain recommended. | Algorithm and threshold decisions are outside this review |
 | **Corrected** the claim that position-aware comparison and custom discovery are fully feasible "as specified". Limits are now listed: sections 3.6 and 3.7, and DATA_SOURCE_ANALYSIS.md section 3. | More precise |
 | **Fixed references** to DATA_SOURCE_ANALYSIS.md v0.3: historical availability is section 5 (was 4); raw archive section 8 and terms section 7 are unchanged | Restructured document |
+| **Post-review update (2026-12-17):** section 5.2 explains the use of the mean rather than the median; section 8 records the AC-121 resolution (OQ-13) | Approved resolution |
 
 ---
 

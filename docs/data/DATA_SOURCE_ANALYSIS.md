@@ -196,7 +196,7 @@ The confidence label applies to the reasoning.
 | FR-65 Automatic updates | **Not yet verifiable** | `events.data_checked` looks like the finality signal (Inferred), but its timing, and how corrections appear after it, have not been observed. | Inferred / Unverified |
 | FR-66 Provider separation | Fully supported (no source dependency) | — | — |
 | FR-68 Show update status | Fully supported | Latest final gameweek from `events`, and update times from our own runs. | Observed |
-| FR-69 Mark departed players inactive | **Partially supported** | `status = "u"` with departure news covers most cases, but `u` also covers "not included in squad". There is no explicit "left the league" flag. History stays available. | Observed / Inferred |
+| FR-69 Mark departed players inactive | **Partially supported** | AC-125 covers both triggers: absence from a complete response, or a provider signal. FPL has not dropped any departed player, so the provider signal carries the rule: `status = "u"`, mapped provisionally (section 14.1). `u` also covers 2 players "not included in squad", accepted as known false positives. There is no explicit "left the league" flag, and status definitions are unofficial. Inactive status is reversible (AC-131). History stays available. | Observed / Inferred |
 
 **Totals:**
 - Fully supported: 50. Of these, 24 have no dependency on the data source.
@@ -652,9 +652,32 @@ Checked on 683 players and 380 fixtures, 2026-12-16.
 | Zero-heavy statistics (450+ minutes) | Tackles 7% zero, xG 7%, xA 3%, recoveries 0% | Usable. |
 | Positions | 4 only (GKP 77, DEF 223, MID 303, FWD 80). No sub-positions (full-back, centre-back, winger, number 10) | See ANALYTICAL_FEASIBILITY.md, section 3. |
 | Squad size vs players used | 683 listed, 467 have played at least 1 minute | The directory lists all 683 players (FR-29). Analysis uses the minimum-minutes pool. |
-| Departed or inactive | `status = "u"` for 106 players (7 of them have minutes this season); `removed` = false for all | Use `u` with no club change as a sign of departure. Keep their history (FR-69). v0.3: `u` also covers "not included in squad", and `team` keeps the former club (section 4, issue 7). |
+| Departed or inactive | `status = "u"` for 106 players (7 of them have minutes this season); `removed` = false for all | Treat `u` as the FPL signal for "no longer available to the league", provisionally (section 14.1). Keep their history (FR-69). `u` also covers "not included in squad", and `team` keeps the former club (section 4, issue 7). |
 | Corrections after publication | `history.modified` flag exists. v0.3: false in every row, so its behaviour is Unverified (section 10, question 2). | Re-fetch recent gameweeks on each run and overwrite only those matches (FR-50, FR-64). |
 | Gameweek finality | `events.data_checked` becomes true once FPL confirms the data (GW15: true; GW16: false) | Treat a gameweek as final only when `data_checked` is true. This is the trigger for the scheduled update (FR-65, AC-130). |
+
+## 14.1 FPL player lifecycle rule (provisional)
+
+This rule belongs to the FPL provider only. The requirement that applies to every provider is FR-69, tested by AC-125 (marking inactive) and AC-131 (reactivating). Each provider documents its own mapping.
+
+| Item | Rule |
+|---|---|
+| Provider signal | `elements.status = "u"` means "no longer available to the league" for AC-125. Any other status means the player is available. **Provisional.** |
+| Absence | Separate from this rule. A player missing from a validated, complete response is marked inactive under AC-125 for any provider. |
+| Provider status | The original `status` value is kept as received. The internal lifecycle status is stored alongside it and does not replace it. |
+| Reversal | When a `u` player's status changes to any other value, or an absent player is returned again, the player becomes active (AC-131). History and earlier lifecycle information are kept. |
+| News text | Not used. The rule does not read `news` to separate the cases below. |
+
+**Evidence** (run `20261216T154842Z`; 106 players with status `u`):
+
+| Status | Finding |
+|---|---|
+| Observed | All 106 are still in `bootstrap-static` and `element-summary`. `removed` is false for all of them. `team` still holds a Premier League club. 7 have minutes this season. |
+| Inferred | Grouped by news text: 68 joined another club on loan, 34 joined another club permanently, 1 left as a free agent, 1 returned to a parent club. None of these news texts names a Premier League club. |
+| **Known false positives** | 2 players have the news text "not included in squad.": element 171 (GKP, 0 minutes) and element 527 (FWD, 67 minutes). They appear to remain at their club **[Inferred]**, but the rule marks them inactive. Accepted. |
+| Unverified | FPL publishes no status definitions. Whether `u` is used in other ways, and whether players ever disappear or get `removed = true`, is open (section 10, questions 5 and 7). |
+
+Revisit this mapping if later captures show `u` being used differently.
 
 ---
 
@@ -677,6 +700,7 @@ Checked on 683 players and 380 fixtures, 2026-12-16.
 | **Moved** access and endpoints to section 12, change behaviour to section 13, data quality findings to section 14, open items to section 15 | Sections 7 and 8 keep their numbers for existing references |
 | **Corrected** the rollover statement in section 13: ID reassignment was stated as fact but has not been observed | Unsupported |
 | **Kept** sections 7 and 8 unchanged | Still valid |
+| **Post-review update (2026-12-17):** section 3.8 FR-69 row, section 14 "Departed or inactive" row, and new section 14.1, which records the provisional FPL lifecycle rule (OQ-05) | Approved resolution |
 
 ---
 

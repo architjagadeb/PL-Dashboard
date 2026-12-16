@@ -803,6 +803,8 @@ Observed: what each code appears with in the same records (683 players).
 
 - **[Observed]** `removed` is false for all 106 `u` players. `u` players stay in `elements`, still have their history, and still have a Premier League club ID (1–20) in `team`. 7 of them have minutes this season.
 - **[Unverified]** The official definitions, and whether `u` always means the player has left. The text "not included in squad" shows that it does not always.
+- **[Provisional mapping]** For FR-69, PL-Dashboard treats `u` as the FPL signal that a player is no longer available to the league (DATA_SOURCE_ANALYSIS.md 14.1). This is a provider rule, not an official definition. The original `status` value is kept.
+- **Known false positives:** elements 171 and 527 have status `u` with the news text "not included in squad." They appear to remain at their club **[Inferred]**, but the mapping marks them inactive. The news text is not used to separate them.
 
 ## 7.2 Answers
 
@@ -870,6 +872,7 @@ Observed: what each code appears with in the same records (683 players).
 | **Added** Nullable, Example and Confidence columns, nested structures, the `game_config` and `game_settings` objects, verified relationships, status codes and historical zero patterns. | Requested scope |
 | **Removed** the "Used in V1" column and the "Derived fields" section. | These are analytical decisions, outside this dictionary |
 | **Kept** the key findings that were valid: `code` as the cross-season player key, `opta_code` = "p" + code, the `defensive_contribution` formula, numeric strings, and per-90 values matching our own calculation. | Re-verified |
+| **Post-review update (2026-12-17):** section 7.1 records the provisional `u` mapping and its two known false positives (OQ-05) | Approved resolution |
 
 ---
 

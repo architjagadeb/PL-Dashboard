@@ -1007,7 +1007,7 @@ Then it should be possible to map provider-specific records into the internal da
 
 Given that the evaluation has run,  
 When results are reported for each position group,  
-Then the selected method's median top-10 Jaccard overlap shall exceed both the baseline and random selection, or the limitation shall be documented and shown to users for that group.
+Then the selected method's mean Jaccard overlap, at the top-K defined in FR-67 (top-10 for DEF and MID, top-5 for GKP and FWD), shall exceed both the ICT-per-90 baseline and random selection, or the limitation shall be documented and shown to users for that group.
 
 ### AC-122: Record Football Review
 
@@ -1033,7 +1033,7 @@ Then the failure is indicated and the last successful data is still shown.
 
 ### AC-125: Mark Inactive
 
-Given a stored player is absent from a validated, complete source response,  
+Given a stored player is absent from a validated, complete source response, or the provider reports that the player is no longer available to the league, as interpreted by that provider's documented mapping,  
 When ingestion completes,  
 Then the player is marked inactive and not deleted.
 
@@ -1048,6 +1048,12 @@ Then historical statistics are available and the inactive status is shown.
 Given an inactive player,  
 When similarity or discovery results are generated,  
 Then they are excluded by default.
+
+### AC-131: Reactivate a Player
+
+Given an inactive player who is returned in a validated, complete source response and is no longer reported by the provider as unavailable to the league, as interpreted by that provider's documented mapping,  
+When ingestion completes,  
+Then the player is marked active again, and their historical statistics and previous lifecycle information are kept, not deleted or overwritten.
 
 ## US-50: Start From a Dashboard
 
