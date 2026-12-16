@@ -134,7 +134,7 @@ Investigate whether the available data can support:
 
 - `docs/data/DATA_SOURCE_ANALYSIS.md`
 - `docs/data/DATA_DICTIONARY.md`
-- `docs/data/DATA_QUALITY_REPORT.md`
+- Data quality findings: `docs/data/DATA_SOURCE_ANALYSIS.md` section 4 and `docs/data/DATA_DICTIONARY.md` section 8 (no separate report).
 - `docs/data/ANALYTICAL_FEASIBILITY.md`
 
 ### Completion Criteria

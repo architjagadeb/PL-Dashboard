@@ -12,7 +12,7 @@
 
 # 1. Scope and methodology
 
-**Scope.** This document lists every FPL endpoint in the raw archive, with its shape, granularity and coverage. It does not define every field; DATA_DICTIONARY.md v0.1 has a preliminary field list, and the full field-level dictionary is the next task. It does not cover database design or analytical methods.
+**Scope.** This document lists every FPL endpoint in the raw archive, with its shape, granularity and coverage. It does not define every field: the complete field-level dictionary is DATA_DICTIONARY.md v0.2. It does not cover database design or analytical methods.
 
 **Method.**
 - **Read-only.** Only the archived responses under `data/raw/fpl/2026-27/` were read. No live API requests were made, and the archive and script were not changed.
