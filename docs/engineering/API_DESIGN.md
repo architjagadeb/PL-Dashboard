@@ -16,7 +16,7 @@ This document specifies the HTTP API between **C8** (application services) and *
 
 - It is the normative design. The OpenAPI description that FastAPI generates (T-4) must match it.
 - **Not exposed through the API:**
-  - capture (S1) and ingestion (C3), which are local commands, so there is no trigger endpoint **[Open: OQ-02]**;
+  - capture (S1) and ingestion (C3), which are local commands run daily by launchd (OQ-02, resolved 2026-12-17), so there is no trigger endpoint;
   - writes of any kind, because C8 never writes (SYSTEM_ARCHITECTURE 4.1);
   - shortlists, which stay in the browser (C9a; NFR-34, BR-10);
   - evaluation (T1).
@@ -463,7 +463,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 
 | ID | Question | Effect here |
 |---|---|---|
-| OQ-02 | Triggering and scheduling | No ingestion endpoint |
+| OQ-02 | Triggering and scheduling. **Resolved (2026-12-17):** launchd, daily | No ingestion endpoint |
 | OQ-03 | Precomputed or on-request similarity | Contract unchanged either way |
 | OQ-04 | Corrections | None on the API |
 | OQ-08 | Configuration versioning | Version fields are opaque (section 4.1) |
@@ -503,6 +503,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | 0.1 | 2026-12-17 | First draft, applying A-1 to A-10 |
 | 0.1 | 2026-12-17 | Review corrections: `meta` scope (4.1); `/status` before any run and `latest_failure` null (5.1); comparison dedupe before the 2–4 check (5.9); `excluded_missing_count` definition (4.6); default directory sort and `rank_by` rules (5.3, 5.8); `availability` contract (4.3); loopback binding, Host validation and exact-origin CORS (10) |
 | 0.1 | 2026-12-17 | Cross-reference update: OQ-06 resolved by SYSTEM_ARCHITECTURE D5 (sections 3, 12.1, 12.2) |
+| 0.1 | 2026-12-17 | Cross-reference update: OQ-02 resolved (launchd daily update); no endpoint change |
 
 ---
 

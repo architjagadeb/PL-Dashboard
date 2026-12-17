@@ -38,3 +38,6 @@ data/raw/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# Local ingestion logs and the update lock (S4)
+data/logs/

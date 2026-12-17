@@ -7,7 +7,7 @@
 
 - BR-11: V1 is built and run for private, personal use only. FPL data, raw or stored, is not published, shared or deployed publicly.
 - The backend and frontend must be deployable independently (NFR-37), and installation must be documented (NFR-38).
-- What "deployment" and "V1 release" mean is still open (OQ-10). Triggering and scheduling are open (OQ-02).
+- What "deployment" and "V1 release" mean is still open (OQ-10). Triggering and scheduling were open (OQ-02) when this was accepted.
 
 ## Decision
 
@@ -29,6 +29,8 @@ There is no cloud hosting, no containers and no public deployment.
 **Negative:**
 - The tool is only available on that machine.
 - No remote access.
-- Updates depend on someone running capture and ingestion (OQ-02).
+- Updates depend on the machine being on: the daily update does not run while it is shut down.
 
-**Still open:** any future hosting (OQ-10). Hosting would revisit ADR-0001 (engine), security and BR-11. No scheduler is chosen (OQ-02).
+**Still open:** any future hosting (OQ-10). Hosting would revisit ADR-0001 (engine), security and BR-11.
+
+**Update (2026-12-17), OQ-02 resolved:** capture and ingestion run once a day at 06:00 under a macOS launchd user agent, still entirely on the local machine. S1 can still be run by hand. See INGESTION_PIPELINE section 8.

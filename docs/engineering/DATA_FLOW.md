@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Data Flow
 
-**Version:** 0.2  
+**Version:** 0.2.1  
 **Status:** Signed off 2026-12-17 as the Phase 2 data-flow design. v0.2 records D5 (OQ-06, player identity) and D6 (event-live). OQ-04 and the other open questions in section 12.2 are carried forward.  
 **Related Documents:** SYSTEM_ARCHITECTURE.md (governing), DATA_SOURCE_ANALYSIS.md, DATA_DICTIONARY.md, FPL_ENDPOINT_INVENTORY.md, ANALYTICAL_FEASIBILITY.md, REQUIREMENTS.md, ACCEPTANCE_CRITERIA.md  
 **Product:** PL-Dashboard  
@@ -70,7 +70,7 @@ This document describes **how data moves** between the components approved in SY
 
 | Flow | Trigger | Input | Output | Owner | Online or offline |
 |---|---|---|---|---|---|
-| Capture | Manual **[Open: OQ-02]** | FPL API | One capture run in S2 | S1 | Offline operation |
+| Capture | Daily by launchd, or by hand (OQ-02, resolved 2026-12-17) | FPL API | One capture run in S2 | S1 | Offline operation |
 | Ingestion | A command with an explicit run ID | One capture run | One commit to C4, or a failed run record | C3 | Offline operation |
 | Read path | User request | Committed data | Responses with explicit states | C8 | Online |
 | Similarity | User request | Prepared data and configuration | Scores, contributions, confidence | C8 → C6 | Online (precompute is **[Open: OQ-03]**) |
@@ -82,8 +82,8 @@ This document describes **how data moves** between the components approved in SY
 
 ## 3.1 Manual capture
 
-- **[Approved: SYSTEM_ARCHITECTURE 4.2]** S1 (`scripts/archive_fpl_raw.py`) is the only thing that calls the FPL API. It is run manually.
-- **[Open: OQ-02]** How captures and ingestion are triggered. No scheduler is approved.
+- **[Approved: SYSTEM_ARCHITECTURE 4.2]** S1 (`scripts/archive_fpl_raw.py`) is the only thing that calls the FPL API.
+- **Resolved (2026-12-17): OQ-02.** A macOS launchd user agent runs capture (S1, unchanged), then ingestion of the run it wrote, once a day at 06:00 (INGESTION_PIPELINE section 8).
 - **[Observed]** How S1 behaves (DATA_SOURCE_ANALYSIS 8.2):
   - at least 1 second between requests;
   - up to 3 attempts, with `Retry-After` honoured;
@@ -649,7 +649,7 @@ I-1 to I-7 were approved on 2026-12-17. I-5 was corrected in DATA_SOURCE_ANALYSI
 
 | ID | Question | Where it affects this document |
 |---|---|---|
-| OQ-02 | How captures and ingestion are triggered (no scheduler approved) | 2, 3.1 |
+| OQ-02 | How captures and ingestion are triggered. **Resolved (2026-12-17):** launchd, daily, capture then ingest | 2, 3.1 |
 | OQ-03 | Whether similarity is precomputed or computed per request | 2, 9.3 |
 | **OQ-04** | How corrections and re-ingestion are handled, including stored match rows that go missing, changed fixture results and changed past-season totals | 5.1, 7.1, 11 |
 | OQ-07 | How "not recorded" boundaries are represented | 4.5 |
@@ -699,7 +699,8 @@ I-1 to I-7 were approved on 2026-12-17. I-5 was corrected in DATA_SOURCE_ANALYSI
 |---|---|---|
 | 0.1 | 2026-12-17 | Signed off as the Phase 2 data-flow design |
 | 0.2 | 2026-12-17 | Recorded D5 (player identity, resolves OQ-06) in 6.1, 6.9, 7.1, 9.5 and 11, and D6 (event-live validated, not stored) in 4.6, 6.7 and 8.1. Updated sections 12.1–12.3 to match. |
+| 0.2.1 | 2026-12-17 | OQ-02 resolved: daily launchd update (sections 2, 3.1 and the open-question table) |
 
 ---
 
-**End of DATA_FLOW v0.2**
+**End of DATA_FLOW v0.2.1**

@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Technology Stack Decisions
 
-**Version:** 0.1  
+**Version:** 0.1.1  
 **Status:** Draft, for review  
 **Related Documents:** SYSTEM_ARCHITECTURE.md, DATA_FLOW.md, PRD.md, REQUIREMENTS.md, ROADMAP.md, DATA_SOURCE_ANALYSIS.md, ADRs in `docs/decisions/ADR/`  
 **Product:** PL-Dashboard  
@@ -306,7 +306,7 @@ Approved on 2026-12-17, over SQLAlchemy Core + Alembic.
 - No cloud, containers or public hosting (K-10, BR-11).
 - The backend and frontend are separate processes (K-11).
 - **[Open: OQ-10]** What "deployment" and "V1 release" mean under BR-11, and any future hosting.
-- **[Open: OQ-02]** How captures and ingestion are triggered. No scheduler is chosen.
+- **Resolved (2026-12-17): OQ-02.** A macOS launchd user agent runs capture (S1, unchanged), then ingestion of the run it wrote, once a day at 06:00 (INGESTION_PIPELINE section 8).
 
 ---
 
@@ -328,7 +328,7 @@ Approved on 2026-12-17, over SQLAlchemy Core + Alembic.
 
 | ID | Question | How this document relates to it |
 |---|---|---|
-| OQ-02 | Triggering and scheduling | No scheduler chosen. Ingestion is a local command (T-12). |
+| OQ-02 | Triggering and scheduling | **Resolved (2026-12-17):** macOS launchd, daily at 06:00, capture then ingest, on the local machine (T-12) |
 | OQ-03 | Precomputed vs on-request similarity | The stack supports either. Not decided. |
 | OQ-04 | Corrections and re-ingestion | No effect on the technology choice. Remains open. |
 | OQ-08 | Versioning analytics configuration | TOML is the format only (T-10). Versioning remains open. |
@@ -395,7 +395,8 @@ ADRs are written only for major architectural decisions. Library choices are rec
 |---|---|---|
 | 0.1 | 2026-12-17 | First draft. T-1, T-2, T-4, T-6 to T-12 approved; T-3 and T-5 recommended. Five ADRs created. |
 | 0.1 | 2026-12-17 | T-3 (standard-library `sqlite3` with explicit SQL migrations) and T-5 (separate contracts at each boundary) approved. ADR-0002 accepted. |
+| 0.1.1 | 2026-12-17 | OQ-02 resolved: launchd schedules the daily update (section 5 and the open-question table) |
 
 ---
 
-**End of TECH_STACK_DECISIONS v0.1**
+**End of TECH_STACK_DECISIONS v0.1.1**

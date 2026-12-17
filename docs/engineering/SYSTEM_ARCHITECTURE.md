@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## System Architecture — Components and Boundaries
 
-**Version:** 0.2  
+**Version:** 0.2.1  
 **Status:** Draft, for review  
 **Related Documents:** PRD.md, REQUIREMENTS.md, ACCEPTANCE_CRITERIA.md, ROADMAP.md, DATA_SOURCE_ANALYSIS.md, DATA_DICTIONARY.md, ANALYTICAL_FEASIBILITY.md, FPL_ENDPOINT_INVENTORY.md, DATA_FLOW.md  
 **Product:** PL-Dashboard  
@@ -367,7 +367,7 @@ Approved 2026-12-17. The full rules are in DATA_FLOW.md.
 | ID | Question | Status |
 |---|---|---|
 | OQ-01 | Is the raw archive the ingestion source? | **Resolved:** yes. Ingestion reads archived runs (sections 6 and 7). |
-| OQ-02 | How are updates triggered, given that no scheduler is approved? | Open. Capture is manual. Ingestion is a command that any trigger can start (FR-65, AC-130, NFR-40). |
+| OQ-02 | How are updates triggered, given that no scheduler is approved? | **Resolved (2026-12-17):** a macOS launchd user agent runs capture (S1, unchanged), then ingestion, once a day at 06:00 (INGESTION_PIPELINE section 8). S1 can still be run by hand. |
 | OQ-03 | Is similarity precomputed per update or computed per request? | Open. The contracts in section 8 support either. |
 | OQ-04 | How are corrections after `data_checked`, and the re-ingestion of earlier runs, handled? | Open. D3 allows no exception in the meantime. |
 | OQ-05 | How are inactive players detected? | **Resolved:** AC-125, AC-131, DATA_SOURCE_ANALYSIS 14.1. |
@@ -428,7 +428,8 @@ Approved 2026-12-17. The full rules are in DATA_FLOW.md.
 |---|---|---|
 | 0.1 | 2026-12-17 | First version: components, boundaries, contracts, transaction boundary, D1–D4 |
 | 0.2 | 2026-12-17 | Added D5 (player identity, resolves OQ-06) and D6 (event-live validated, not stored). Summarised I-1 to I-7 from DATA_FLOW. D3 run-ID comparison made precise (I-6). Sections 4.1, 10, 12 and 13 updated to match. |
+| 0.2.1 | 2026-12-17 | OQ-02 resolved: daily launchd update, capture then ingest (INGESTION_PIPELINE section 8) |
 
 ---
 
-**End of SYSTEM_ARCHITECTURE v0.2**
+**End of SYSTEM_ARCHITECTURE v0.2.1**

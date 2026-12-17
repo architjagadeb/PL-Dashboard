@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Ingestion Pipeline
 
-**Version:** 0.1.1  
+**Version:** 0.2  
 **Status:** Draft, for review. Describes the implemented and verified behaviour.  
 **Related Documents:** DATA_FLOW.md (the design this implements), VALIDATION_RULES.md, RELATIONAL_SCHEMA.md (section 9), SYSTEM_ARCHITECTURE.md, TECH_STACK_DECISIONS.md (T-3, T-5, T-9)  
 **Phase:** 4 — Data Engineering and Ingestion Pipeline (ROADMAP.md section 6)
@@ -12,7 +12,7 @@
 
 This loads **one archived FPL capture run** into the V1 database. It never calls the FPL API, and it opens the archive read-only (I-7). DATA_FLOW.md is the design. This document records how the code implements it, what was decided while building it, and what the first load produced.
 
-**Not covered yet:** scheduling (ROADMAP Phase 4, task 12) and per-90 diagnostics (deferred to C5).
+It also runs the daily scheduled update: capture, then ingestion (section 8). **Not covered yet:** per-90 diagnostics (deferred to C5).
 
 ---
 
@@ -45,7 +45,7 @@ uv run python -m backend.ingestion 20261216T154842Z                # the real lo
 |---|---|---|
 | `backend/transformations/` | C1 | `fpl_archive.py` reads a run (manifest, sidecars, gzip, SHA-256) and parses run IDs. `fpl_models.py` holds strict Pydantic shape checks (T-5). `fpl_adapter.py` normalises to the batch. `canonical.py` defines the batch (frozen dataclasses, no FPL names). |
 | `backend/validation/` | C3 | `gates.py` (completeness, finality), `rules.py` (identity, structure, totals, warnings), `diagnostics.py` |
-| `backend/ingestion/` | C3 | `pipeline.py` (gates, stage, commit), `staging.py` (diff against C4, then writes in order), `run_log.py` (S4), CLI in `__main__.py` |
+| `backend/ingestion/` | C3 | `pipeline.py` (gates, stage, commit), `staging.py` (diff against C4, then writes in order), `run_log.py` (S4), CLI in `__main__.py`; `update.py` (capture, then ingest) and `schedule.py` (launchd), section 8 |
 | `backend/database/` | C4 | `connection.py`, `migrate.py`, `migrations/0001–0003`, and `store.py`, which holds **all** ingestion SQL (ADR-0002 requirement 7) |
 
 ---
@@ -116,7 +116,7 @@ Query timings on the real data (SQL_QUERIES.md): the directory population (Q-03)
 
 # 7. Tests
 
-`uv run pytest` runs the database and ingestion suites (196 tests).
+`uv run pytest` runs the database and ingestion suites (203 tests).
 
 - **`tests/ingestion/`** builds small **synthetic** archives in temporary folders, with valid checksums and no FPL data (BR-11). Each validation rule in VALIDATION_RULES.md names its test. It covers:
   - every gate, including the lock and parsed-time run order;
@@ -131,7 +131,43 @@ Query timings on the real data (SQL_QUERIES.md): the directory population (Q-03)
 
 ---
 
-# 8. Open items
+# 8. Scheduled update (Phase 4 task 12)
+
+**Decision (2026-12-17), resolving OQ-02:** a **macOS launchd user agent** runs **capture, then ingestion**, **once a day at 06:00** local time. This meets FR-65 and AC-130 ("no manual step") and the provisional 24-hour target of NFR-40.
+
+```sh
+uv run python -m backend.ingestion.update               # one update now: capture, then ingest
+uv run python -m backend.ingestion.schedule show        # the launchd plist; changes nothing
+uv run python -m backend.ingestion.schedule install     # ~/Library/LaunchAgents/local.pl-dashboard.update.plist
+uv run python -m backend.ingestion.schedule status      # loaded? last exit code
+uv run python -m backend.ingestion.schedule uninstall
+```
+
+**What one update does:**
+1. Takes a lock (`data/logs/update.lock`), so two updates never overlap. A second one is refused and logged.
+2. Runs S1, `scripts/archive_fpl_raw.py`, **unchanged** and **never with `--include-provisional`**. S1 stays the only thing that calls the FPL API, with its own pacing (at least 1 s between requests).
+3. If S1 exits 0 and wrote exactly one new run, ingests that run. Otherwise nothing is ingested.
+4. Logs each step to S4. Ingestion logs its own line, as in section 4. launchd's own output goes to `data/logs/update.out.log` and `update.err.log`.
+
+**Expected rejections:** between a gameweek's deadline and FPL's confirmation (`data_checked`), S1 skips the player summaries (about 20 requests instead of about 700) and still exits 0. Ingestion then rejects the run as `incomplete_run` (G-6) and records it as failed, and **the last valid dataset stays live**. Expect a few such failed runs each gameweek.
+
+**launchd behaviour:** if the Mac is asleep at 06:00, launchd runs the job once on wake. If the Mac is shut down, that day's run is skipped.
+
+**Verified without calling the API:** `tests/ingestion/test_update.py` replaces S1 with a stand-in that writes a synthetic run. The tests cover:
+- a capture followed by a successful ingestion;
+- a failed capture, and a capture that writes no new run, both not ingested;
+- a rejected ingestion that keeps the last dataset;
+- an overlapping update refused;
+- the real command is S1 without `--include-provisional`;
+- the generated plist passes `plutil -lint`.
+
+**Not yet verified:** a scheduled run under launchd. `install` has not been run, and no live capture has been made.
+
+**Note:** the repository is under `~/Desktop`, which macOS protects. A launchd job may be refused access there ("Operation not permitted") until the `.venv` Python is allowed in System Settings → Privacy & Security, or the project lives outside a protected folder. After installing, check `schedule status` and `update.err.log`.
+
+---
+
+# 9. Open items
 
 | Item | Status |
 |---|---|
@@ -139,17 +175,18 @@ Query timings on the real data (SQL_QUERIES.md): the directory population (Q-03)
 | OQ-07 Where "not recorded" boundaries are held | Open; implemented from `statistic_availability` |
 | OQ-09 Season rollover | Open; a new season needs a migration (gate G-14) |
 | Per-90 diagnostics | Deferred to C5 |
-| Scheduling | Not started |
+| OQ-02 Triggering and scheduling | **Resolved 2026-12-17**: launchd, daily, capture then ingest (section 8) |
 
 ---
 
-# 9. Change history
+# 10. Change history
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-17 | First version, after the first verified load of the archive |
 | 0.1.1 | 2026-12-17 | Approved implementation choices referenced; test count |
+| 0.2 | 2026-12-17 | Section 8: scheduled update (OQ-02 resolved: launchd, daily at 06:00, capture then ingest) |
 
 ---
 
-**End of INGESTION_PIPELINE v0.1.1**
+**End of INGESTION_PIPELINE v0.2**
