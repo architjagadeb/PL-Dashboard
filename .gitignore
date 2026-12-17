@@ -39,3 +39,6 @@ data/raw/
 
 # Local ingestion logs and the update lock (S4)
 data/logs/
+
+# Phase 5 analysis outputs (per-player FPL-derived values, BR-11)
+data/analysis/
