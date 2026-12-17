@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Normalization
 
-**Version:** 0.1  
+**Version:** 0.1.1  
 **Status:** Draft, for review  
 **Related Documents:** RELATIONAL_SCHEMA.md (v0.2), ER_DIAGRAM.md (v0.2), SYSTEM_ARCHITECTURE.md (D5), DATA_SOURCE_ANALYSIS.md (14.1)  
 **Phase:** 3 — Database Design and Implementation (ROADMAP.md section 5)
@@ -26,7 +26,7 @@ This document lists each table's functional dependencies (FDs) and candidate key
 | `provider`, `competition`, `club`, `player`, `schema_migration` | **The single key** | BCNF | — |
 | `season` | **`season_id`**; (`competition_code`, `start_year`) | BCNF | `start_year` is derivable from the label (N-6 below) |
 | `gameweek` | **(`season_id`, `gameweek_number`)** | BCNF | — |
-| `position` | **`position_code`** | BCNF | — |
+| `position` | **`position_code`**; `sort_order` | BCNF | — |
 | `statistic` | **`statistic_code`**; `sort_order` | BCNF | — |
 | `statistic_availability` | **(`provider_code`, `season_id`, `statistic_code`)** | BCNF | — |
 | `club_season` | **(`club_id`, `season_id`)** (all-key) | BCNF | Overlaps the club mapping (N-8) |
@@ -55,7 +55,7 @@ Every exception is intentional, listed in section 5, and protected by a constrai
 | `competition` | `competition_code → name` |
 | `season` | `season_id → competition_code, start_year, granularity`; `competition_code, start_year → season_id` |
 | `gameweek` | `season_id, gameweek_number → deadline_utc, is_finished, is_data_checked` |
-| `position` | `position_code → label, sort_order` |
+| `position` | `position_code → label, sort_order`; `sort_order → position_code` |
 | `statistic` | `statistic_code → label, unit, value_type, allows_negative, is_additive, sort_order`; `sort_order → statistic_code` |
 | `statistic_availability` | `provider_code, season_id, statistic_code → is_recorded, evidence` |
 | `schema_migration` | `version → name, applied_at_utc` |
@@ -153,7 +153,8 @@ Every exception is intentional, listed in section 5, and protected by a constrai
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-17 | First draft |
+| 0.1.1 | 2026-12-17 | Restored `position.sort_order` as a candidate key (it is declared `UNIQUE` inline) |
 
 ---
 
-**End of NORMALIZATION v0.1**
+**End of NORMALIZATION v0.1.1**
