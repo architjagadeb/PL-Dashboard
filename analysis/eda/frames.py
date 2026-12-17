@@ -16,14 +16,28 @@ def rate_codes(snapshot: Snapshot) -> list[str]:
 
 
 def season_totals(snapshot: Snapshot, matches: pd.DataFrame | None = None) -> pd.DataFrame:
-    """One row per player in the population. Players without match rows get zero minutes."""
+    """One row per player in the population. Players without match rows get zero minutes.
+
+    NULL is kept distinct from a recorded zero (audit finding F6):
+    - a statistic that is NULL in ANY played row of a player totals to NULL (NaN), even if other played
+      rows hold values: an incomplete total is never presented as complete;
+    - a played row is one with minutes > 0, or with NULL minutes (it cannot be shown to be unplayed);
+    - NULLs in rows with 0 minutes do not make a total NULL; a statistic NULL in every row totals to NULL;
+    - recorded zeros stay 0, and players with no match rows at all in `matches` get zeros, as before.
+    """
     m = snapshot.matches if matches is None else matches
     codes = snapshot.stat_codes
-    sums = m.groupby("player_id")[codes].sum()
+    sums = m.groupby("player_id")[codes].sum(min_count=1)
+    played = m["minutes"].isna() | (m["minutes"] > 0)
+    null_in_played = m.loc[played, codes].isna().groupby(m.loc[played, "player_id"]).any()
+    sums = sums.mask(null_in_played.reindex(index=sums.index, columns=codes, fill_value=False).astype(bool))
     sums["match_rows"] = m.groupby("player_id").size()
     sums["appearances"] = m.assign(played=m["minutes"] > 0).groupby("player_id")["played"].sum()
     out = snapshot.players.set_index("player_id").join(sums, how="left")
-    for c in [*codes, "match_rows", "appearances"]:
+    no_rows = out["match_rows"].isna()
+    for c in codes:
+        out.loc[no_rows, c] = 0
+    for c in ("match_rows", "appearances"):
         out[c] = out[c].fillna(0)
     return out.sort_index()
 
