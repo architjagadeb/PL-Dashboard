@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Relational Schema
 
-**Version:** 0.2  
+**Version:** 0.2.1  
 **Status:** Draft, for review  
 **Related Documents:** ER_DIAGRAM.md (v0.2), SYSTEM_ARCHITECTURE.md (D1–D6), DATA_FLOW.md, TECH_STACK_DECISIONS.md (T-2, T-3), ADR-0001, ADR-0002, API_DESIGN.md, ANALYTICAL_FEASIBILITY.md, REQUIREMENTS.md  
 **Product:** PL-Dashboard  
@@ -698,7 +698,9 @@ Seed rows are written by migrations, not by ingestion. The exact rows are writte
 
 Under this proposal, every other combination, including all of 2026/27, would be `is_recorded = 1`.
 
-**[Open — exact seed contents are not approved here]:**
+**Status (2026-12-17):** adopted **as provisional** in migration `0003_statistic_availability.sql`, exactly as proposed above. The boundaries remain Inferred. Changing one is a new migration. Where the boundaries are held is still **[Open: OQ-07]**.
+
+**[Open — at the time of v0.2, exact seed contents were not approved here]:**
 - The boundaries are provisional evidence. Their exact rows are approved, or changed, together with the seed migration.
 - Each seeded row's `evidence` must say the boundary is **inferred** and cite ANALYTICAL_FEASIBILITY 4.5. It must not present it as an FPL definition.
 - ANALYTICAL_FEASIBILITY also notes that rare statistics (own goals, penalties, red cards) appear late only because few players have older seasons. Those late first appearances are **not** treated as recording boundaries in this proposal.
@@ -808,7 +810,8 @@ These were run on a **file database in WAL mode, with separate connections** for
 |---|---|---|
 | 0.1 | 2026-12-17 | First draft, applying R-1 to R-14 |
 | 0.2 | 2026-12-17 | Review revisions: date and time checks use `IS`, so NULL-returning conversions are rejected (defect in v0.1); availability semantics reconciled with API_DESIGN, plus an inactive-status check (5.3); season granularity rule and owner, with triggers (7.3); C3 venue validation contract (8.1); dataset versions and re-ingestion (9.1); seed boundaries marked provisional (10); transaction tests TX-1 to TX-8 (11) |
+| 0.2.1 | 2026-12-17 | Section 10: availability seed adopted as provisional (migration 0003); OQ-07 still open |
 
 ---
 
-**End of RELATIONAL_SCHEMA v0.2**
+**End of RELATIONAL_SCHEMA v0.2.1**

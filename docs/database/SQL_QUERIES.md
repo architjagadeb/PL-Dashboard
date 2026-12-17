@@ -1,9 +1,9 @@
 # PL-Dashboard
 ## SQL Queries
 
-**Version:** 0.1  
+**Version:** 0.1.1  
 **Status:** Draft, for review  
-**Related Documents:** RELATIONAL_SCHEMA.md (v0.2), INDEXING_STRATEGY.md (v0.1), API_DESIGN.md, DATA_FLOW.md, SYSTEM_ARCHITECTURE.md (D1–D6, I-1 to I-7), ANALYTICAL_FEASIBILITY.md (4.3)  
+**Related Documents:** RELATIONAL_SCHEMA.md (v0.2.1), INDEXING_STRATEGY.md (v0.1), API_DESIGN.md, DATA_FLOW.md, SYSTEM_ARCHITECTURE.md (D1–D6, I-1 to I-7), ANALYTICAL_FEASIBILITY.md (4.3)  
 **Phase:** 3 — Database Design and Implementation (ROADMAP.md section 5)
 
 ---
@@ -49,6 +49,13 @@ LIMIT 1;
 
 - The first statement returns no row before the first successful run. C8 then returns 503 `no_dataset`, and `/status` reports `null` fields (API_DESIGN 5.1, 6).
 - The second gives `latest_run_outcome` (or `not_run` if no row exists) and, if it failed, `latest_failure`. `failure_category` is mapped to a user-safe reason by C8 (AC-112).
+- **Why `run_id` decides "latest":** API_DESIGN 5.1 defines the latest run as the most recently **recorded** one.
+  - `run_id` is `AUTOINCREMENT`, so each recorded run gets an ID above every committed one before it.
+  - Only one ingestion runs at a time (I-3), so ID order is recording order.
+  - The time columns don't give that order:
+    - `source_run_time_utc` is the **archive** run's time. A re-ingestion, or a refused older run (`run_order`), is recorded later but carries the same or an earlier source time.
+    - `started_at_utc` comes from the machine clock, which can be adjusted.
+  - A rolled-back `run_id` reused by the failed-run record (RELATIONAL_SCHEMA 9.1, TX-8) is still the highest committed ID, so it is correctly the latest.
 - C8 reads Q-01 **in the same read transaction** as the data it serves, so `meta.dataset_version` always matches the rows returned (WAL reader isolation, RELATIONAL_SCHEMA test TX-7).
 
 ## Q-02 Reference data
@@ -278,23 +285,30 @@ JOIN fixture_provider_mapping AS fpm
 WHERE pm.season_id = :season_id;
 ```
 
-- Returns every stored match row with its provider IDs. If an incoming row for the same player and fixture differs in any column, that's a `changed_final_match` and the run is rejected (I-1, interim; **[Open: OQ-04]**).
+- Returns every stored match row with its provider IDs. If an incoming row for the same player and fixture differs in any column, that's a `changed_final_match` and **the run is rejected**. This is the interim rule I-1.
+- **[Open: OQ-04]** How provider corrections to final matches should be handled is not decided. This query only detects changes. It neither accepts nor applies them, and the write-once triggers (RELATIONAL_SCHEMA 7.2) would refuse an overwrite anyway.
 - Rows that are identical are skipped, not rewritten (RELATIONAL_SCHEMA 9.1).
 
 ## V-04 Availability coverage (C-10)
 
 ```sql
-SELECT s.season_id, st.statistic_code
-FROM season AS s
+WITH batch_season (season_id) AS (
+    VALUES (:batch_season_1), (:batch_season_2), (:batch_season_3)   -- one row per season in the batch
+)
+SELECT b.season_id, st.statistic_code
+FROM batch_season AS b
 CROSS JOIN statistic AS st
 LEFT JOIN statistic_availability AS sa
   ON sa.provider_code = :provider_code
- AND sa.season_id = s.season_id
+ AND sa.season_id = b.season_id
  AND sa.statistic_code = st.statistic_code
 WHERE sa.provider_code IS NULL;
 ```
 
-- Any row returned is a `missing_availability` error and rejects the run. Run it for the seasons in the batch.
+- **Only the seasons the batch stores statistics for are checked:** the current match season, plus each past season in the batch's season totals. A season already in the database but not in this batch is not checked.
+- One `VALUES` row per batch season, bound like the IDs in Q-07; never a string-built list.
+- The query starts from the batch's seasons, not from `season`, so a batch season with no availability rows at all is reported too.
+- Any row returned is a `missing_availability` error and rejects the run (C-10).
 
 ## V-05 Stored players for lifecycle (AC-125, AC-131)
 
@@ -383,7 +397,8 @@ WHERE st.statistic_code NOT IN (SELECT name FROM pragma_table_info('player_match
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-17 | First draft |
+| 0.1.1 | 2026-12-17 | Review corrections: V-04 checks only the batch's seasons; Q-01 explains why `run_id` orders runs; V-03 restates the interim I-1 rejection with OQ-04 open |
 
 ---
 
-**End of SQL_QUERIES v0.1**
+**End of SQL_QUERIES v0.1.1**

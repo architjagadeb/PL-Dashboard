@@ -1,9 +1,9 @@
 # PL-Dashboard
 ## Indexing Strategy
 
-**Version:** 0.1  
+**Version:** 0.1.1  
 **Status:** Draft, for review  
-**Related Documents:** RELATIONAL_SCHEMA.md (v0.2), SQL_QUERIES.md (v0.1), NORMALIZATION.md, API_DESIGN.md (sections 5, 9 and 11)  
+**Related Documents:** RELATIONAL_SCHEMA.md (v0.2.1), SQL_QUERIES.md (v0.1), NORMALIZATION.md, API_DESIGN.md (sections 5, 9 and 11)  
 **Phase:** 3 — Database Design and Implementation (ROADMAP.md section 5)
 
 ---
@@ -40,7 +40,7 @@ SQLite creates these from the schema. No migration is needed.
 
 | Table | Index from | Serves |
 |---|---|---|
-| `player`, `club`, `fixture`, `ingestion_run`, `run_diagnostic`, `lifecycle_transition`, `schema_migration` | `INTEGER PRIMARY KEY` (the row ID; no separate index) | Every lookup by internal ID: profile, lookup, comparison, club and opponent names, the newest run |
+| `player`, `club`, `fixture`, `ingestion_run`, `run_diagnostic`, `lifecycle_transition`, `schema_migration` | `INTEGER PRIMARY KEY` (the row ID; no separate index) | Every lookup by internal ID: profile, lookup, comparison, club and opponent names. For `ingestion_run`, the newest run is found by reading the row-ID B-tree **backwards** (`ORDER BY run_id DESC LIMIT 1`; Q-01), not by an ID lookup. |
 | `player_match` | PK (`player_id`, `fixture_id`) | **History** and **profile** (`player_id = ?`); one player's matches. Also checks C3 does row by row. |
 | `player_past_season` | PK (`player_id`, `season_id`) | History: past seasons |
 | `player_season` | PK (`player_id`, `season_id`) | Profile, lookup and comparison; the composite FK targets C-1 and C-15 |
@@ -61,16 +61,17 @@ SQLite creates these from the schema. No migration is needed.
 
 | Endpoint | Query | Plan (one match season) | Time: 1 season / 5 seasons |
 |---|---|---|---|
-| `/status` | Q-01 | Row ID order backwards, stopping at the first match | < 0.1 ms / < 0.1 ms |
+| `/status` | Q-01 | `SCAN ingestion_run` in reverse row-ID order, stopping at the first matching row: the newest run, or for `current_dataset` the newest `succeeded` run. No sort step. | < 0.1 ms / < 0.1 ms |
 | `/reference` | Q-02 | Small scans of reference tables | < 0.1 ms / 0.1 ms |
-| `/players` (directory); population for `/similar` and `/discovery/search` | Q-03 | Reads all of the season's match rows once, grouped by player; then key lookups | 22 ms / 45 ms |
+| `/players` (directory); population for `/similar` and `/discovery/search` | Q-03 | **Full scan of `player_match`** (`SCAN pm USING INDEX sqlite_autoindex_player_match_1`), filtered to the season and grouped by player; then key lookups | 22 ms / 45 ms |
 | `/players/{id}` | Q-04 | `player_match` PK prefix (`player_id`) | 0.1 ms / 0.1 ms |
 | `/players/{id}/history` | Q-05, Q-06 | PK prefix on `player_match` and `player_past_season`; key lookups for fixtures and clubs | 0.2 ms / 0.1 ms |
 | `/lookup/players`, `/comparison` | Q-07 | PK prefix, for 1 to 4 players | 0.2 ms / 0.2 ms |
 
-**The directory and population query (Q-03)** has the only scan in the API path. It reads every match row in the database and keeps one season's rows.
-- With one match season, that is all rows anyway.
-- With five, it takes 45 ms: still about 5% of the 1 s directory target, before C5 runs.
+**Q-03 is a full scan of `player_match`, the only full scan of a large table in the API path.** It reads every match row in the database, in primary-key order, and keeps the rows of `:season_id`.
+- **Measured:** 22 ms with one match season (25,954 rows, all in that season) and 45 ms with five (129,770 rows).
+- 45 ms is about 5% of the 1 s directory target (NFR-01), before C5 runs.
+- **Revisit when** Q-03, measured on real data, takes a meaningful share of the NFR-01 budget, or several match seasons are stored (OQ-09). The remedy is the `player_match (season_id, player_id)` index in section 5.
 
 **Name search (`q`)** is a substring match (AC-004, AC-005). A B-tree index can't help with `%text%` matching, and about 700 names are checked in microseconds.
 
@@ -126,7 +127,8 @@ SQLite creates these from the schema. No migration is needed.
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-17 | First draft |
+| 0.1.1 | 2026-12-17 | Review clarifications: Q-03 is a full scan of `player_match`, with measurements and revisit condition (4); the newest run is read by reverse row-ID scan, not an ID lookup (3, 4) |
 
 ---
 
-**End of INDEXING_STRATEGY v0.1**
+**End of INDEXING_STRATEGY v0.1.1**
