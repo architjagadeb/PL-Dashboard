@@ -33,7 +33,8 @@ def _git(*args: str) -> str | None:
 
 
 def write(outputs: dict[str, pd.DataFrame], directory: Path, *, dataset: dict, requested_version: int,
-          config: dict, tasks: list[str], started_at: str) -> dict:
+          config: dict, tasks: list[str], started_at: str,
+          analysis: str = "Phase 5.1 exploratory data analysis (ROADMAP 7.1)") -> dict:
     directory.mkdir(parents=True, exist_ok=True)
     hashes = {}
     for name in sorted(outputs):
@@ -43,7 +44,7 @@ def write(outputs: dict[str, pd.DataFrame], directory: Path, *, dataset: dict, r
     digest = hashlib.sha256("".join(f"{k}:{v}\n" for k, v in sorted(hashes.items())).encode()).hexdigest()
     status = _git("status", "--porcelain")
     manifest = {
-        "analysis": "Phase 5.1 exploratory data analysis (ROADMAP 7.1)",
+        "analysis": analysis,
         "dataset": {"requested_version": requested_version, "version_read": dataset["version"],
                     "season_id": dataset["latest_final_season_id"],
                     "latest_final_gameweek": dataset["latest_final_gameweek_number"],
