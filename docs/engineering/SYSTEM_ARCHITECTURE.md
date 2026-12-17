@@ -1,9 +1,9 @@
 # PL-Dashboard
 ## System Architecture — Components and Boundaries
 
-**Version:** 0.1  
+**Version:** 0.2  
 **Status:** Draft, for review  
-**Related Documents:** PRD.md, REQUIREMENTS.md, ACCEPTANCE_CRITERIA.md, ROADMAP.md, DATA_SOURCE_ANALYSIS.md, DATA_DICTIONARY.md, ANALYTICAL_FEASIBILITY.md, FPL_ENDPOINT_INVENTORY.md  
+**Related Documents:** PRD.md, REQUIREMENTS.md, ACCEPTANCE_CRITERIA.md, ROADMAP.md, DATA_SOURCE_ANALYSIS.md, DATA_DICTIONARY.md, ANALYTICAL_FEASIBILITY.md, FPL_ENDPOINT_INVENTORY.md, DATA_FLOW.md  
 **Product:** PL-Dashboard  
 **Scope:** V1 — English Premier League  
 **Phase:** 2 — System Architecture and Technical Design (ROADMAP.md section 4)
@@ -86,13 +86,13 @@ This is a structural recommendation. It selects no technology, process model or 
 | ID | Component | Responsible for | Must not |
 |---|---|---|---|
 | **C1** | **FPL provider adapter** | <ul><li>Reading **archived** FPL responses and producing canonical records (section 7).</li><li>Converting FPL formats: numeric strings, positions, `id` and `code`.</li><li>Deriving season and gameweek finality from archived content.</li><li>Applying the FPL lifecycle mapping (DATA_SOURCE_ANALYSIS 14.1) while passing the original `status` through unchanged.</li><li>Marking past-season values that FPL did not record as "not recorded" (ANALYTICAL_FEASIBILITY 4.5).</li></ul> | Call the FPL API. Write to the store. Contain rules that apply to every provider. |
-| **C3** | **Ingestion and validation** | Running the ingestion of one archived run:<ul><li>checking run integrity;</li><li>getting a canonical batch from C1;</li><li>validating it (D1, D2);</li><li>comparing it with stored data (new, updated, inactive, reactivated);</li><li>mapping provider IDs to internal keys;</li><li>applying the general lifecycle rules (AC-125, AC-131);</li><li>committing atomically;</li><li>writing the ingestion run record.</li></ul> | Read FPL formats directly. Define metrics. |
+| **C3** | **Ingestion and validation** | Running the ingestion of one archived run:<ul><li>checking run integrity (read-only, I-7);</li><li>getting a canonical batch from C1;</li><li>validating it (D1, D2);</li><li>comparing it with stored data (new, updated, inactive, reactivated);</li><li>mapping provider IDs to internal keys;</li><li>applying the general lifecycle rules (AC-125, AC-131);</li><li>committing atomically;</li><li>writing the ingestion run record.</li></ul> | Read FPL formats directly. Define metrics. |
 | **C4** | **Store of record** | Owning every persisted canonical record: players, provider-ID mappings, clubs, seasons, gameweeks, fixtures, per-match statistics, past-season totals, lifecycle history and ingestion run records. Enforcing integrity (NFR-10, NFR-11). Keeping missing, zero and "not recorded" distinct (NFR-12). Providing a read interface. | Calculate anything. Know provider formats. |
 | **C5** | **Metric registry and calculations** | Owning derived-metric definitions and calculations: per-90, appearances, percentiles, pools. Owning statistic metadata: category, source type, applicable positions, comparability, first recorded season. Building prepared analytical data from C4's read interface. | Choose similarity features or weights. |
 | **C6** | **Similarity engine** | Taking prepared analytical data and a similarity configuration. Returning candidates with scores, the contribution of each feature, and a confidence or abstention status. Deterministic (NFR-27). | Query C4. Understand provider formats. Define metrics. |
 | **C8** | **Application services and API** | Running the user-facing use cases: directory, search, filtering and sorting; profiles; custom discovery; comparison; history and trends; data status; Similar Player Search. Reads C4, asks C5 for prepared data, passes it to C6. Returns explicit states for missing data, empty results and errors (NFR-24). | Write data. Read the archive or call a provider. Hold user state. |
 | **C9** | **Web client** | Screens, visualisations, and loading, empty, error and success states. Responsive layout. Showing limitations and confidence. | Calculate metrics. Know about providers. Hold secrets (NFR-32). |
-| **C9a** | **Shortlists** (a module inside C9) | Browser-local shortlists: add, remove, list, no duplicates, persistence across sessions, multiple lists (P1). Keyed by the internal player key. | Send shortlist data to the server (BR-10, NFR-34). |
+| **C9a** | **Shortlists** (a module inside C9) | Browser-local shortlists: add, remove, list, no duplicates, persistence across sessions, multiple lists (P1). Keyed by the internal player key (D5), which does not change when provider IDs change. | Send shortlist data to the server (BR-10, NFR-34). |
 
 ## 4.2 Supporting capabilities
 
@@ -234,12 +234,13 @@ These contracts work whether similarity is precomputed or computed per request (
 - Readers (C8, C5, T1) only ever see the last committed dataset.
 - Inactivity based on absence (AC-125) is only possible because incomplete runs are rejected (D2).
 - Ingesting the same run again produces no changes (FR-64). Older runs are refused (D3).
+- Only one ingestion runs at a time (I-3). A run that would change a stored final match record is rejected (I-1). If C4 is unavailable, the failure is recorded only through S4 (I-4).
 
 ---
 
 # 11. Approved ingestion decisions
 
-All four were **approved on 2026-12-17**.
+D1–D4 were **approved on 2026-12-17**. D5, D6 and the summary of I-1 to I-7 were added in v0.2, also approved on 2026-12-17.
 
 ## D1 — Acceptance by data category
 
@@ -286,7 +287,7 @@ A run captured while the current gameweek is unconfirmed has its summaries `skip
 
 Ingestion is given an explicit run ID. It refuses any run older than the latest successfully ingested run. **There is no exception for corrections or re-ingesting history.** That policy stays open under OQ-04.
 
-Run IDs are UTC timestamps, so they sort in time order (DATA_SOURCE_ANALYSIS 8.2).
+Run IDs are UTC timestamps (DATA_SOURCE_ANALYSIS 8.2). **They are compared as parsed UTC timestamps, not as strings (I-6)**: early IDs use whole seconds and later IDs use microseconds, so text order can be wrong. Re-ingesting the latest successful run is allowed and makes no data changes; older runs are refused.
 
 ## D4 — v1 manifest compatibility
 
@@ -316,6 +317,47 @@ A manifest with no `manifest_version` is read as v1. For v1 runs, finality is de
 
 This run satisfies D4.
 
+## D5 — Player identity (resolves OQ-06)
+
+Approved 2026-12-17.
+
+1. **Internal surrogate key.** C4 assigns each player an internal key when first seen. It is never reused, never derived from provider values, and does not depend on whether provider IDs or codes stay stable.
+2. **Provider-ID mapping.** Each (provider, season, provider player ID) maps to exactly one internal key, and that triple is unique. Each mapping also stores the provider's cross-season matching attribute; for FPL, that is `code`.
+3. **FPL `code` is a matching attribute, not a key.** A provider ID seen for the first time in a season is linked to an existing internal player only when **exactly one** existing player has the same `code` and nothing contradicts the match (point 4). If no player matches, a new internal player is created.
+4. **Ambiguous matches are never merged.** A match is ambiguous when:
+   - more than one existing player has the same `code`;
+   - the `code` already maps to a different provider ID in the same season;
+   - two players in the incoming run share a `code`;
+   - or a recorded birth date conflicts with the matched player's recorded birth date. A missing birth date is not a conflict.
+
+   An ambiguous match is an identity failure (I-2). **The whole run is rejected**, and the conflict is recorded in the failed run's diagnostics. It is resolved by hand before the run can be ingested.
+5. **Past-season totals** attach to the internal player through the current season's mapping (`history_past.element_code` is that player's `code`).
+6. **Internal keys and mappings are never deleted.** Inactive players keep their keys (AC-125, AC-126, AC-131).
+7. **Still open:** whether `code` stays stable across seasons is checked at the July 2027 rollover (OQ-09). Club and fixture identity across seasons is not part of D5 and is left to Phase 3.
+
+## D6 — Event-live data is validated, not stored
+
+Approved 2026-12-17.
+
+- `event/{gw}/live` is still **required for completeness** (D2.6) and is used for cross-checks.
+- Differences from player history are **diagnostics** (I-2), unless a separate structural or integrity rule requires rejection. For example, an event-live player ID missing from the bootstrap is still an identity failure (DATA_FLOW 6.1).
+- **C4 stores no event-live data in V1.** A diagnostic may quote the differing values.
+- **The raw archive keeps everything, unchanged.** Storing event-live data later would be a migration plus a re-ingest from the archive.
+
+## Ingestion rules recorded in DATA_FLOW (I-1 to I-7)
+
+Approved 2026-12-17. The full rules are in DATA_FLOW.md.
+
+| ID | Rule | DATA_FLOW |
+|---|---|---|
+| I-1 | A run that would change an already-stored final match record is rejected. The committed dataset is kept and the differences are recorded. **Interim; OQ-04 stays open.** | 7.1 |
+| I-2 | Identity and structural relationship failures reject the run. Event-live vs history equality and other consistency checks are diagnostics until double-gameweek behaviour is verified. | 6.1–6.9 |
+| I-3 | Only one ingestion runs at a time. How this is enforced is left to implementation. | 5.1 |
+| I-4 | S4 logging is the fallback record when C4 is unavailable. FR-68 cannot show failures that were never stored in C4. | 7.4 |
+| I-5 | Outdated wording on scheduling and overwriting corrected in DATA_SOURCE_ANALYSIS v0.4 | — |
+| I-6 | Run IDs are compared as parsed UTC timestamps, not as strings | 5.1 |
+| I-7 | C3 checks archive integrity itself, read-only. It never modifies S2 and does not depend on `verification.json` or `--verify`. | 5.2 |
+
 ---
 
 # 12. Open questions
@@ -329,7 +371,7 @@ This run satisfies D4.
 | OQ-03 | Is similarity precomputed per update or computed per request? | Open. The contracts in section 8 support either. |
 | OQ-04 | How are corrections after `data_checked`, and the re-ingestion of earlier runs, handled? | Open. D3 allows no exception in the meantime. |
 | OQ-05 | How are inactive players detected? | **Resolved:** AC-125, AC-131, DATA_SOURCE_ANALYSIS 14.1. |
-| OQ-06 | What is the internal player key across seasons? | Open. Needed before the Phase 3 schema. |
+| OQ-06 | What is the internal player key across seasons? | **Resolved:** internal surrogate key with a provider-ID mapping; FPL `code` is a matching attribute only; ambiguous matches are never merged (D5). |
 | OQ-07 | Where are "not recorded" season boundaries held? | Open. C1 applies the markers (section 7), because it is FPL-specific knowledge. Whether the boundaries are held as data, configuration or code is still open. |
 | OQ-08 | How is analytics configuration versioned and recorded with results? | Open. The contracts carry version references (section 8). |
 | OQ-09 | What is the season rollover procedure? | Open |
@@ -343,7 +385,7 @@ This run satisfies D4.
 1. **Bootstrap statistics:** whether they can be provisional can't be observed in the archive. D1 avoids depending on the answer.
 2. **Finality is checked at the start of a run.** Both versions of the capture script record `data_checked` from the bootstrap fetched first. The D1.7 additive check catches a mid-run change that alters totals, but not every possible change.
 3. **Per-90 mismatches (D1.7):** **Resolved 2026-12-17.** They are diagnostic warnings, not ingestion blockers. Tolerances are still to be defined in C5 metric design (section 13).
-4. **`event/{gw}/live`:** it is required for completeness (D2.6). Whether C4 stores it or only uses it as a cross-check is a Phase 3 question. How double gameweeks are represented is unverified.
+4. **`event/{gw}/live`:** **Resolved 2026-12-17 (D6).** Validated during ingestion, not stored in V1. How double gameweeks are represented is still unverified.
 5. **`finished_provisional`:** its meaning is unverified (DATA_SOURCE_ANALYSIS 10, question 3). Fixture results depend on gameweek-level `data_checked` instead.
 6. **Lifecycle updates happen only with complete final runs.** A status change in a rejected run waits for the next accepted run.
 7. **Retention of earlier reference snapshots:** a Phase 3 question.
@@ -355,7 +397,8 @@ This run satisfies D4.
 | Requirement | Phase | Basis |
 |---|---|---|
 | The store must support atomic commits of one ingestion unit, with full rollback on failure | Phase 3 | Section 10; NFR-05, NFR-07, FR-63 |
-| The schema must hold lifecycle history, the original provider status, provider-ID mappings, ingestion run records and "not recorded" values | Phase 3 | Sections 8 and 9; NFR-09, NFR-12, AC-125, AC-131 |
+| The schema must hold lifecycle history, the original provider status, the internal surrogate player key and the provider-ID mapping (D5), ingestion run records and "not recorded" values | Phase 3 | Sections 8, 9 and 11; NFR-09, NFR-12, AC-125, AC-131 |
+| No event-live tables in V1 | Phase 3 | D6 |
 | C1 must read v1 and v2 manifests | Phase 4 | D4 |
 | Per-90 comparison tolerances must be defined as part of C5 metric design | C5 metric design | D1.7 |
 | Ingestion must implement D1–D3 as validation rules | Phase 4 | Section 11 |
@@ -379,4 +422,13 @@ This run satisfies D4.
 
 ---
 
-**End of SYSTEM_ARCHITECTURE v0.1**
+# 15. Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-12-17 | First version: components, boundaries, contracts, transaction boundary, D1–D4 |
+| 0.2 | 2026-12-17 | Added D5 (player identity, resolves OQ-06) and D6 (event-live validated, not stored). Summarised I-1 to I-7 from DATA_FLOW. D3 run-ID comparison made precise (I-6). Sections 4.1, 10, 12 and 13 updated to match. |
+
+---
+
+**End of SYSTEM_ARCHITECTURE v0.2**

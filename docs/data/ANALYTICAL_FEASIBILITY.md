@@ -3,7 +3,7 @@
 
 **Version:** 0.2  
 **Status:** Draft, for review  
-**Related Documents:** DATA_SOURCE_ANALYSIS.md (v0.3), DATA_DICTIONARY.md (v0.2), FPL_ENDPOINT_INVENTORY.md, PRD.md, REQUIREMENTS.md, ROADMAP.md  
+**Related Documents:** DATA_SOURCE_ANALYSIS.md (v0.4), DATA_DICTIONARY.md (v0.3), FPL_ENDPOINT_INVENTORY.md, PRD.md, REQUIREMENTS.md, ROADMAP.md  
 **Product:** PL-Dashboard  
 **Scope:** V1 — English Premier League  
 **Evidence:** raw archive run `20261216T154842Z` (season 2026-27, gameweeks 1–15). No live API calls were made for this version.

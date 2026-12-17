@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Data Dictionary — Fantasy Premier League API
 
-**Version:** 0.2  
+**Version:** 0.3  
 **Status:** Draft, for review  
 **Related Documents:** FPL_ENDPOINT_INVENTORY.md, DATA_SOURCE_ANALYSIS.md, ANALYTICAL_FEASIBILITY.md  
 **Product:** PL-Dashboard  
@@ -65,7 +65,7 @@ Version 0.1 had a "Used in V1" column and a "Derived fields" section. Both were 
 | Entity | Field(s) | Observed behaviour | Confidence |
 |---|---|---|---|
 | Player, this season | `elements.id`; `history.element`; `event-live.id`; `fixtures.stats[].h/a[].element`; the `{id}` in `element-summary/{id}/` | 1–683, contiguous.<br>1–610 appear from round 1.<br>611–683 were added during the season, numbered in the order they first appear. | Observed |
-| Player, across seasons | `elements.code` = `history_past.element_code` | Equal for every one of the 2,117 past rows. `photo` = code + ".jpg" and `opta_code` = "p" + code for all players. | Observed. Stability across seasons is Unverified (one season archived). |
+| Player, across seasons | `elements.code` = `history_past.element_code` | Equal for every one of the 2,117 past rows. `photo` = code + ".jpg" and `opta_code` = "p" + code for all players. | Observed. Stability across seasons is Unverified (one season archived). Used as a matching attribute only (SYSTEM_ARCHITECTURE D5). |
 | Club, this season | `teams.id`; `elements.team`; `fixtures.team_h/team_a`; `history.opponent_team` | 1–20, alphabetical by `name`. | Observed |
 | Club code | `teams.code` = `elements.team_code` | Equal for every player. | Observed. Cross-season stability Unverified. |
 | Fixture | `fixtures.id`; `history.fixture`; `explain.fixture`; `element-summary.fixtures.id` | 1–380. Not in kick-off order. | Observed |
@@ -78,6 +78,12 @@ Version 0.1 had a "Used in V1" column and a "Derived fields" section. Both were 
 **Do not confuse:**
 - **Player IDs and player codes.** `elements.id` (and `history.element`) is not `elements.code` (and `history_past.element_code`).
 - **Current club and match club.** `elements.team` is the club at capture time. A player's club in a given match is not stored. It is derived from `history.fixture` + `history.was_home` → `fixtures.team_h/team_a`.
+
+**How PL-Dashboard uses these identifiers (SYSTEM_ARCHITECTURE D5, 2026-12-17):**
+- `elements.id` is the **provider player ID for one season**. It is stored in the provider-ID mapping as (FPL, season, `id`).
+- `elements.code` is the **cross-season matching attribute**. It is **not** PL-Dashboard's internal key. Its stability across seasons is Unverified (one season archived).
+- PL-Dashboard's own player key is an internal surrogate. It is not an FPL field, so it is not listed in this dictionary.
+- Ambiguous `code` matches (for example, two players with the same `code`, or a conflicting recorded birth date) reject the ingestion run. They are never merged.
 
 ## 2.2 Verified relationships
 
@@ -603,6 +609,8 @@ Arrays of player entries: `h` for home players, `a` for away players.
 
 The response is `{"elements": [...]}`: one entry per player in the game during that gameweek. Players added later in the season are not listed for earlier gameweeks.
 
+PL-Dashboard validates this endpoint during ingestion but does not store it in V1 (SYSTEM_ARCHITECTURE D6).
+
 ## 5.1 Element
 
 | Field | Data type | Nullable | Meaning | Unit | Example | Confidence | Notes |
@@ -861,7 +869,7 @@ Observed: what each code appears with in the same records (683 players).
 
 ---
 
-# 9. Changes from version 0.1
+# 9. Changes since version 0.1
 
 | Change | Reason |
 |---|---|
@@ -873,7 +881,8 @@ Observed: what each code appears with in the same records (683 players).
 | **Removed** the "Used in V1" column and the "Derived fields" section. | These are analytical decisions, outside this dictionary |
 | **Kept** the key findings that were valid: `code` as the cross-season player key, `opta_code` = "p" + code, the `defensive_contribution` formula, numeric strings, and per-90 values matching our own calculation. | Re-verified |
 | **Post-review update (2026-12-17):** section 7.1 records the provisional `u` mapping and its two known false positives (OQ-05) | Approved resolution |
+| **Clarified (v0.3):** `code` is the cross-season *matching attribute*, not PL-Dashboard's internal key. The v0.1 finding "`code` as the cross-season player key" still holds as a fact about FPL; the key decision is SYSTEM_ARCHITECTURE D5. Also noted that event-live is validated but not stored (D6). | OQ-06 resolved; D6 |
 
 ---
 
-**End of DATA_DICTIONARY v0.2**
+**End of DATA_DICTIONARY v0.3**

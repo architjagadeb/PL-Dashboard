@@ -1,8 +1,8 @@
 # PL-Dashboard
 ## Data Flow
 
-**Version:** 0.1  
-**Status:** Signed off 2026-12-17 as the Phase 2 data-flow design. OQ-04 and the other open questions in section 12.2 are carried forward.  
+**Version:** 0.2  
+**Status:** Signed off 2026-12-17 as the Phase 2 data-flow design. v0.2 records D5 (OQ-06, player identity) and D6 (event-live). OQ-04 and the other open questions in section 12.2 are carried forward.  
 **Related Documents:** SYSTEM_ARCHITECTURE.md (governing), DATA_SOURCE_ANALYSIS.md, DATA_DICTIONARY.md, FPL_ENDPOINT_INVENTORY.md, ANALYTICAL_FEASIBILITY.md, REQUIREMENTS.md, ACCEPTANCE_CRITERIA.md  
 **Product:** PL-Dashboard  
 **Scope:** V1 — English Premier League  
@@ -23,7 +23,7 @@ This document describes **how data moves** between the components approved in SY
 
 | Label | Meaning |
 |---|---|
-| **[Approved: source]** | Decided, with its source: D1–D4 (SYSTEM_ARCHITECTURE 11), I-1 to I-7 (decided 2026-12-17, recorded in section 12), an acceptance criterion, or a SYSTEM_ARCHITECTURE section |
+| **[Approved: source]** | Decided, with its source: D1–D6 (SYSTEM_ARCHITECTURE 11), I-1 to I-7 (decided 2026-12-17, recorded in section 12), an acceptance criterion, or a SYSTEM_ARCHITECTURE section |
 | **[Observed]** | A fact from the archive run `20261216T154842Z` or from the capture script |
 | **[Open: ID]** | Unresolved. The ID points to the open question. |
 
@@ -214,7 +214,7 @@ Each file is read through the manifest's entry and sidecar.
 | `element-summary` | `history` | Match statistics | Only from `final` files (or final under D4). Each row's gameweek must be `data_checked`. |
 | `element-summary` | `history_past` | Past-season totals | Same file-level rule. "Not recorded" markers applied. |
 | `element-summary` | `fixtures` (upcoming) | Not authoritative | The schedule comes from `fixtures` |
-| `event/{gw}/live` | `elements[].stats`, `explain` | Validation input | Required for completeness (D2.6). Whether it is stored is **[Open: SYSTEM_ARCHITECTURE 12.2 #4]**. |
+| `event/{gw}/live` | `elements[].stats`, `explain` | Validation input | Required for completeness (D2.6). **Validated, not stored in V1 (D6).** |
 
 ## 4.7 The canonical batch
 
@@ -324,7 +324,7 @@ ingest <run ID>
 - Provider player IDs are unique in bootstrap `elements`.
 - Each element-summary's `history[].element` equals the requested ID.
 - Every event-live element ID exists in the run's bootstrap.
-- **[Open: OQ-06]** Mapping provider IDs to internal keys. The flow step exists (staging), but the key itself is not decided.
+- **[Approved: D5]** Staging maps each (FPL, season, provider ID) to an internal key. A new provider ID is linked to an existing player only on a unique, uncontradicted `code` match. **Ambiguous matches reject the run**, with the conflict in the failure diagnostics. They are never merged (SYSTEM_ARCHITECTURE 11, D5).
 - **Not a rejection condition (diagnostic, Unverified):** `history_past[].element_code` equals that player's `code`. **[Observed]** for all 2,117 rows in the initial archive, but its stability across future runs and seasons is not established. It is recorded as a diagnostic until there is stronger evidence (section 6.8).
 
 ## 6.2 Structural relationships (reject)
@@ -365,6 +365,7 @@ ingest <run ID>
 ## 6.7 Event-live vs player history (diagnostic)
 
 - **[Approved: I-2]** The equality check of `event/{gw}/live` statistics against the player's history row for that round is **not an ingestion blocker** until double-gameweek behaviour is verified. Discrepancies are recorded as diagnostics.
+- **[Approved: D6]** Event-live is compared and then discarded. Differences are recorded as diagnostics, which may quote the values; the event-live data itself is not stored. Separate structural rules still reject, for example an unknown player ID (6.1).
 - **[Observed]** The values were identical in all 9,950 pairs. Every gameweek in the archive had one fixture per club.
 - **[Open: DATA_SOURCE_ANALYSIS 10, question 1]** How double and blank gameweeks are represented.
 
@@ -382,6 +383,7 @@ ingest <run ID>
 |---|---|---|
 | Ordering, integrity, completeness, finality | Reject | D1–D4, I-6, I-7 |
 | Identity (6.1), except `element_code` | Reject | I-2 |
+| Ambiguous identity match (6.1) | Reject | D5, I-2 |
 | `history_past[].element_code` vs `code` (6.1) | Diagnostic (Unverified) | DATA_FLOW review, 2026-12-17 |
 | Structural relationships, opponents, scores (6.2) | Reject | I-2 |
 | Additive season statistics (6.4) | Reject | D1.7 |
@@ -405,7 +407,7 @@ C3 compares the validated batch with the current committed dataset and classifie
 
 | Class | Meaning | Handling |
 |---|---|---|
-| New | Not yet stored: a new player, a new gameweek's match rows, a new past-season total | Added (AC-096) |
+| New | Not yet stored: a new player, a new gameweek's match rows, a new past-season total | Added (AC-096). New players get a new internal key; new provider IDs get a mapping (D5). |
 | Updated reference or availability | The snapshot value differs | Replaced (D1.1–D1.2, AC-097) |
 | Unchanged | Identical | No change (FR-64) |
 | **Changed final match record** | A stored final match row now has a different value | **Run rejected** (I-1, below) |
@@ -480,7 +482,7 @@ This is conceptual, not a schema (Phase 3).
 | Fixture results | Confirmed gameweeks only | D1.5 |
 | Match statistics (current season) | Added. Never overwritten. A changed value rejects the run. | FR-50, I-1 |
 | Past-season totals | New records added from final files, with "not recorded" markers. Unchanged existing records stay unchanged. **Changed existing totals are not overwritten**; their correction policy is **[Open: OQ-04]** (section 7.1). | D1.6, BR-06 |
-| Event-live | **[Open: SYSTEM_ARCHITECTURE 12.2 #4]** stored or only validated | D2.6 |
+| Event-live | **[Approved: D6]** Not stored in V1. The raw archive (S2) keeps it. | D2.6, D6 |
 
 ## 8.2 Historical data
 
@@ -569,7 +571,7 @@ C8 ──► C9
 
 **[Approved: SYSTEM_ARCHITECTURE 5, rule 8]**
 - C9 talks only to C8.
-- C9a shortlists stay in the browser, keyed by the internal player key **[Open: OQ-06]**.
+- C9a shortlists stay in the browser, keyed by the internal player key (D5).
 
 ---
 
@@ -606,6 +608,7 @@ T1 (developer command)
 | v1 run with missing or contradictory finality evidence | C1/C3, D4 | Rejected | Last valid dataset | Failed run record + S4 |
 | Response structure or type changed | C1 | Rejected | Last valid dataset | Failed run record + S4 |
 | Identity or relationship failure | C3, I-2 | Rejected | Last valid dataset | Failed run record (with diagnostics) + S4 |
+| Ambiguous player identity | C3, D5 | Rejected | Last valid dataset | Failed run record with the conflicting IDs + S4 |
 | Additive statistic mismatch | C3, D1.7 | Rejected | Last valid dataset | Failed run record (with diagnostics) + S4 |
 | Per-90 mismatch | C3/C5, D1.7 | **Accepted** | New dataset | Warning in the run record |
 | Event-live differs from history | C3, I-2 | **Accepted** | New dataset | Diagnostic in the run record |
@@ -631,6 +634,8 @@ T1 (developer command)
 |---|---|---|
 | D1–D4 | Acceptance by data category; incomplete runs rejected; explicit run ordering; v1 manifests supported | SYSTEM_ARCHITECTURE 11 |
 | D1.7 (per-90) | Per-90 mismatches are diagnostic warnings | SYSTEM_ARCHITECTURE 11 |
+| D5 | Internal surrogate player key with a provider-ID mapping; FPL `code` is a matching attribute only; ambiguous matches reject the run (resolves OQ-06) | SYSTEM_ARCHITECTURE 11 |
+| D6 | Event-live is validated, not stored in V1; differences from history are diagnostics | SYSTEM_ARCHITECTURE 11 |
 | **I-1** | Reject the run if a stored final match record has changed. Keep the dataset. Record the differences. **Interim; OQ-04 stays open.** | This document, 7.1 |
 | **I-2** | Identity and structural relationship failures reject the run. Event-live vs history equality, and other non-structural checks, are diagnostics until double-gameweek behaviour is verified. | This document, 6.1–6.8 |
 | **I-3** | Only one ingestion at a time. Enforcement is left to implementation. | This document, 5.1 |
@@ -638,7 +643,7 @@ T1 (developer command)
 | **I-6** | Run IDs are compared as parsed UTC timestamps | This document, 5.1 |
 | **I-7** | C3 checks integrity itself, read-only. It never modifies S2 and doesn't depend on `verification.json` or `--verify`. | This document, 5.2 |
 
-I-1 to I-7 were approved on 2026-12-17. I-5 (outdated wording in DATA_SOURCE_ANALYSIS) is being handled as a separate change.
+I-1 to I-7 were approved on 2026-12-17. I-5 was corrected in DATA_SOURCE_ANALYSIS v0.4. I-1 to I-7 are also summarised in SYSTEM_ARCHITECTURE 11.
 
 ## 12.2 Open questions
 
@@ -647,14 +652,12 @@ I-1 to I-7 were approved on 2026-12-17. I-5 (outdated wording in DATA_SOURCE_ANA
 | OQ-02 | How captures and ingestion are triggered (no scheduler approved) | 2, 3.1 |
 | OQ-03 | Whether similarity is precomputed or computed per request | 2, 9.3 |
 | **OQ-04** | How corrections and re-ingestion are handled, including stored match rows that go missing, changed fixture results and changed past-season totals | 5.1, 7.1, 11 |
-| OQ-06 | The internal player key | 6.1, 9.5 |
 | OQ-07 | How "not recorded" boundaries are represented | 4.5 |
 | OQ-08 | How analytics configuration is versioned | 9.3 |
-| OQ-09 | Season rollover | 11 |
+| OQ-09 | Season rollover, including whether `code` stays stable (D5 matching) | 6.1, 11 |
 | OQ-10 | Deployment under BR-11 | — |
 | OQ-11 | Older prototype code | — |
 | OQ-12 | When M1A happens | — |
-| SYSTEM_ARCHITECTURE 12.2 #4 | Whether event-live data is stored | 4.6, 8.1 |
 | SYSTEM_ARCHITECTURE 13 | Per-90 comparison tolerances | 6.5 |
 | — | Retention of earlier reference snapshot values (Phase 3) | 8.1 |
 | — | Where T1 outputs are stored | 10 |
@@ -665,8 +668,7 @@ I-1 to I-7 were approved on 2026-12-17. I-5 (outdated wording in DATA_SOURCE_ANA
 
 - **AC-095** ("…When the ingestion process executes, Then the system shall retrieve the required available data") and **AC-130** ("…When the scheduled update runs…") were written before capture and ingestion were separated, and before scheduling was left open. With OQ-01 resolved, retrieval happens in S1 and ingestion reads the archive. Whether these criteria need rewording is for review.
 - **AC-097** ("…an existing player's source data has changed … update the corresponding records") matches the handling of reference and availability snapshots. Under I-1, a changed **final match record** rejects the run instead.
-- **DATA_SOURCE_ANALYSIS 13 and 14** contain outdated wording about scheduling and overwriting (I-5). This is being handled separately.
-- **SYSTEM_ARCHITECTURE 11, D3** says run IDs "sort in time order". I-6 makes this precise: compare them as parsed timestamps.
+- **DATA_SOURCE_ANALYSIS 13 and 14:** the outdated wording about scheduling and overwriting was corrected in v0.4 (I-5).
 
 ---
 
@@ -691,4 +693,13 @@ I-1 to I-7 were approved on 2026-12-17. I-5 (outdated wording in DATA_SOURCE_ANA
 
 ---
 
-**End of DATA_FLOW v0.1**
+# 14. Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1 | 2026-12-17 | Signed off as the Phase 2 data-flow design |
+| 0.2 | 2026-12-17 | Recorded D5 (player identity, resolves OQ-06) in 6.1, 6.9, 7.1, 9.5 and 11, and D6 (event-live validated, not stored) in 4.6, 6.7 and 8.1. Updated sections 12.1–12.3 to match. |
+
+---
+
+**End of DATA_FLOW v0.2**

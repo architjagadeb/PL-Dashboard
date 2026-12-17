@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Data Source Analysis — Fantasy Premier League API
 
-**Version:** 0.3  
+**Version:** 0.4  
 **Status:** Draft, for review  
 **Related Documents:** FPL_ENDPOINT_INVENTORY.md, DATA_DICTIONARY.md, ANALYTICAL_FEASIBILITY.md, PRD.md, REQUIREMENTS.md, USER_STORIES.md, ACCEPTANCE_CRITERIA.md, ROADMAP.md  
 **Product:** PL-Dashboard  
@@ -221,7 +221,7 @@ The confidence label applies to the reasoning.
 | 2 | **Nulls and unpopulated fields** | The same 14 players lack `birth_date`, `region` and `team_join_date`. Never populated: `squad_number`, `teams` standings counts, `strength_attack/defence_*`, `fixtures.pulse_id`, `events.release_time`. | — | Whether the unpopulated fields fill later in the season. |
 | 3 | **Incomplete fixture-level statistics** | `fixtures.stats` covers 11 statistics and omits zero values. Every entry matches the player's match row. | — | — |
 | 4 | **Position-dependent `defensive_contribution`** | DEF = CBI + tackles. MID/FWD = CBI + tackles + recoveries. GKP = 0. Holds for all 9,950 match rows. | — | — |
-| 5 | **Identifier stability** | Within the season, all keys join perfectly. `code` = `history_past.element_code` across 20 seasons of rows. `opta_code` = "p" + `code`. | `code` is the cross-season player key. | Whether `elements.id`, `teams.id` and `teams.code` are reassigned at rollover. Whether `fixtures.code` has cross-season meaning. |
+| 5 | **Identifier stability** | Within the season, all keys join perfectly. `code` = `history_past.element_code` across 20 seasons of rows. `opta_code` = "p" + `code`. | `code` links a player across seasons. PL-Dashboard uses it as a **matching attribute**, not as its internal key (SYSTEM_ARCHITECTURE D5). | Whether `elements.id`, `teams.id` and `teams.code` are reassigned at rollover. Whether `fixtures.code` has cross-season meaning. |
 | 6 | **Mid-season additions** | 73 players (IDs 611–683) appear from later rounds, with no earlier rows in ES.h or LV. Their first round is when they were added to the game, not `team_join_date`. | — | Whether their earlier matches are ever back-filled. |
 | 7 | **Transfers and historical club reconstruction** | No own-club field per match. Deriving it via fixture + `was_home` finds 17 club changes. Departed players keep their former club in `team` and continue to get 0-minute rows. Past seasons have no club. | The changes are summer-window transfers (matches `team_join_date`). | Clubs for past seasons cannot be reconstructed from FPL. |
 | 8 | **Corrections to finished gameweeks** | `modified` is false in every ES.h and LV row. | — | Whether, when and how FPL corrects data after `data_checked`. |
@@ -626,9 +626,9 @@ Field-level detail is in DATA_DICTIONARY.md, and endpoint structure in FPL_ENDPO
 
 # 13. Change and update behaviour
 
-- **Season rollover.** In July and August, `bootstrap-static` resets to the new season. The previous season moves into `history_past` as totals (Observed from the structure of `history_past`). Whether player `id`s and team `id`s are reassigned has not been observed in the archive (section 10, question 4). Ingestion must key on `code` and capture the final match-level state before rollover.
+- **Season rollover.** In July and August, `bootstrap-static` resets to the new season. The previous season moves into `history_past` as totals (Observed from the structure of `history_past`). Whether player `id`s and team `id`s are reassigned has not been observed in the archive (section 10, question 4). Ingestion matches players across seasons on `code` (SYSTEM_ARCHITECTURE D5), and the final match-level state must be captured before rollover.
 - **Schema drift.** With no versioning, a field can disappear or change type. Ingestion must check required fields and types and fail safely by keeping the last good data (FR-63, US-35).
-- **Update timing.** Live stats change during matches. Bonus and final data settle after `data_checked`. One scheduled run after each gameweek is final, plus one re-check a day later, is the current plan for corrections. Whether corrections happen after `data_checked` is Unverified (section 10, question 2).
+- **Update timing.** Live stats change during matches. Bonus and final data settle after `data_checked`. How captures and ingestion are triggered is open (OQ-02); capture is currently manual. How corrections are handled is open (OQ-04). In the meantime, ingestion rejects a run that would change a stored final match record (DATA_FLOW 7.1, I-1). Whether corrections happen after `data_checked` is Unverified (section 10, question 2).
 - **Volume.** About 15 MB of raw responses per full refresh, and about 0.6 GB a season if raw responses were stored once per gameweek.
 
 ---
@@ -641,7 +641,7 @@ Checked on 683 players and 380 fixtures, 2026-12-16.
 
 | Check | Result | Handling |
 |---|---|---|
-| Unique player key | `code` unique (0 duplicates) | Use `code` as the key. |
+| Unique player key | `code` unique (0 duplicates) | Use `code` to match players across seasons; the internal key is a surrogate (SYSTEM_ARCHITECTURE D5). |
 | Display name uniqueness | 21 duplicate `web_name` values | Show club and full name in search results. |
 | Missing date of birth | 14 of 683 (2%) | Show age as unavailable (FR-18). |
 | Missing Opta code | 0 | — |
@@ -653,8 +653,8 @@ Checked on 683 players and 380 fixtures, 2026-12-16.
 | Positions | 4 only (GKP 77, DEF 223, MID 303, FWD 80). No sub-positions (full-back, centre-back, winger, number 10) | See ANALYTICAL_FEASIBILITY.md, section 3. |
 | Squad size vs players used | 683 listed, 467 have played at least 1 minute | The directory lists all 683 players (FR-29). Analysis uses the minimum-minutes pool. |
 | Departed or inactive | `status = "u"` for 106 players (7 of them have minutes this season); `removed` = false for all | Treat `u` as the FPL signal for "no longer available to the league", provisionally (section 14.1). Keep their history (FR-69). `u` also covers "not included in squad", and `team` keeps the former club (section 4, issue 7). |
-| Corrections after publication | `history.modified` flag exists. v0.3: false in every row, so its behaviour is Unverified (section 10, question 2). | Re-fetch recent gameweeks on each run and overwrite only those matches (FR-50, FR-64). |
-| Gameweek finality | `events.data_checked` becomes true once FPL confirms the data (GW15: true; GW16: false) | Treat a gameweek as final only when `data_checked` is true. This is the trigger for the scheduled update (FR-65, AC-130). |
+| Corrections after publication | `history.modified` flag exists. v0.3: false in every row, so its behaviour is Unverified (section 10, question 2). | S1 re-fetches finished gameweeks on each run. Ingestion **does not overwrite** stored final match records; a changed record rejects the run (DATA_FLOW 7.1, I-1). The correction policy is open (OQ-04). |
+| Gameweek finality | `events.data_checked` becomes true once FPL confirms the data (GW15: true; GW16: false) | Treat a gameweek as final only when `data_checked` is true. **No scheduler is approved** (OQ-02); FR-65 and AC-130 remain to be met. |
 
 ## 14.1 FPL player lifecycle rule (provisional)
 
@@ -691,7 +691,7 @@ Revisit this mapping if later captures show `u` being used differently.
 
 ---
 
-# 16. Changes from version 0.2
+# 16. Changes since version 0.2
 
 | Change | Reason |
 |---|---|
@@ -701,7 +701,8 @@ Revisit this mapping if later captures show `u` being used differently.
 | **Corrected** the rollover statement in section 13: ID reassignment was stated as fact but has not been observed | Unsupported |
 | **Kept** sections 7 and 8 unchanged | Still valid |
 | **Post-review update (2026-12-17):** section 3.8 FR-69 row, section 14 "Departed or inactive" row, and new section 14.1, which records the provisional FPL lifecycle rule (OQ-05) | Approved resolution |
+| **Corrected (v0.4):** outdated statements on scheduling, overwriting and the player key in sections 4 (row 5), 13 and 14 | I-5; SYSTEM_ARCHITECTURE D5 |
 
 ---
 
-**End of DATA_SOURCE_ANALYSIS v0.3**
+**End of DATA_SOURCE_ANALYSIS v0.4**

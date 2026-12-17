@@ -56,7 +56,7 @@ This document specifies the HTTP API between **C8** (application services) and *
 | Format | JSON, UTF-8 |
 | Field names | `snake_case` |
 | Times | ISO 8601 in UTC, for example `2026-12-16T16:00:26Z` |
-| Player identifier | `player_id`: an **opaque string**. Clients must not interpret it. **[Approved: A-8]** Its stability across seasons depends on **[Open: OQ-06]**. If it can change between seasons, shortlists saved in the browser would no longer resolve; the lookup endpoint reports this (section 5.5). |
+| Player identifier | `player_id`: the internal surrogate key (SYSTEM_ARCHITECTURE D5), sent as an **opaque string**. Clients must not interpret it. **[Approved: A-8]** It does not change when provider IDs change. A player who can't be matched unambiguously across seasons gets a new key rather than being merged, so a saved shortlist entry may point to the earlier record, which is still returned (possibly as inactive). |
 | Other identifiers | `club_id`, `position` (`GKP`, `DEF`, `MID`, `FWD`; FR-22), `season` (for example `2026/27`), `metric_id`. Codes come from `/reference`. |
 | Pagination | `limit` and `offset`. Responses include `total`. Default and maximum `limit` come from configuration (S3), set in Phase 6. |
 | Lists in query strings | Repeated parameters, for example `club=1&club=7` |
@@ -455,7 +455,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | A-5 | Errors use RFC 9457 Problem Details, including validation errors |
 | A-6 | Adjustable feature weights (FR-27) are not in v1, until a weighting method is approved |
 | A-7 | Comparison takes 2 to 4 players |
-| A-8 | `player_id` is opaque; its stability across seasons depends on OQ-06 |
+| A-8 | `player_id` is opaque; its stability is provided by D5 (SYSTEM_ARCHITECTURE 11) |
 | A-9 | GET with query parameters for the directory; read-only POST with a JSON body for discovery and comparison |
 | A-10 | Trend metrics are computed by C5. The trend window is a C5 metric-design decision. |
 
@@ -466,7 +466,6 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | OQ-02 | Triggering and scheduling | No ingestion endpoint |
 | OQ-03 | Precomputed or on-request similarity | Contract unchanged either way |
 | OQ-04 | Corrections | None on the API |
-| OQ-06 | Internal player key | `player_id` stability (A-8) |
 | OQ-08 | Configuration versioning | Version fields are opaque (section 4.1) |
 | OQ-10 | Hosting | Localhost only for V1 (section 10) |
 | — | Similarity algorithm, features, confidence categories and abstention thresholds | Carried as C6 results only (5.7) |
@@ -503,6 +502,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 |---|---|---|
 | 0.1 | 2026-12-17 | First draft, applying A-1 to A-10 |
 | 0.1 | 2026-12-17 | Review corrections: `meta` scope (4.1); `/status` before any run and `latest_failure` null (5.1); comparison dedupe before the 2–4 check (5.9); `excluded_missing_count` definition (4.6); default directory sort and `rank_by` rules (5.3, 5.8); `availability` contract (4.3); loopback binding, Host validation and exact-origin CORS (10) |
+| 0.1 | 2026-12-17 | Cross-reference update: OQ-06 resolved by SYSTEM_ARCHITECTURE D5 (sections 3, 12.1, 12.2) |
 
 ---
 
