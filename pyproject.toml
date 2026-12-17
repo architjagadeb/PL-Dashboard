@@ -14,5 +14,5 @@ dev = ["pytest>=8"]
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["tests/database", "tests/ingestion"]
+testpaths = ["tests"]  # database, ingestion and the S1 archive tests (unittest-style, collected by pytest)
 pythonpath = ["."]

@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## System Architecture — Components and Boundaries
 
-**Version:** 0.2.1  
+**Version:** 0.2.2  
 **Status:** Draft, for review  
 **Related Documents:** PRD.md, REQUIREMENTS.md, ACCEPTANCE_CRITERIA.md, ROADMAP.md, DATA_SOURCE_ANALYSIS.md, DATA_DICTIONARY.md, ANALYTICAL_FEASIBILITY.md, FPL_ENDPOINT_INVENTORY.md, DATA_FLOW.md  
 **Product:** PL-Dashboard  
@@ -376,7 +376,7 @@ Approved 2026-12-17. The full rules are in DATA_FLOW.md.
 | OQ-08 | How is analytics configuration versioned and recorded with results? | Open. The contracts carry version references (section 8). |
 | OQ-09 | What is the season rollover procedure? | Open |
 | OQ-10 | What do "deployment" and the V1 release mean under BR-11? | Open |
-| OQ-11 | Is any of the older prototype code reused? | Open |
+| OQ-11 | Is any of the older prototype code reused? | **Resolved (2026-12-17): no.** No prototype code is reused in V1. The prototype may be consulted for historical reference, but none of its implementation is carried forward. Its files were removed from the repository; `notebooks/similarity_model.ipynb` is kept temporarily as a historical analytical reference only; it is not approved for code reuse or as an authoritative source for Phase 5. |
 | OQ-12 | When does milestone M1A happen relative to the Phase 2 documents? | Open |
 | OQ-13 | What is the release-evaluation contract? | **Resolved:** AC-121 is aligned with FR-67 (ANALYTICAL_FEASIBILITY 8). |
 
@@ -429,7 +429,8 @@ Approved 2026-12-17. The full rules are in DATA_FLOW.md.
 | 0.1 | 2026-12-17 | First version: components, boundaries, contracts, transaction boundary, D1–D4 |
 | 0.2 | 2026-12-17 | Added D5 (player identity, resolves OQ-06) and D6 (event-live validated, not stored). Summarised I-1 to I-7 from DATA_FLOW. D3 run-ID comparison made precise (I-6). Sections 4.1, 10, 12 and 13 updated to match. |
 | 0.2.1 | 2026-12-17 | OQ-02 resolved: daily launchd update, capture then ingest (INGESTION_PIPELINE section 8) |
+| 0.2.2 | 2026-12-17 | OQ-11 resolved: no prototype code is reused; prototype files removed |
 
 ---
 
-**End of SYSTEM_ARCHITECTURE v0.2.1**
+**End of SYSTEM_ARCHITECTURE v0.2.2**

@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Technology Stack Decisions
 
-**Version:** 0.1.1  
+**Version:** 0.1.2  
 **Status:** Draft, for review  
 **Related Documents:** SYSTEM_ARCHITECTURE.md, DATA_FLOW.md, PRD.md, REQUIREMENTS.md, ROADMAP.md, DATA_SOURCE_ANALYSIS.md, ADRs in `docs/decisions/ADR/`  
 **Product:** PL-Dashboard  
@@ -60,7 +60,7 @@ Each choice is judged against these criteria. They are all taken from approved d
 **Existing code [Observed]:**
 - S1 (`scripts/archive_fpl_raw.py`) uses only the Python standard library. Its tests use `unittest`.
 - The local machine has Python 3.14.2 (with SQLite 3.50.4) and Node 24.18.
-- The older prototype uses Python with pandas, scikit-learn and `sqlite3`, plus `web-react/` (React 19, Vite 8, Tailwind 4, TypeScript). **Whether any of its code is reused is [Open: OQ-11].** Choosing a similar stack does not decide that.
+- The older prototype used Python with pandas, scikit-learn and `sqlite3`, plus `web-react/` (React 19, Vite 8, Tailwind 4, TypeScript). **[Resolved: OQ-11, 2026-12-17]** None of its code is reused in V1; it may be consulted for historical reference only. Its files were removed from the repository; `notebooks/similarity_model.ipynb` is kept temporarily as a historical analytical reference only; it is not approved for code reuse or as an authoritative source for Phase 5.
 
 ---
 
@@ -252,7 +252,7 @@ Approved on 2026-12-17, over SQLAlchemy Core + Alembic.
 **Not decided here:**
 - routing, state management and data-fetching libraries (Phase 7);
 - the charting library (Phase 7, NFR-23);
-- the linting tool. [Observed] The prototype uses oxlint.
+- the linting tool. [Observed, historical] The removed prototype used oxlint; that does not decide it.
 
 ---
 
@@ -292,7 +292,7 @@ Approved on 2026-12-17, over SQLAlchemy Core + Alembic.
 
 - **Python:** `pyproject.toml` declares dependencies, and **uv** creates the environment and lockfile (K-8, K-12).
 - **Frontend:** npm with `package-lock.json`.
-- [Observed] There is an empty `package-lock.json` at the repo root, from the prototype. How it's handled belongs with OQ-11; it isn't changed here.
+- The empty `package-lock.json` the prototype left at the repo root was removed with OQ-11 (2026-12-17). The frontend's lockfile will live with the frontend (Phase 7).
 
 ---
 
@@ -333,7 +333,7 @@ Approved on 2026-12-17, over SQLAlchemy Core + Alembic.
 | OQ-04 | Corrections and re-ingestion | No effect on the technology choice. Remains open. |
 | OQ-08 | Versioning analytics configuration | TOML is the format only (T-10). Versioning remains open. |
 | OQ-10 | Meaning of deployment and release; future hosting | V1 is local (T-12). Hosting and any PostgreSQL move remain open (T-2). |
-| OQ-11 | Reuse of prototype code | Similar stack, but no reuse decision. The prototype files are untouched. |
+| OQ-11 | Reuse of prototype code | **Resolved (2026-12-17): no reuse.** Historical reference only; prototype files removed (the similarity notebook kept temporarily, not authoritative) |
 
 Also not decided here: the database schema (Phase 3), API endpoints (API_DESIGN.md), the similarity algorithm and scikit-learn (T-6), the charting library (Phase 7), the minimum Python version (T-1), and the WAL setting (section 4).
 
@@ -396,7 +396,8 @@ ADRs are written only for major architectural decisions. Library choices are rec
 | 0.1 | 2026-12-17 | First draft. T-1, T-2, T-4, T-6 to T-12 approved; T-3 and T-5 recommended. Five ADRs created. |
 | 0.1 | 2026-12-17 | T-3 (standard-library `sqlite3` with explicit SQL migrations) and T-5 (separate contracts at each boundary) approved. ADR-0002 accepted. |
 | 0.1.1 | 2026-12-17 | OQ-02 resolved: launchd schedules the daily update (section 5 and the open-question table) |
+| 0.1.2 | 2026-12-17 | OQ-11 resolved: no prototype code reused; prototype files and the empty root `package-lock.json` removed (sections 2, 3, 4 and 5) |
 
 ---
 
-**End of TECH_STACK_DECISIONS v0.1.1**
+**End of TECH_STACK_DECISIONS v0.1.2**

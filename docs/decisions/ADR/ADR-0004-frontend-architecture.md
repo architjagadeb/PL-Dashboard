@@ -28,4 +28,6 @@ Build C9 as a **single-page application** using **React**, **TypeScript** and **
 **Negative:**
 - Two languages and two toolchains across the project.
 
-**Not decided here:** routing, state management, data-fetching and charting libraries (Phase 7); the linting tool; and whether any of the prototype's `web-react/` code is reused (OQ-11).
+**Not decided here:** routing, state management, data-fetching and charting libraries (Phase 7); and the linting tool.
+
+**Update (2026-12-17), OQ-11 resolved:** none of the prototype's `web-react/` code is reused. The V1 frontend is built fresh; the prototype was removed from the repository and may be consulted for historical reference only.

@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Data Flow
 
-**Version:** 0.2.1  
+**Version:** 0.2.2  
 **Status:** Signed off 2026-12-17 as the Phase 2 data-flow design. v0.2 records D5 (OQ-06, player identity) and D6 (event-live). OQ-04 and the other open questions in section 12.2 are carried forward.  
 **Related Documents:** SYSTEM_ARCHITECTURE.md (governing), DATA_SOURCE_ANALYSIS.md, DATA_DICTIONARY.md, FPL_ENDPOINT_INVENTORY.md, ANALYTICAL_FEASIBILITY.md, REQUIREMENTS.md, ACCEPTANCE_CRITERIA.md  
 **Product:** PL-Dashboard  
@@ -656,7 +656,7 @@ I-1 to I-7 were approved on 2026-12-17. I-5 was corrected in DATA_SOURCE_ANALYSI
 | OQ-08 | How analytics configuration is versioned | 9.3 |
 | OQ-09 | Season rollover, including whether `code` stays stable (D5 matching) | 6.1, 11 |
 | OQ-10 | Deployment under BR-11 | — |
-| OQ-11 | Older prototype code | — |
+| OQ-11 | Older prototype code. **Resolved (2026-12-17):** not reused in V1 | — |
 | OQ-12 | When M1A happens | — |
 | SYSTEM_ARCHITECTURE 13 | Per-90 comparison tolerances | 6.5 |
 | — | Retention of earlier reference snapshot values (Phase 3) | 8.1 |
@@ -700,7 +700,8 @@ I-1 to I-7 were approved on 2026-12-17. I-5 was corrected in DATA_SOURCE_ANALYSI
 | 0.1 | 2026-12-17 | Signed off as the Phase 2 data-flow design |
 | 0.2 | 2026-12-17 | Recorded D5 (player identity, resolves OQ-06) in 6.1, 6.9, 7.1, 9.5 and 11, and D6 (event-live validated, not stored) in 4.6, 6.7 and 8.1. Updated sections 12.1–12.3 to match. |
 | 0.2.1 | 2026-12-17 | OQ-02 resolved: daily launchd update (sections 2, 3.1 and the open-question table) |
+| 0.2.2 | 2026-12-17 | OQ-11 resolved (open-question table) |
 
 ---
 
-**End of DATA_FLOW v0.2.1**
+**End of DATA_FLOW v0.2.2**

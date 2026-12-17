@@ -1,8 +1,6 @@
 # Node & Frontend
 node_modules/
-web-react/node_modules/
 dist/
-web-react/dist/
 dist-ssr/
 *.local
 
