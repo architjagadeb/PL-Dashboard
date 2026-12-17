@@ -33,3 +33,8 @@ Thumbs.db
 
 # Raw FPL archive (private, BR-11): never commit
 data/raw/
+
+# V1 database files (contain FPL data, BR-11): never commit
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
