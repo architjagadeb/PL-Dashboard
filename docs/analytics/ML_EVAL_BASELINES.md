@@ -1,0 +1,232 @@
+# PL-Dashboard
+## Evaluation Harness: Baseline Results
+
+**Version:** 0.1
+**Status:** Draft, for the owner's review (Phase C, ML_ROADMAP Stage 2)
+**Related Documents:** ML_ROADMAP.md (section 4), analytics/SIMILARITY_MODEL.md (Phase 5.3 stability), data/ML_DATA.md
+**Date:** 2026-12-18
+
+---
+
+All figures are aggregates over positions. There are no player names, IDs or lists (BR-11). The full results file is git-ignored under `ml/eval/results/` (run `20261218T175445Z`). Reproduce it with `uv run python -m ml.eval`, with seed 20261218, dataset 3 (2026/27, gameweeks 1–15).
+
+# 1. What the harness measures
+
+**Self-retrieval.**
+- Each qualified player's gameweeks are split into two halves:
+  - odd versus even gameweeks;
+  - gameweeks 1–8 versus 9–15.
+- A per-90 profile is built from each half with V1's own code.
+- Each half-A profile is compared with every half-B profile in the same position, and the reverse.
+- A good method ranks the player's own other-half profile first.
+
+**Qualification.** At least **270 minutes in each half**, with 450 as a check (owner decision 3, 2026-12-18). The 270 threshold gives the same pool as Phase 5.3: 20 GKP, 91 DEF, 97 MID and 21 FWD.
+
+**Metrics:**
+- **Recall@k:** the share of queries whose own profile ranks in the top k. Ties count against the method.
+- **MRR:** the mean of 1/rank.
+- **Top-10 overlap:** the Jaccard overlap of a player's 10 nearest others in each half, the Phase 5.3 measure.
+- **Random baselines:** recall@k = k/n and MRR = H(n)/n.
+- **Uncertainty:** 95% bootstrap intervals over players. A player's two directions are averaged, so they are not counted twice.
+
+**Methods:**
+
+| Method | What it is |
+|---|---|
+| `v1_exact` | The frozen V1 exactly: B0 features (5 GKP, 7 outfield), z-score within each half's position pool, Euclidean distance, equal weights, all through V1's engine |
+| `v1_all_features` | The same method on every usable per-90 statistic: 17 GKP, 22 DEF and MID, 20 FWD. A statistic is dropped if it has no variation in a half |
+| `euclidean_league_scaled` | Euclidean on all statistics, z-scored over the whole league instead of within the position |
+| `cosine` | Cosine distance on all statistics, z-scored within the position. It compares the shape of a profile, not its size |
+| `pca_euclidean` | z-score, then the principal components explaining 90% of the variance (NumPy SVD), then Euclidean. Learned, so it is fitted fold by fold on other players only (the leakage rule) |
+
+**The 26 statistics and per 90.** V1 turns 25 of the 26 statistics into per-90 rates. It leaves out **minutes**, because minutes are the denominator: minutes per 90 minutes is always 90 (`analysis/eda/frames.py` `NOT_FEATURES`).
+
+# 2. Results: odd/even gameweeks, 270+ minutes per half
+
+| Method | Pos | n | R@1 (95% CI) | R@5 | R@10 | MRR | Top-10 overlap |
+|---|---|---|---|---|---|---|---|
+| *random* | GKP | 20 | 0.05 | 0.25 | 0.50 | 0.18 | |
+| v1_exact | GKP | 20 | 0.05 (0.00–0.12) | 0.40 | 0.62 | 0.23 | 0.36 |
+| v1_all_features | GKP | 20 | 0.15 (0.03–0.33) | 0.45 | 0.68 | 0.30 | 0.41 |
+| euclidean_league_scaled | GKP | 20 | 0.10 (0.00–0.23) | 0.47 | 0.60 | 0.28 | 0.40 |
+| cosine | GKP | 20 | 0.15 (0.03–0.30) | 0.42 | 0.72 | 0.32 | 0.38 |
+| pca_euclidean | GKP | 20 | 0.17 (0.05–0.33) | 0.47 | 0.75 | 0.34 | 0.44 |
+| *random* | DEF | 91 | 0.01 | 0.05 | 0.11 | 0.06 | |
+| v1_exact | DEF | 91 | 0.04 (0.01–0.07) | 0.21 | 0.31 | 0.13 | 0.10 |
+| v1_all_features | DEF | 91 | 0.07 (0.03–0.12) | 0.23 | 0.34 | 0.17 | 0.11 |
+| euclidean_league_scaled | DEF | 91 | 0.05 (0.02–0.09) | 0.20 | 0.34 | 0.15 | 0.11 |
+| cosine | DEF | 91 | 0.09 (0.04–0.15) | 0.25 | 0.38 | 0.19 | 0.11 |
+| pca_euclidean | DEF | 91 | 0.10 (0.05–0.16) | 0.24 | 0.37 | 0.19 | 0.10 |
+| *random* | MID | 97 | 0.01 | 0.05 | 0.10 | 0.05 | |
+| v1_exact | MID | 97 | 0.07 (0.03–0.12) | 0.24 | 0.39 | 0.17 | 0.13 |
+| v1_all_features | MID | 97 | 0.13 (0.08–0.20) | 0.25 | 0.37 | 0.22 | 0.13 |
+| euclidean_league_scaled | MID | 97 | 0.09 (0.04–0.13) | 0.25 | 0.34 | 0.18 | 0.12 |
+| cosine | MID | 97 | 0.13 (0.08–0.20) | 0.26 | 0.40 | 0.22 | 0.14 |
+| pca_euclidean | MID | 97 | 0.09 (0.05–0.14) | 0.26 | 0.40 | 0.20 | 0.13 |
+| *random* | FWD | 21 | 0.05 | 0.24 | 0.48 | 0.17 | |
+| v1_exact | FWD | 21 | 0.14 (0.02–0.26) | 0.50 | 0.71 | 0.30 | 0.38 |
+| v1_all_features | FWD | 21 | 0.31 (0.14–0.50) | 0.57 | 0.71 | 0.44 | 0.36 |
+| euclidean_league_scaled | FWD | 21 | 0.24 (0.07–0.40) | 0.50 | 0.64 | 0.36 | 0.37 |
+| cosine | FWD | 21 | 0.31 (0.14–0.50) | 0.64 | 0.69 | 0.45 | 0.36 |
+| pca_euclidean | FWD | 21 | 0.19 (0.07–0.33) | 0.57 | 0.69 | 0.36 | 0.35 |
+| *random* | ALL | 229 | 0.02 | 0.09 | 0.17 | 0.08 | |
+| v1_exact | ALL | 229 | 0.06 (0.04–0.09) | 0.27 | 0.41 | 0.17 | 0.16 |
+| v1_all_features | ALL | 229 | 0.13 (0.09–0.17) | 0.29 | 0.41 | 0.23 | 0.17 |
+| euclidean_league_scaled | ALL | 229 | 0.09 (0.06–0.12) | 0.27 | 0.39 | 0.19 | 0.17 |
+| cosine | ALL | 229 | 0.13 (0.09–0.17) | 0.30 | 0.45 | 0.24 | 0.17 |
+| pca_euclidean | ALL | 229 | 0.11 (0.08–0.15) | 0.30 | 0.45 | 0.22 | 0.17 |
+
+# 3. Paired comparison with V1 (MRR difference on the same players)
+
+The interval is a 95% bootstrap over players. A * marks an interval that excludes 0.
+
+| Method | Setting | GKP | DEF | MID | FWD | ALL |
+|---|---|---|---|---|---|---|
+| v1_all_features | odd/even 270 | +0.07 | +0.03 | +0.04 | +0.15* | **+0.05 (+0.02 to +0.08)*** |
+| v1_all_features | first/second 270 | +0.02 | +0.02 | +0.06* | +0.18* | **+0.05 (+0.02 to +0.08)*** |
+| v1_all_features | odd/even 450 | +0.05 | +0.03 | −0.01 | −0.02 | +0.01 (−0.03 to +0.06) |
+| v1_all_features | first/second 450 | +0.04 | +0.03 | +0.10* | +0.07 | **+0.06 (+0.02 to +0.10)*** |
+| cosine | odd/even 270 | +0.09 | +0.05* | +0.04* | +0.15* | **+0.06 (+0.03 to +0.09)*** |
+| cosine | first/second 270 | +0.05* | +0.04 | +0.07* | +0.15* | **+0.06 (+0.03 to +0.09)*** |
+| pca_euclidean | odd/even 270 | +0.11 | +0.06* | +0.02 | +0.07 | +0.05 (+0.02 to +0.08)* |
+| euclidean_league_scaled | odd/even 270 | +0.05 | +0.01 | +0.01 | +0.06 | +0.02 (−0.01 to +0.05) |
+
+The full set (all four settings for every method) is in the results report.
+
+# 4. What the numbers mean
+
+**Every method is well above random, but no method recognises most players.**
+- At 270+ minutes, V1 ranks a player's own other half first for 6% of queries, against 2% by chance.
+- It ranks him in the top 10 for 41%, against 17% by chance.
+- Half a season of FPL per-90 data identifies a player only loosely. This is consistent with Phase 5.3's low list overlaps.
+
+**More features help a little.**
+- Using all usable per-90 statistics instead of B0's 5 or 7 raises MRR by about 0.05 overall: 0.17 to 0.23 on odd/even.
+- The gain holds in three of the four settings. At 450 minutes on odd/even it disappears, with fewer players and wider intervals.
+- Cosine on all statistics does about as well. PCA does not add anything beyond all-features Euclidean.
+- League-wide scaling is no better than V1. Scaling within the position, as V1 does, is the right choice.
+
+**By position:**
+- **FWD** gains the most from extra statistics (+0.15 to +0.18 MRR at 270), but with only 21 players the intervals are wide.
+- **DEF** and **MID** gain modestly.
+- **MID is not the weakest by this measure:** its MRR (0.17 for V1) is above DEF's (0.13).
+- **GKP** and **FWD** have small pools, so their random baselines are high and their intervals span most of the range.
+
+**Two splits, one story.**
+- Odd/even measures *consistency* within the same period.
+- First/second half also includes real change over the season (form, role, opponents).
+- The results agree in direction, so the gain from more features is not an artefact of one split.
+
+# 5. Where each method is weak
+
+- **Self-retrieval rewards stable statistics, not football similarity.** A statistic that is stable for a player (saves, starts per 90, BPS) helps a method find him, even if it says little about how he plays. A higher score means *more consistent*, not *more meaningful*.
+- **`v1_all_features` includes FPL scoring composites** (BPS, bonus, ICT, influence, creativity, threat) and team-level statistics (clean sheets, goals conceded, xGC). The Phase 5.4 decision deliberately kept composites out of V1. Part of the gain may come from them. A follow-up variant without composites would tell how much.
+- **Team-level statistics** are shared by team-mates. They can pull a player towards his own club's players rather than himself.
+- **Cosine** ignores how much a player does, only the mix, so a low-volume and a high-volume player with the same mix look identical.
+- **PCA** keeps only 90% of the variance and is fitted per fold. With 20 GKP or 21 FWD, each fold trains on about 16 players, so its components are noisy.
+- **Small pools.** With 9 to 21 players (GKP, FWD, and every position at 450), one player moves recall@1 by 5 to 11 points.
+- **Multiplicity.** The paired table has 80 intervals, so a few marked * would appear by chance. The consistent overall result across settings is the finding, not any single cell.
+
+# 6. What this does and does not change
+
+- V1 in the product is unchanged. These are evaluation results only.
+- Stage 3 (learned weights, Gaussian mixtures) now has a baseline to beat: `v1_all_features` and `cosine`, not only `v1_exact`.
+- Any learned method must be scored on held-out players. The harness enforces this, and a test with a deliberately memorising method proves it.
+
+# 7. Threshold experiment (owner request, 2026-12-18)
+
+`uv run python -m ml.eval.thresholds`, run `20261218T182428Z`.
+
+**Thresholds:** 405 (automatic: 30% of 90 × 15 gameweeks), 450 and 900 season minutes.
+
+**How each threshold is applied:**
+- **Covered:** players in the product pool, with season minutes at or above the threshold.
+- **n:** players whose halves each hold their share of the threshold (threshold × gameweeks in the half ÷ 15).
+- **Stability:** the Phase 5.3 list stability, the Jaccard overlap between halves of each player's product-length list (5 for GKP and FWD, 10 for DEF and MID).
+
+All positions together:
+
+| Split | Threshold | Covered | n | Method | MRR | Random MRR | MRR ÷ random | Stability | Random stability |
+|---|---|---|---|---|---|---|---|---|---|
+| odd/even | auto 405 | 289 | 266 | v1_exact | 0.16 | 0.07 | 2.3 | 0.11 | 0.07 |
+| odd/even | auto 405 | 289 | 266 | v1_all_features | 0.20 | 0.07 | 2.9 | 0.12 | 0.07 |
+| odd/even | 450 | 276 | 256 | v1_exact | 0.16 | 0.07 | 2.2 | 0.11 | 0.07 |
+| odd/even | 450 | 276 | 256 | v1_all_features | 0.20 | 0.07 | 2.8 | 0.12 | 0.07 |
+| odd/even | 900 | 153 | 137 | v1_exact | 0.24 | 0.12 | 2.1 | 0.21 | 0.14 |
+| odd/even | 900 | 153 | 137 | v1_all_features | 0.26 | 0.12 | 2.2 | 0.21 | 0.14 |
+| first/second | auto 405 | 289 | 229 | v1_exact | 0.17 | 0.08 | 2.2 | 0.11 | 0.08 |
+| first/second | auto 405 | 289 | 229 | v1_all_features | 0.21 | 0.08 | 2.8 | 0.13 | 0.08 |
+| first/second | 450 | 276 | 215 | v1_exact | 0.18 | 0.08 | 2.2 | 0.12 | 0.08 |
+| first/second | 450 | 276 | 215 | v1_all_features | 0.22 | 0.08 | 2.8 | 0.14 | 0.08 |
+| first/second | 900 | 153 | 121 | v1_exact | 0.26 | 0.13 | 2.1 | 0.22 | 0.16 |
+| first/second | 900 | 153 | 121 | v1_all_features | 0.30 | 0.13 | 2.4 | 0.25 | 0.16 |
+
+**Coverage by position:**
+
+| Threshold | GKP | DEF | MID | FWD | All |
+|---|---|---|---|---|---|
+| 405 | 21 | 105 | 137 | 26 | 289 |
+| 450 | 21 | 102 | 128 | 25 | 276 |
+| 900 | 20 | 65 | 55 | 13 | 153 |
+
+**Paired MRR difference, all-features V1 minus V1 (95% CI):**
+
+| Split | 405 | 450 | 900 |
+|---|---|---|---|
+| odd/even | +0.04 (+0.01 to +0.06) | +0.04 (+0.02 to +0.07) | +0.01 (−0.02 to +0.05) |
+| first/second | +0.05 (+0.02 to +0.08) | +0.05 (+0.02 to +0.08) | +0.04 (+0.01 to +0.09) |
+
+**What it means:**
+- **Raising the threshold mostly shrinks the pool.** Raw MRR and stability rise from 450 to 900, but so do their random expectations. Relative to random, V1 scores about **2.1–2.3×** at every threshold.
+- **The cost of 900 is coverage:** 153 players against 276 at 450 (45% fewer). MID halves (128 to 55) and FWD halves (25 to 13). GKP barely changes.
+- **The automatic 30% rule (405 now) behaves like 450.** Unlike a fixed number, it rises with the season: 540 at gameweek 20, 675 at 25 and 1,026 at 38.
+- **All-features V1 helps most at the lower thresholds** (+0.04 to +0.05 MRR). At 900 the gain is smaller and only clear on the first/second split.
+- **Caveat:** within one threshold, the half-profiles come from about half the minutes the product uses. The results compare thresholds with each other; they do not measure the product's lists directly.
+
+# 8. Cross-season test (owner request, 2026-12-18)
+
+`uv run python -m ml.eval.crossseason`, run with 2025/26 as the past season.
+
+**Setup:**
+- **Queries:** players with 900+ minutes in 2025/26 and the threshold this season.
+- **Candidates:** this season's whole position pool at that threshold.
+- **Profiles:** last season's profile from its season totals; this season's from gameweeks 1–15.
+
+**Statistics available in past-season totals:**
+- **2025/26:** all 26 recorded, so all 25 per-90 rates are shared and used.
+- **2024/25:** lacks CBI, recoveries and tackles.
+- **2022/23 and 2023/24:** also lack defensive contribution.
+
+Only 2025/26 is used.
+
+All positions together (MRR difference from V1 with its 95% CI):
+
+| This season | Queries | Candidates | Method | R@1 | R@10 | MRR | Random MRR | vs V1 |
+|---|---|---|---|---|---|---|---|---|
+| 450+ | 179 | 276 | v1_exact | 0.08 | 0.42 | 0.19 | 0.06 | |
+| 450+ | 179 | 276 | v1_all_features | 0.08 | 0.42 | 0.19 | 0.06 | +0.00 (−0.03 to +0.04) |
+| 450+ | 179 | 276 | cosine | 0.06 | 0.44 | 0.18 | 0.06 | −0.00 (−0.04 to +0.04) |
+| 450+ | 179 | 276 | pca_euclidean | 0.08 | 0.40 | 0.19 | 0.06 | +0.00 (−0.04 to +0.04) |
+| 900+ | 102 | 153 | v1_exact | 0.13 | 0.63 | 0.28 | 0.10 | |
+| 900+ | 102 | 153 | v1_all_features | 0.15 | 0.62 | 0.28 | 0.10 | +0.00 (−0.06 to +0.06) |
+| 900+ | 102 | 153 | cosine | 0.13 | 0.63 | 0.28 | 0.10 | −0.00 (−0.07 to +0.06) |
+| 900+ | 102 | 153 | pca_euclidean | 0.13 | 0.60 | 0.28 | 0.10 | −0.01 (−0.07 to +0.05) |
+
+Per position, the results file has every figure.
+- **FWD and GKP** gain from all features or PCA (for example FWD at 450: +0.18), but with 6 to 13 queries.
+- **DEF and MID** are slightly, not significantly, *worse* with all features.
+
+**What it means:**
+- **A profile from last season finds the player this season about 3× as well as random** (MRR 0.19 against 0.06 at 450).
+- **Across seasons, the extra statistics stop helping.** Within a season, all-features beat V1 by about 0.05 MRR; across seasons the difference is 0.00. The within-season gain therefore comes partly from statistics that are stable within a season but not across seasons, which fits the composites (BPS, bonus, ICT) and team-level statistics (clean sheets, goals conceded, xGC), since teams and roles change between seasons. V1's B0 set holds up as well as anything here.
+- **Known limits:**
+  - Last season's profile covers a full season; this season's covers 15 gameweeks.
+  - Position is this season's, because FPL's past rows have none.
+  - Players who changed club or role are included.
+  - FPL scoring rules can change between seasons, which affects the composites.
+  - League-wide scaling is not run here: it needs one pool across positions, and section 4 already found it no better.
+
+# 9. What this suggests for V2 (for the owner's decision; nothing is changed)
+
+1. **Threshold.** Below 900 the quality relative to random is unchanged and coverage almost doubles. The automatic 30% rule tracks the season without a fixed number. Re-check at gameweeks 20, 25 and 38 before choosing.
+2. **Features.** "All features" is not a safe default: it helps within a season but not across seasons. A Stage 3 variant should test football statistics without FPL composites and team-level statistics, and learned per-position weights should be fitted to the cross-season test as well as the within-season one.

@@ -1,0 +1,285 @@
+# PL-Dashboard
+## ML Roadmap
+
+**Version:** 0.1
+**Status:** Draft, for the owner's review (Phase A of the ML work: audit and plan, no code changes)
+**Related Documents:** analytics/SIMILARITY_MODEL.md (v0.2.1), analytics/MODEL_EVALUATION.md (v0.1), analytics/MODEL_DECISION.md, data/DATA_SOURCE_ANALYSIS.md, data/INGESTION_PIPELINE.md, engineering/API_DESIGN.md (A-11)
+**Date:** 2026-12-18
+
+---
+
+**How to read this document.** Section 1 records what exists today: the frozen V1 similarity model and the data we store. Section 2 sets the rules every stage follows. Sections 3 to 8 are the six stages, each with its goal, inputs, method, evaluation and definition of done. Section 9 lists the decisions reserved for the owner.
+
+Everything here is a plan. Nothing in it changes the V1 model, its reviewed lists, the existing API endpoints or the frontend.
+
+---
+
+# 1. Audit: what exists today
+
+## 1.1 The frozen V1 similarity model (`experimental-b0-v1`)
+
+| Part | What it does | Where |
+|---|---|---|
+| Data source | The local SQLite database, opened read-only. Season totals are summed from per-match rows (`player_match`) for the current season, then turned into per-90 rates. A statistic that is NULL in any match the player played makes his season value missing, never zero. | `backend/similarity/read_model.py` `load()`; `analysis/eda/frames.py` `season_totals()`, `per90()` |
+| Features (feature set B0) | GKP: saves, clearances/blocks/interceptions (CBI), recoveries, tackles, expected assists (5). DEF, MID and FWD: goals, assists, CBI, recoveries, tackles, expected goals, expected assists (7). All per 90. | `backend/similarity/settings.py` `B0` |
+| Comparison pool | Same position only, minutes ≥ 900 (the validated threshold; it can be lowered to 450, which marks results low confidence). Players who have left the league stay in the pool and are marked. | `backend/similarity/service.py` `similar_players()`; `settings.py` |
+| Missing data | A feature missing for the whole pool is dropped. A player missing any remaining feature is excluded and listed. Nothing is imputed. | `service.py` `similar_players()` |
+| Scaling | z-score within the position pool, with the population standard deviation (ddof = 0). A feature with no variance in the pool is dropped. | `analysis/features/normalisation.py` `transform()`, called by `analysis/similarity/engine.py` `normalise()` |
+| Weights | Equal: every feature weight is 1. | `engine.py` `weights()` |
+| Metric | Euclidean distance on the z-scores. The list is the K nearest, K = 10 for DEF and MID and 5 for GKP and FWD. Ties are broken by row order (player ID), so runs are deterministic. | `engine.py` `distances()`, `neighbours()` |
+| Share of the distance | For each feature, w·(a − b)², divided by the sum. The shares add up exactly to the **squared** distance (not the distance). "Matches on" lists up to 2 features within 1 SD; a statistic where both players record zero is shown only as a last resort. "Differs on" lists up to 2 features beyond 0.5 SD, ranked by share. | `engine.py` `contribution_terms()`; `backend/similarity/explain.py` `explain()` |
+| Confidence | Rule-based, not a probability. A list is **low** if any rule fires: the threshold is set below 900; the query player has under 900 minutes; any candidate has under 900; the position is GKP or FWD (no configuration beat both baselines after adjustment in Phase 5.3); the list covers more than a third of the pool; or fewer features were used than configured. Otherwise it is **normal**. No rule changes the ranking. | `service.py` `_confidence()` |
+| Clustering or PCA | **None.** The only quantities estimated from data are each pool's means and standard deviations. There are no learned parameters. | (absence checked across `backend/` and `analysis/`) |
+
+**The 153 reviewed lists.** One V1 list for each of the 153 players with 900+ minutes in dataset 3 (checked 2026-12-18: same 153 players, 120 lists of 10 and 33 of 5, all reproduced exactly by V1 today). The Phase 5.4 owner review is recorded in `docs/analytics/MODEL_EVALUATION.md` (aggregates only). Its lists, sheets and diagnostics are git-ignored under `data/analysis/similarity-review/dataset-3/` (BR-11). API_DESIGN A-11 keeps inactive players in the pool because removing them would change these lists. No stage below reads or rewrites them.
+
+**What Phase 5.3 already measured** (`analysis/similarity/stability.py`, SIMILARITY_MODEL 3.1): odd versus even gameweek stability, as the Jaccard overlap of each player's top-K list across the two halves, with 270+ minutes per half. This is the evidence the Stage 2 harness builds on (section 4.1).
+
+## 1.2 Data we already store
+
+| What | Where | Size today (dataset 3) |
+|---|---|---|
+| Raw FPL responses: `bootstrap-static/`, `fixtures/`, `event/{gw}/live/`, and `element-summary/{id}/` for every player | `data/raw/fpl/<season>/…`, gzip, one timestamped file per capture, written in exclusive mode so a snapshot is never overwritten, plus a hash sidecar and a run manifest (git-ignored) | 2 complete captures (16 and 17 December), 683 player summaries each |
+| **Per-gameweek match history per player** | `player_match`, one row per player per fixture, including 0-minute squad rows, keyed `(player_id, fixture_id)` | 9,950 rows, 683 players, 150 fixtures, gameweeks 1 to 15 |
+| Per-match statistics stored | 26 football fields: minutes, starts, goals, assists, clean sheets, goals conceded, own goals, penalties saved and missed, cards, saves, bonus, BPS, influence, creativity, threat, ICT, CBI, recoveries, tackles, defensive contribution, xG, xA, xGI, xGC | |
+| Not stored (FPL provides them per match) | `total_points`, `value`, `selected`, `transfers_in`, `transfers_out`, `transfers_balance`: fantasy-game fields, not football. Kickoff, opponent, home/away and the score are available through `fixture`. | |
+| Earlier seasons | `player_past_season`: **season totals only**, 2006/07 to 2025/26. FPL publishes no per-match history for past seasons. | 2,117 rows |
+
+The capture (`scripts/archive_fpl_raw.py`, S1) already paces requests at one per second, retries with exponential backoff, honours `Retry-After`, and verifies every file. The ingestion pipeline loads the run into `player_match` idempotently, keyed on `(player_id, fixture_id)`. The daily 06:00 launchd job runs both.
+
+**Observed on 2026-12-18:** the 06:00 run could not resolve the FPL host (a DNS error just after the Mac woke). It aborted after three attempts, nothing was ingested, and the dataset from the 17 December capture stayed live. The safeguards worked. The next scheduled run will retry.
+
+## 1.3 What this means for the plan
+
+1. **Most of Stage 1 already exists.** Per-gameweek history is captured raw, kept with timestamps and loaded idempotently. Stage 1 should fill the gaps (section 3), not add a second client that calls the same API and duplicates `player_match`.
+2. **The data are small.** 153 players have 900+ minutes (20 GKP, 65 DEF, 55 MID and 13 FWD), one V1 list each: confirmed 2026-12-18: the reviewed lists cover exactly these 153 players, and V1 still reproduces all 153. 229 qualify for split-half tests at 270+ minutes per half (20, 91, 97 and 21). There are 15 gameweeks. Each season adds about 38 gameweeks, and there is no per-match history for earlier seasons. This limits Stage 4 (deep learning) more than anything else, and the plan says so where it matters.
+3. **Double gameweeks.** A player can play two fixtures in one gameweek. The natural key is player and fixture. A "player-gameweek" view must aggregate, and a uniqueness check on player and gameweek alone would fail legitimately.
+4. **The only data dependencies today are NumPy and pandas.** scikit-learn, LightGBM, PyTorch and MLflow would each be new. Each is introduced only in the stage that needs it, with the reason, and only after the owner approves it (section 9).
+
+---
+
+# 2. Ground rules for every stage
+
+- **Frozen:** the V1 similarity model (code, settings and configuration), the 153 reviewed lists, the existing API endpoints and the frontend. V1 is only ever *read*, as a baseline.
+- **New work in new modules**, each with its own tests: `ml/data/`, `ml/eval/`, `ml/experiments/`, `ml/models/`, and `backend/collect/` only if section 3's gaps need it.
+- **No quality outputs.** No ratings, scores, tiers, rankings of players by merit or "best player" lists. The permitted outputs are similarity, profiles, position percentiles of single statistics, and forecasts with uncertainty.
+- **BR-11.** Real FPL data never appear in docs, screenshots, committed fixtures, model cards or MLflow artefacts that leave the machine. Tests use synthetic data. Reports give aggregates only, with no player names or IDs.
+- **Git-ignored:** raw data, derived datasets, model files, the MLflow store (`mlruns/`) and experiment outputs. Nothing is committed until the owner approves.
+- **Explained, tested, documented.** Every method is one we can state in a sentence, with its assumptions; every number has a test; every decision is recorded with its reason.
+- **Fixed seeds** and versioned results files, so every number can be reproduced.
+- **One phase at a time.** Stop and report after each phase.
+
+---
+
+# 3. Stage 1: gameweek data (collector gaps)
+
+**Goal.** Reliable, validated per-gameweek data for modelling, without a second copy of what S1 and the ingestion pipeline already do.
+
+**Inputs.** The S1 raw archive and `player_match`, `fixture`, `gameweek` and `player_season`.
+
+**Method (recommended: extend, do not duplicate).**
+1. **ML data layer, `ml/data/`.** Builds read-only frames from the database: player × fixture rows, a player × gameweek view that sums double gameweeks and records blank gameweeks, and per-half or per-window per-90 aggregates. It reuses `season_totals()` and `per90()`, so the numbers match V1 exactly.
+2. **Validation checks**, run on every build:
+   - row counts per gameweek, compared with the squads;
+   - minutes never negative and never above 90 plus stoppage time (a configured ceiling);
+   - no duplicate `(player_id, fixture_id)` rows;
+   - every player ID present in `player`, and every fixture in `fixture`;
+   - each player's per-match sums equal his season totals in `bootstrap-static` (the check DATA_DICTIONARY already relies on).
+3. **Avoid refetching unchanged data.** S1 refetches all 683 player summaries on every run. If Phase B confirms the gain, a small separate step can fetch only players whose data changed, using FPL's `modified` flag and the bootstrap `event_points` and `minutes`. It writes to the same archive layout, at the same one-request-per-second pace, and leaves S1 untouched.
+4. **The alternative written in the brief:** a standalone collector with its own tables. Section 9, decision 1 sets out why it is not recommended.
+
+**Evaluation.** Tests on synthetic API responses and synthetic databases:
+- loading the same run twice adds no rows;
+- a double gameweek gives two fixture rows and one gameweek row;
+- each check fails on data built to break it.
+
+**Done when** one command builds the ML dataset and prints a validation report (counts per gameweek, and each check passed or failed), the tests pass, the schema is documented, and a launchd or cron proposal is written for the owner (not installed).
+
+---
+
+# 4. Stage 2: evaluation harness with baselines
+
+**Goal.** Score any similarity method on the same task, the same data and the same seed, so later models are compared fairly with V1.
+
+**Inputs.** Stage 1 frames, plus a method interface: `fit(train_frame)` and `embed(frame) → vectors`, or a distance function.
+
+## 4.1 Method
+
+**Self-retrieval.**
+- Split each qualified player's gameweeks into two halves, two ways: odd versus even gameweeks, and first versus second half of the season so far.
+- Build every player's features from each half separately.
+- Each player's half-A profile is the query, and all half-B profiles in the same position are the candidates. A good method ranks the same player first.
+- Both directions (A → B and B → A) are scored and averaged.
+
+This is stricter than the Phase 5.3 Jaccard test, which asks whether a player's *neighbours* stay the same. Self-retrieval asks whether the player is still *recognisably himself*.
+
+**Qualification.** A player qualifies with minutes ≥ a per-half threshold in both halves. The default is 270, as in Phase 5.3, and the value is recorded in every results file. Scaling is fitted within each half's position pool, as V1 would do.
+
+**Metrics,** per position group and overall:
+- recall@1, recall@5 and recall@10;
+- mean reciprocal rank (MRR);
+- top-10 list overlap: the Jaccard overlap of a player's neighbours in half A and in half B, which is the Phase 5.3 measure, kept for continuity.
+
+A **random baseline** is reported beside each one: recall@k = k / n for a pool of n.
+
+**Baselines run through the harness:**
+1. raw Euclidean on standardised per-90 statistics (all 26 rate fields);
+2. cosine on the same;
+3. PCA (NumPy SVD) to the components explaining 90% of variance, then Euclidean;
+4. **V1 exactly as it is,** called through `analysis.similarity.engine` with `SimilaritySettings()`: B0 features, z-score, Euclidean, equal weights and the missing-data policy. Nothing is reimplemented.
+
+**Learned methods (Stages 3 and 4)** must be trained on data the score does not use. Two ways:
+- cross-validation over players: train on some players, evaluate on the rest;
+- training only on gameweeks outside the evaluated halves.
+
+The harness enforces this. Otherwise a model can memorise identities and score falsely well. Phase 5.3 found the same circularity with reliability weights.
+
+## 4.2 Reporting
+
+- Results go to `ml/eval/results/<run-id>.json`, git-ignored and versioned: the method, the settings, the seed, the threshold, the split, the dataset version and every metric.
+- `report.md` holds one table per split, with plain-language notes on what each number means and where each method is weak.
+
+## 4.3 Known limits
+
+- Self-retrieval rewards consistency, not football similarity. A method could score highly on statistics that are stable but say little about a playing style.
+- Team-level fields (goals conceded, clean sheets) are shared by team-mates. That helps a method find the *team*, not the player, and the report shows it.
+- The pools are small for GKP (≈20) and FWD (≈21). Expect wide intervals, reported with bootstrap confidence intervals over players.
+
+**Done when:**
+- the harness scores all four baselines on both splits;
+- a synthetic test with a known answer passes: players built from fixed per-player rates plus noise, so recall@1 is ≈ 1 at low noise and falls as noise rises;
+- results are written with a fixed seed and a recorded threshold;
+- the owner has seen the table.
+
+---
+
+# 5. Stage 3: classic ML upgrades
+
+**Goal.** Improve similarity with methods we can explain, measured on the Stage 2 harness against V1.
+
+**Inputs.** Stage 1 frames and the Stage 2 harness.
+
+**Methods:**
+1. **Learned feature weights per position.** Learn non-negative weights for a weighted Euclidean distance (diagonal metric learning) to maximise self-retrieval on training data only (section 4.1). Use a small, regularised optimisation in NumPy or SciPy, so the weights stay readable ("tackles count 1.8× as much as assists"). Compare with equal weights, the V1 setting.
+2. **Gaussian Mixture soft profiles.**
+   - Fit a Gaussian mixture per position to the scaled per-90 vectors (scikit-learn `GaussianMixture`, full or diagonal covariance).
+   - Pick the number of components by BIC, then check that it is stable across seeds and halves.
+   - Each player gets a probability for each profile, for example "60% profile 2, 40% profile 4". Profiles are described by their mean statistics, never named as a role grade.
+   - They are used two ways: as a description, and as an extra similarity (the distance between membership vectors), scored on the harness.
+3. **Position percentiles.** For each statistic, the player's percentile within his position pool at the same threshold, for example "tackles per 90: 82nd percentile of DEF". They are always shown per statistic. They are never averaged, summed or combined into a score, because that would make them a quality rating.
+
+**Evaluation:**
+- Learned weights and GMM similarity must beat V1 on the harness's held-out players, by more than the bootstrap interval, before they count as an improvement.
+- GMM stability is measured as the adjusted Rand index of memberships across seeds and halves.
+- Percentiles are checked against a direct calculation in tests.
+
+**Done when** each method has tests on synthetic data, a harness result against V1, a short write-up of what it does and where it is weak, and a decision record for the owner. Nothing replaces V1 in the product without the owner's decision.
+
+**Added 2026-12-18 (owner request): threshold and cross-season evaluation.** Both are built: `ml/eval/thresholds.py` and `ml/eval/crossseason.py`. Results are in analytics/ML_EVAL_BASELINES.md sections 7 and 8.
+
+4. **Threshold experiment.** Run the harness and the list-stability check at three product thresholds:
+   - 450 season minutes;
+   - 900 season minutes;
+   - an automatic threshold of 30% of the minutes possible so far: 0.3 × 90 × final gameweeks (405 at gameweek 15).
+
+   Each half must hold its share of the threshold. Report coverage (players in the pool) and quality (self-retrieval, and list stability at the product's list lengths). Compare every figure with its random expectation, because a smaller pool is easier to search.
+5. **Cross-season test.** For players in the Premier League in both seasons, build a profile from last season's FPL season totals and check whether each method finds the same player among this season's profiles.
+   - Only statistics recorded in both seasons are used. For 2025/26 that is all 26: all 25 per-90 rates.
+   - The candidates are this season's whole position pool.
+   - Last season is never merged into this season's pool.
+
+**Threshold policy (decided 2026-12-18).**
+- **V1 stays frozen at 900 minutes.**
+- The threshold for V2 will be chosen from the threshold experiment.
+- The harness, the threshold experiment and the cross-season test are re-run at **gameweeks 20, 25 and 38**, because both coverage and quality change as minutes accumulate. Each run is saved as a versioned results file.
+
+---
+
+# 6. Stage 4: deep-learning player embeddings
+
+**Goal.** Test whether a learned embedding of match windows finds similar players better than V1.
+
+**Inputs.** Per-match rows from Stage 1, as windows of k consecutive matches (for example k = 4) of per-90 statistics plus minutes.
+
+**Method.**
+- **Model:** a small PyTorch encoder that maps a window to a 16- to 32-dimensional vector. It is a small MLP over the window, or a 1D convolution over its matches.
+- **Contrastive training (InfoNCE):**
+  - two windows from the same player are a positive pair;
+  - windows from other players in the same position are negatives;
+  - a player's embedding is the mean of his window embeddings.
+- **Training protocol:**
+  - cross-validation over players, so evaluated players are never seen in training;
+  - early stopping on a validation fold;
+  - a fixed seed;
+  - CPU only (the data fit easily).
+
+**Honest constraint.** About 230 players qualify at 270+ minutes per half. With 15 gameweeks, that gives only a few thousand windows. A deep model can overfit that easily. The plan therefore:
+- keeps the model small, with strong regularisation (dropout and weight decay);
+- compares it with a linear encoder of the same shape, so any gain can be attributed;
+- expects to wait for more gameweeks if it does not win now.
+
+**Evaluation.** Stage 2 harness on held-out players, both splits, per position, against V1 and against the best Stage 3 method.
+
+**Done (shipped) only if** it beats V1 on the harness for DEF and MID beyond the bootstrap interval and does not do worse for GKP and FWD. Otherwise the result is written up as a negative result, which is still "done" for the stage. A shipped model gets a model card (Stage 6) and is served by a **new** endpoint or CLI, never by changing V1.
+
+---
+
+# 7. Stage 5: forecasting minutes and per-90 output
+
+**Goal.** Forecast each player's minutes and per-90 statistics over the next 1 to 3 gameweeks, with uncertainty. A forecast is a range for one statistic, never a combined "expected value" of a player.
+
+**Inputs.** Per-match history (lagged minutes, starts and per-90 statistics), fixture context (home or away, days of rest, blank and double gameweeks) and availability status from bootstrap. The opponent is used as a club ID only, not as a "difficulty" score.
+
+**Method.**
+
+1. **Baseline first: LightGBM.**
+   - Use quantile regression (10th, 50th and 90th percentiles) for minutes and for each forecast statistic.
+   - Minutes need a two-part model: whether the player plays at all (classification), then how long given that he plays.
+2. **Then a small sequence model:** a GRU or a 1D CNN over the last n matches, with the same quantile loss.
+3. Keep the winner on the evaluation below. If they tie, keep LightGBM, because it is simpler to explain.
+4. **Naive baselines,** which every model must beat:
+   - last value;
+   - mean of the last n;
+   - season mean.
+
+**Evaluation.**
+- **Rolling-origin backtest:** train on gameweeks 1..t, forecast t+1..t+3, then roll t forward. No future data enter training.
+- **Metrics:**
+  - MAE and pinball loss per quantile;
+  - interval coverage: the 10th to 90th percentile range should contain the truth about 80% of the time;
+  - calibration plots, kept local.
+
+**Done when** the backtest is reproducible, the chosen model beats the naive baselines on pinball loss with coverage within ±5 points of nominal, and the model card states where it fails: new signings, players back from injury, and managers who rotate heavily.
+
+---
+
+# 8. Stage 6: MLOps
+
+**Goal.** Every model is tracked, versioned, documented, retrained on schedule, and cannot silently get worse.
+
+**Method:**
+- **Tracking:** MLflow with a local file store (`mlruns/`, git-ignored). It records parameters, metrics, the dataset version and the git commit for every run. Nothing is sent off the machine (BR-11).
+- **Versions:** each model is saved under `ml/models/<name>/<version>/` (git-ignored) with its training data version, seed and harness results.
+- **Model card per model:** what it is for and not for, the data, the method, the harness results per position, known failure modes and the BR-11 note. Aggregates only, with no player names.
+- **Retraining after each gameweek:** a step after the daily ingest that runs only when a new gameweek becomes final (`data_checked`). It is proposed for the owner's approval and never installed without it, and the existing 06:00 job is not changed.
+- **Promotion gate:** a newly trained model is promoted only if its harness or backtest score is at least the current model's, within a stated tolerance. If not, the current model stays, and the run is logged as blocked with the reason.
+
+**Evaluation.** Tests for the gate: a worse model is blocked and a better one promoted, both on synthetic results. A dry run of retraining against a synthetic database.
+
+**Done when** one command trains, evaluates, records the run, writes the model card and applies the gate, and the retraining proposal has the owner's answer.
+
+---
+
+# 9. Decisions reserved for the owner
+
+| # | Decision | Status (2026-12-18) |
+|---|---|---|
+| 1 | Stage 1: extend S1 and the ingestion pipeline, or build a standalone collector with new tables | **Decided: extend.** Built in Phase B (data/ML_DATA.md). |
+| 2 | New Python dependencies: scikit-learn, LightGBM, PyTorch, MLflow | **Decided: none yet.** Ask for each when its stage starts. Stage 2 needs none (PCA by NumPy SVD). |
+| 3 | Self-retrieval threshold | Open. Recommended: 270 minutes per half, with 450 as a sensitivity check. |
+| 4 | Whether profiles, percentiles or forecasts reach the UI | Open. Recommended: not until asked; the frontend is frozen. |
+| 5 | Collector and retraining schedule | Open. Proposal in data/ML_DATA.md section 3.2. A separate proposal fixes the 06:00 network failure (section 3.1). |
+
+**Agreed leakage rule (2026-12-18).** Every learned method is scored only on held-out players or gameweeks, and the harness enforces it.
+
+**Agreed for Phase C.** The harness also runs a V1 variant that uses every usable per-90 statistic instead of B0's configured set, to test whether more features help. This is an evaluation variant only; the product's V1 stays frozen.
