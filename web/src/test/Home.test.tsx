@@ -1,0 +1,104 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { shortlist } from '@/state/shortlist'
+import { fakeApi, makeSquad, REFERENCE } from '@/test/fixtures/api'
+import { renderApp } from '@/test/render'
+
+const location = () => screen.getByTestId('location').textContent
+
+beforeEach(() => {
+  localStorage.clear()
+  shortlist.reset()
+})
+afterEach(() => vi.restoreAllMocks())
+
+describe('landing page', () => {
+  it('shows only facts the reference endpoint gives, as final numbers', async () => {
+    fakeApi(makeSquad(4))
+    renderApp('/')
+    const strip = await screen.findByRole('region', { name: 'The data' })
+    expect(await within(strip).findByText('Players listed')).toBeInTheDocument()
+    expect(within(strip).getByText('Players listed').nextElementSibling).toHaveTextContent(/^4$/)
+    expect(within(strip).getByText('Clubs').closest('div')).toHaveTextContent(String(REFERENCE.clubs.length))
+    expect(within(strip).queryByText('Positions')).not.toBeInTheDocument()
+    expect(within(strip).getByText('Latest gameweek').closest('div')).toHaveTextContent('2')
+    expect(within(strip).getByText('Updated').closest('div')).toHaveTextContent('29 Aug 2026')
+    expect(within(strip).queryByText(/statistics/i)).not.toBeInTheDocument()
+  })
+
+  it('takes the player total from the directory total', async () => {
+    const api = fakeApi(makeSquad(12))
+    renderApp('/')
+    const strip = await screen.findByRole('region', { name: 'The data' })
+    expect((await within(strip).findByText('Players listed')).nextElementSibling).toHaveTextContent(/^11$/) // one of 12 is no longer listed
+    expect(api.playerCalls().some((u) => u.searchParams.get('limit') === '1' && !u.searchParams.has('q'))).toBe(true)
+  })
+
+  it('leaves the player total out when the directory request fails', async () => {
+    const api = fakeApi(makeSquad(12))
+    const serve = api.fetch.getMockImplementation()!
+    api.fetch.mockImplementation((input, init) =>
+      String(input).includes('/players?limit=1') ? Promise.reject(new TypeError('Failed to fetch')) : serve(input, init))
+    renderApp('/')
+    const strip = await screen.findByRole('region', { name: 'The data' })
+    await vi.waitFor(() => expect(api.fetch.mock.calls.some(([u]) => String(u).includes('/players?limit=1'))).toBe(true))
+    expect(within(strip).queryByText('Players listed')).not.toBeInTheDocument()
+    expect(within(strip).getByText('Clubs')).toBeInTheDocument()
+  })
+
+  it('leaves the data strip out when the API cannot be reached', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+    renderApp('/')
+    await screen.findByText(/data status unavailable/i)
+    expect(screen.queryByRole('region', { name: 'The data' })).not.toBeInTheDocument()
+  })
+
+  it('has the two hero actions: browse, and find similar players through the search', async () => {
+    fakeApi(makeSquad(12))
+    renderApp('/')
+    const hero = screen.getByRole('region', { name: /find statistical/i })
+    expect(within(hero).getByRole('link', { name: 'Browse players' })).toHaveAttribute('href', '/players')
+    await userEvent.click(within(hero).getByRole('button', { name: 'Find similar players' }))
+    const search = screen.getByRole('combobox', { name: 'Search players' })
+    expect(search).toHaveFocus()
+    expect(search).toHaveAttribute('placeholder', 'Whose similar players?')
+    await userEvent.keyboard('Player 01')
+    await screen.findByRole('option', { name: /Player 010/ })
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(location()).toMatch(/^\/players\/\d+\/similar$/)
+  })
+
+  it('links the feature and position cards to the existing pages', () => {
+    fakeApi(makeSquad(4))
+    renderApp('/')
+    const features = screen.getByRole('region', { name: 'Three ways in' })
+    expect(within(features).getByRole('link', { name: /directory/i })).toHaveAttribute('href', '/players')
+    expect(within(features).getByRole('link', { name: /compare/i })).toHaveAttribute('href', '/compare')
+    expect(within(features).getByRole('button', { name: /similar players/i })).toBeInTheDocument()
+    const positions = screen.getByRole('navigation', { name: 'Browse by position' })
+    expect(within(positions).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Goalkeepers', '/players?position=GKP'], ['Defenders', '/players?position=DEF'],
+      ['Midfielders', '/players?position=MID'], ['Forwards', '/players?position=FWD'],
+    ])
+    const steps = screen.getByRole('region', { name: 'Search, match, compare' })
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('offers a way to start when the shortlist is empty', () => {
+    fakeApi(makeSquad(4))
+    renderApp('/')
+    const section = screen.getByRole('region', { name: 'Shortlist' })
+    expect(within(section).getByText('No players saved yet')).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: 'Browse players' })).toHaveAttribute('href', '/players')
+  })
+
+  it('footer: data, what the app is, and the sections under their own names', async () => {
+    fakeApi(makeSquad(4))
+    renderApp('/')
+    const footer = screen.getByRole('contentinfo')
+    expect(await within(footer).findByText('Gameweek 2 data, updated 29 Aug 2026')).toBeInTheDocument()
+    expect(within(footer).getByText(/public Fantasy Premier League match data/)).toBeInTheDocument()
+    expect(within(within(footer).getByRole('navigation', { name: 'Footer' })).getAllByRole('link').map((a) => a.textContent))
+      .toEqual(['Player directory', 'Compare players', 'Your shortlist'])
+  })
+})
