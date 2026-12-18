@@ -159,19 +159,26 @@ The harness enforces this. Otherwise a model can memorise identities and score f
 
 **Inputs.** Stage 1 frames and the Stage 2 harness.
 
-**Methods:**
-1. **Learned feature weights per position.** Learn non-negative weights for a weighted Euclidean distance (diagonal metric learning) to maximise self-retrieval on training data only (section 4.1). Use a small, regularised optimisation in NumPy or SciPy, so the weights stay readable ("tackles count 1.8× as much as assists"). Compare with equal weights, the V1 setting.
-2. **Gaussian Mixture soft profiles.**
-   - Fit a Gaussian mixture per position to the scaled per-90 vectors (scikit-learn `GaussianMixture`, full or diagonal covariance).
-   - Pick the number of components by BIC, then check that it is stable across seeds and halves.
-   - Each player gets a probability for each profile, for example "60% profile 2, 40% profile 4". Profiles are described by their mean statistics, never named as a role grade.
-   - They are used two ways: as a description, and as an extra similarity (the distance between membership vectors), scored on the harness.
-3. **Position percentiles.** For each statistic, the player's percentile within his position pool at the same threshold, for example "tackles per 90: 82nd percentile of DEF". They are always shown per statistic. They are never averaged, summed or combined into a score, because that would make them a quality rating.
+**Order (set by the owner, 2026-12-19).** Every step is judged by the decision rule below, on both exams, at 900 minutes and at the automatic 30% threshold, with movers and stayers reported.
 
-**Evaluation:**
-- Learned weights and GMM similarity must beat V1 on the harness's held-out players, by more than the bootstrap interval, before they count as an improvement.
-- GMM stability is measured as the adjusted Rand index of memberships across seeds and halves.
-- Percentiles are checked against a direct calculation in tests.
+1. **Shrinkage, and a fair re-test of cosine and PCA. Done 2026-12-19.**
+   - **Shrinkage:** empirical-Bayes, minutes-based. A player's per-90 statistics are pulled towards his position's average before scaling, more strongly the fewer minutes he has. It comes in two forms: one shared strength, and one strength per statistic.
+   - **Fair re-test:** cosine and PCA-then-Euclidean on V1's 7 statistics only, with and without shrinkage.
+   - **Libraries:** NumPy only.
+   - **Code and results:** `ml/experiments/shrinkage.py`, `ml/experiments/stage3.py`; analytics/ML_EVAL_BASELINES.md section 13.
+2. **Mahalanobis distance, and the Euclidean plus cosine hybrid.**
+   - **Mahalanobis:** distance that accounts for correlated statistics, such as xG and goals, using the covariance of training players only. NumPy.
+   - **Hybrid:** a blend of Euclidean (size) and cosine (shape) distances, with the blend tuned on training players only.
+3. **Learned statistic weights.**
+   - **Training data:** an XGBoost classifier learns "same player or not" from per-statistic differences between two profiles, with pairs built and split by player.
+   - **The weights:** its feature importances become per-statistic weights for V1's distance, so the weights stay readable.
+   - **Library:** **XGBoost needs the owner's approval before it is installed.**
+   - **Replaces:** the earlier plan of NumPy diagonal metric learning.
+4. **Gaussian Mixture profiles and position percentiles.**
+   - **Library:** **scikit-learn needs the owner's approval.**
+   - **Profiles:** a Gaussian mixture per position on the scaled per-90 vectors. The number of components is chosen by BIC and checked for stability across seeds and halves (adjusted Rand index). Each player gets soft memberships, for example "60% profile 2, 40% profile 4". Profiles are described by their mean statistics and never named as a role grade.
+   - **Uses of the profiles:** as a description, and as an extra similarity (the distance between membership vectors), judged by the decision rule.
+   - **Position percentiles:** per statistic, within the position pool at the same threshold, for example "tackles per 90: 82nd percentile of DEF". They are never averaged, summed or combined into a score, because that would be a quality rating. Tests check them against a direct calculation.
 
 **Done when** each method has tests on synthetic data, a harness result against V1, a short write-up of what it does and where it is weak, and a decision record for the owner. Nothing replaces V1 in the product without the owner's decision.
 
@@ -218,7 +225,11 @@ The non-overlap test is stricter than the paired test, which also reports "clear
 - the automatic 30% threshold (0.3 × 90 × gameweeks played);
 - shrinkage of low-minute profiles towards the position average.
 
-Each part must be confirmed by the decision rule. The hypothesis changes if the results do.
+Each part must be confirmed by the decision rule. The hypothesis changes if the results do. **Status after Stage 3 step 1 (2026-12-19):**
+- Shrinkage did not pass the rule. Its gains are small (+0.01 to +0.03 MRR) and none is clear.
+- Cosine with shrinkage came closest.
+
+The hypothesis stands until the re-runs at gameweeks 20, 25 and 38.
 
 ---
 

@@ -337,3 +337,119 @@ Full per-position, per-group results with R@1/5/10, MRR and overlap (each with i
 1. **Threshold.** Below 900 the quality relative to random is unchanged and coverage almost doubles. The automatic 30% rule tracks the season without a fixed number. Re-check at gameweeks 20, 25 and 38 before choosing.
 2. **Features.** Neither "all stats" nor "all stats minus composites and team stats" earns its place: the first helps only within a season, the second helps on neither exam. V1's 7 statistics stay the working set.
 3. **Next methods.** Shrinkage (pulling low-minute profiles towards the position average) is the natural next step for a lower threshold. Cosine's lead on movers is worth re-testing at gameweek 20, when more movers qualify. Every one is judged by the decision rule.
+
+# 13. Stage 3, step 1: shrinkage and the fair re-test (2026-12-19)
+
+`uv run python -m ml.experiments.stage3` (NumPy only). Every method here uses V1's 7 statistics (5 for goalkeepers). V1 and the app are unchanged.
+
+## 13.1 What shrinkage does, in plain words
+
+A per-90 number from 300 minutes is much less certain than one from 1,500 minutes. Shrinkage replaces each number with a better guess, a mix of the player's own number and his position's average:
+
+estimate = w × player's number + (1 − w) × position average, where w = minutes ÷ (minutes + k)
+
+- **k, the strength, is in "pseudo-minutes".** A player with k minutes is pulled halfway to the average; one with ten times k is pulled about 9%.
+- **"One strength":** a single k for all statistics, picked from 0, 45, 90, 180, 360, 720 or 1,440.
+- **"Per statistic" (empirical Bayes):** each statistic's k comes from how noisy it is compared with how much players really differ: k = 90 × noise ÷ real spread.
+  - The noise is measured from how much a player's two halves disagree.
+  - The real spread is the observed spread minus that noise.
+  - One multiplier (0, 0.25, 0.5, 1, 2 or 4) is then tuned; 1 is pure empirical Bayes.
+- **Both grids include 0,** so tuning can switch shrinkage off.
+
+**Decisions and why:**
+- **Scaling after shrinkage uses V1's own scale** (the observed pool's mean and SD). Re-standardising the shrunk numbers by their own spread would undo the pull for any statistic where everyone is pulled alike, and a statistic that is mostly noise would get its full weight back. Keeping V1's scale also keeps "1 SD" meaning the same thing in the explanations.
+- **Tuning uses training players only.** Each exam splits players into 5 folds. For each fold, the noise, the average, the strength (and PCA, where used) are fitted on the other 4 folds' players, and only the fifth is scored. The tuning score is the exam's own retrieval among those training players.
+  - Tests check that no fit sees a scored player.
+  - They also check that changing a held-out player's numbers does not change what the fold learned.
+- **Shrunk cosine and PCA use the per-statistic version.** I fixed that choice before seeing any results.
+
+## 13.2 Combined table
+
+The fair re-test rows are "Cosine, V1's 7 stats" and "PCA then Euclidean, V1's 7 stats". The earlier cosine and PCA rows (section 10) used all 25 statistics.
+
+**900 season minutes**
+
+Halves: 137 players (of 153 covered). Cross-season: 102 players.
+
+| Method | Halves MRR (95% CI) | Halves vs V1 | Cross-season MRR (95% CI) | Cross-season vs V1 | Wins on both |
+|---|---|---|---|---|---|
+| Random | 0.12 | | 0.10 | | |
+| V1 exact | 0.24 (0.20–0.29) |  | 0.29 (0.23–0.35) |  | (baseline) |
+| V1 + shrinkage (one strength) | 0.25 (0.20–0.29) | +0.00 (-0.01 to +0.02) | 0.30 (0.24–0.36) | +0.01 (-0.01 to +0.03) | no: not separated from V1 |
+| V1 + shrinkage (per statistic) | 0.26 (0.22–0.31) | +0.02 (-0.02 to +0.06) | 0.32 (0.25–0.38) | +0.03 (-0.02 to +0.07) | no: not separated from V1 |
+| Cosine, V1's 7 stats | 0.25 (0.21–0.30) | +0.01 (-0.01 to +0.03) | 0.30 (0.24–0.37) | +0.01 (-0.03 to +0.06) | no: not separated from V1 |
+| Cosine, V1's 7 stats + shrinkage | 0.27 (0.22–0.32) | +0.02 (-0.01 to +0.06) | 0.32 (0.26–0.38) | +0.03 (-0.02 to +0.08) | no: not separated from V1 |
+| PCA then Euclidean, V1's 7 stats | 0.22 (0.19–0.26) | -0.02 (-0.04 to +0.00) | 0.29 (0.23–0.36) | +0.00 (-0.02 to +0.03) | no |
+| PCA then Euclidean, V1's 7 stats + shrinkage | 0.26 (0.22–0.31) | +0.02 (-0.01 to +0.05) | 0.31 (0.25–0.37) | +0.02 (-0.03 to +0.08) | no: not separated from V1 |
+
+**Automatic 30% threshold (405 minutes at gameweek 15)**
+
+Halves: 266 players (of 289 covered). Cross-season: 188 players.
+
+| Method | Halves MRR (95% CI) | Halves vs V1 | Cross-season MRR (95% CI) | Cross-season vs V1 | Wins on both |
+|---|---|---|---|---|---|
+| Random | 0.07 | | 0.06 | | |
+| V1 exact | 0.16 (0.13–0.18) |  | 0.19 (0.15–0.23) |  | (baseline) |
+| V1 + shrinkage (one strength) | 0.16 (0.14–0.19) | +0.01 (-0.01 to +0.02) | 0.19 (0.15–0.23) | +0.00 (-0.01 to +0.02) | no: not separated from V1 |
+| V1 + shrinkage (per statistic) | 0.17 (0.14–0.19) | +0.01 (-0.01 to +0.03) | 0.19 (0.16–0.23) | +0.01 (-0.02 to +0.04) | no: not separated from V1 |
+| Cosine, V1's 7 stats | 0.16 (0.13–0.18) | -0.00 (-0.02 to +0.01) | 0.18 (0.15–0.22) | -0.00 (-0.02 to +0.02) | no |
+| Cosine, V1's 7 stats + shrinkage | 0.18 (0.15–0.21) | +0.02 (-0.00 to +0.05) | 0.21 (0.17–0.25) | +0.02 (-0.00 to +0.05) | no: not separated from V1 |
+| PCA then Euclidean, V1's 7 stats | 0.17 (0.14–0.19) | +0.01 (-0.01 to +0.02) | 0.17 (0.14–0.21) | -0.01 (-0.03 to +0.00) | no |
+| PCA then Euclidean, V1's 7 stats + shrinkage | 0.15 (0.13–0.18) | -0.00 (-0.03 to +0.02) | 0.17 (0.14–0.20) | -0.02 (-0.04 to +0.01) | no |
+
+## 13.3 What it means
+
+- **No variant passes the decision rule.** None separates from V1 on either exam.
+- **Cosine's and PCA's earlier within-season edge came from the extra statistics, not the method.** On V1's 7 statistics:
+  - cosine goes from +0.04 to −0.00 at 405, and from +0.04 to +0.01 at 900;
+  - PCA goes from +0.05 to +0.01 at 405, and from +0.02 to −0.02 at 900.
+
+  This fits section 10: the gain came from FPL composites and team statistics.
+- **Shrinkage gives small gains on both exams, none of them clear.**
+  - Per statistic: +0.01 / +0.01 at 405 and +0.02 / +0.03 at 900 (halves / cross-season).
+  - Cosine with shrinkage is the best variant at both thresholds (+0.02 / +0.02 and +0.02 / +0.03), and its paired lower bounds sit just below zero. It is the one to watch at the gameweek 20 re-run.
+- **Does shrinkage help most at the lower threshold? No, not on this data.**
+  - The expectation was that low-minute players are the noisiest, so the pull would matter most at 405. The gains are, if anything, slightly larger at 900.
+  - **Likely reason:** at 405 the halves exam's profiles have about 190–216 minutes per half for the least-used players, so shrinkage pulls most of them hard and they bunch near the average, where they are harder to tell apart.
+  - **Tuning is unstable** (13.4), which says the retrieval score barely changes with the strength: there is little signal to tune on.
+- **Movers and stayers:**
+  - At 405, shrinkage lifts movers a little (0.11 to 0.14, +0.02, not clear).
+  - Cosine with shrinkage is clearly better than V1 on stayers at 405 (+0.04, interval +0.00 to +0.07).
+  - Shrunk PCA is clearly worse on the 20 mid-season movers (−0.09).
+  - All mover groups have 11 to 30 players.
+- **Unshrunk cosine on 7 statistics is clearly worse on movers** at 405 (−0.02), the opposite of section 11's lead for cosine on all 25 statistics. That lead depended on the extra statistics too.
+
+## 13.4 Strengths chosen
+
+Each fold tunes its own strength. Per position there are 10 choices on the halves exam (2 splits × 5 folds) and 5 on the cross-season exam. They scatter across almost the whole grid. For example, V1 per statistic for DEF at 405 on the halves exam picked 4×, 2×, 1×, 0.5×, 0.5×, 0.5×, 2×, 4×, 0.5× and 0.5×. Every fold's choice is in the results file.
+
+Read plainly: the exams cannot tell the strengths apart, so a chosen strength should not be read as a finding. This is the main weakness of the step.
+
+## 13.5 Explanations still work: a worked example (synthetic data)
+
+This example uses two statistics, one position pool of four players, and the position average (tackles 2.0, xG 0.30). The strengths are k = 180 pseudo-minutes for tackles and 900 for xG.
+
+| Player | Minutes | Tackles per 90, observed → shrunk | xG per 90, observed → shrunk |
+|---|---|---|---|
+| Query | 180 | 3.00 → 2.50 (pulled halfway: minutes = k) | 0.10 → 0.27 |
+| Candidate | 1,800 | 1.00 → 1.09 | 0.50 → 0.43 |
+
+V1's explanation code (`backend/similarity/explain.py`, unchanged) runs on the shrunk values, put on V1's scale. `ml/experiments/explain_shrunk.py` adds the observed values to each line:
+
+- Differs on: "Tackles (estimated) per 90: 2.50 vs 1.09 (candidate much lower; 74% of the difference); observed 3.00 vs 1.00"
+- Differs on: "xG (estimated) per 90: 0.27 vs 0.43 (candidate higher; 26% of the difference); observed 0.10 vs 0.50"
+
+The shares still add up to 100%, and the per-statistic terms still sum to the squared distance (tested). The scout sees both the estimate the match used and the raw number.
+
+## 13.6 Tests
+
+`tests/ml_eval/test_shrinkage.py`, 15 tests on synthetic data:
+- **The formula.**
+- **Recovering a known noise and spread.**
+- **The scaling decision.**
+- **A case where shrinkage clearly helps:** four mostly-noise statistics and half the players with few minutes. MRR rises by more than 0.15 (0.42 to 0.73 in the simulation), for V1, cosine and PCA alike.
+- **A case where it changes almost nothing:** all players with 1,500+ minutes. Every weight stays above 0.9, and MRR is the same within 0.03.
+- **Tuning can switch shrinkage off.**
+- **The leakage checks on both exams.**
+- **The fair re-test uses only V1's statistics.**
+- **The worked example above.**
