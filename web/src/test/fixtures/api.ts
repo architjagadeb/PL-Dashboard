@@ -1,4 +1,4 @@
-import type { DirectoryResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarResponse } from '@/api/types'
+import type { ComparisonResponse, DirectoryResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarResponse } from '@/api/types'
 import { makePlayer } from '@/test/fixtures/players'
 
 // A fake local API over synthetic players, filtering like backend/api/directory.py. Test-only.
@@ -36,9 +36,21 @@ export function fakeApi(
   similar: Record<string, (limit: number | null) => SimilarResponse> = {},
 ) {
   const calls: URL[] = []
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  const bodies: unknown[] = []
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'http://localhost')
     calls.push(url)
+    if (url.pathname === '/api/v1/comparison') {
+      const body = JSON.parse(String(init?.body)) as { player_ids: string[] }
+      bodies.push(body)
+      const ids = [...new Set(body.player_ids)]
+      const unknown = ids.filter((id) => !profiles[id])
+      if (unknown.length) {
+        return json({ type: 'about:blank', title: 'Player not found', status: 404, detail: 'Some players were not found.',
+          code: 'player_not_found', unknown_ids: unknown }, 404)
+      }
+      return json(makeComparison(ids.map((id) => profiles[id])))
+    }
     if (url.pathname === '/api/v1/reference') return json(REFERENCE)
     const sim = url.pathname.match(/^\/api\/v1\/players\/([^/]+)\/similar$/)
     if (sim) {
@@ -77,7 +89,7 @@ export function fakeApi(
     }
     return json({ type: 'about:blank', title: 'Not found', status: 404, detail: 'Not found', code: 'not_found' }, 404)
   })
-  return { fetch, calls, playerCalls: () => calls.filter((u) => u.pathname === '/api/v1/players') }
+  return { fetch, calls, bodies, playerCalls: () => calls.filter((u) => u.pathname === '/api/v1/players') }
 }
 
 // The 26 catalogue codes, labels and units (statistic table), with synthetic values.
@@ -157,4 +169,29 @@ export function makeAbstained(query: PlayerSummary): SimilarResponse {
     confidence: { category: null, reasons: [] },
     notices: SIM_NOTICES,
   })
+}
+
+/** A comparison built from synthetic profiles, like backend/api/comparison.py. */
+export function makeComparison(profiles: ProfileResponse[]): ComparisonResponse {
+  const first = profiles[0].season_stats
+  return {
+    meta: META,
+    players: profiles.map((p) => p.player),
+    period: profiles[0].period,
+    metrics: first.map((stat, i) => ({
+      metric_id: stat.metric_id, label: stat.label, unit: stat.unit,
+      values: profiles.map((p) => ({
+        player_id: p.player.player_id, total: p.season_stats[i].total, per_90: p.season_stats[i].per_90,
+        percentile: { value: null, state: 'undefined' as const },
+      })),
+    })),
+    comparability: new Set(profiles.map((p) => p.player.position)).size > 1
+      ? [{ code: 'different_position_groups', player_ids: profiles.map((p) => p.player.player_id),
+          message: 'The players are in different position groups.' }]
+      : [],
+    notices: [
+      { code: 'descriptive_comparison', message: 'This comparison shows each player\'s values side by side. It does not rate the players.' },
+      { code: 'percentiles_not_available', message: 'Position-relative percentiles are not available yet.' },
+    ],
+  }
 }

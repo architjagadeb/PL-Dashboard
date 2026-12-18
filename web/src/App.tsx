@@ -4,6 +4,7 @@ import { Home } from '@/pages/Home'
 import { NotFound } from '@/pages/NotFound'
 import { Placeholder } from '@/pages/Placeholder'
 import { Players } from '@/pages/Players'
+import { Compare } from '@/pages/Compare'
 import { PlayerLayout } from '@/pages/player/PlayerLayout'
 import { SeasonStats } from '@/pages/player/SeasonStats'
 import { SimilarPlayers } from '@/pages/player/SimilarPlayers'
@@ -18,7 +19,7 @@ export default function App() {
           <Route index element={<SeasonStats />} />
           <Route path="similar" element={<SimilarPlayers />} />
         </Route>
-        <Route path="compare" element={<Placeholder title="Compare" step="5" />} />
+        <Route path="compare" element={<Compare />} />
         <Route path="shortlist" element={<Placeholder title="Shortlist" step="6" />} />
         <Route path="*" element={<NotFound />} />
       </Route>

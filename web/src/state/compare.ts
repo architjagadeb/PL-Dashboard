@@ -39,6 +39,13 @@ export const compareSelection = {
   remove(id: string) {
     if (compareSelection.has(id)) store.set(store.get().filter((x) => x.player_id !== id))
   },
+  /** Makes the selection exactly these players (the compare page keeps the tray in step with its URL). */
+  replace(players: Pick<PlayerSummary, 'player_id' | 'display_name'>[]) {
+    const next = players.slice(0, COMPARE_MAX).map((p) => ({ player_id: p.player_id, display_name: p.display_name }))
+    const same = next.length === store.get().length
+      && next.every((p, i) => p.player_id === store.get()[i].player_id && p.display_name === store.get()[i].display_name)
+    if (!same) store.set(next)
+  },
   clear() {
     if (store.get().length) store.set([])
   },
@@ -50,6 +57,24 @@ export function useCompareSelection(): CompareItem[] {
 }
 
 /** The compare page URL for a set of players, in the chosen order. */
-export function compareHref(ids: string[]): string {
-  return `/compare?ids=${ids.map(encodeURIComponent).join(',')}`
+export function compareHref(ids: string[], view?: 'total'): string {
+  const base = `/compare?ids=${ids.map(encodeURIComponent).join(',')}`
+  return view ? `${base}&view=${view}` : base
+}
+
+/**
+ * IDs from a compare URL's query string: comma-separated, each decoded on its own (so an ID containing
+ * an encoded comma survives), de-duplicated, at most four.
+ */
+export function parseCompareIds(search: string): string[] {
+  const raw = search.replace(/^\?/, '').split('&').find((part) => part.startsWith('ids='))?.slice(4)
+  if (!raw) return []
+  const ids = raw.replace(/\+/g, ' ').split(',').map((x) => {
+    try {
+      return decodeURIComponent(x).trim()
+    } catch {
+      return ''
+    }
+  }).filter(isId)
+  return [...new Set(ids)].slice(0, COMPARE_MAX)
 }
