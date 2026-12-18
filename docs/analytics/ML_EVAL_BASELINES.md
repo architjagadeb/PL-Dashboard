@@ -453,3 +453,98 @@ The shares still add up to 100%, and the per-statistic terms still sum to the sq
 - **The leakage checks on both exams.**
 - **The fair re-test uses only V1's statistics.**
 - **The worked example above.**
+
+# 14. Stage 3, step 2: Mahalanobis and the hybrid (2026-12-19)
+
+`uv run python -m ml.experiments.stage3` now runs steps 1 and 2 together, so this table repeats step 1's rows. They reproduce exactly. NumPy only, V1's 7 statistics, V1 and the app unchanged.
+
+## 14.1 The methods, in plain words
+
+- **Mahalanobis distance.** V1 treats every statistic as separate, so two that move together (xG and goals, CBI and recoveries) count the same information twice. Mahalanobis divides out that overlap using the statistics' covariance in the position pool.
+  - The covariance is estimated on training players only, fold by fold.
+  - It is computed as ordinary distance after "whitening" the statistics (multiplying by Σ^(−1/2)).
+  - A tiny ridge keeps the covariance invertible.
+  - It is run with and without the per-statistic shrinkage from step 1.
+- **Euclidean plus cosine hybrid.** Euclidean compares how much a player does; cosine compares the mix of what he does. The hybrid blends them: α × Euclidean + (1 − α) × cosine, each divided by its median distance among training players so the two are on the same footing.
+  - α runs from 0 (pure cosine) to 1 (pure Euclidean, close to V1) in steps of 0.1.
+  - It is tuned per fold on training players only, by the exam's own retrieval.
+  - Ties go to the larger α.
+
+## 14.2 Combined table, steps 1 and 2
+
+**900 season minutes**
+
+Halves: 137 players (of 153 covered). Cross-season: 102 players.
+
+| Method | Halves MRR (95% CI) | Halves vs V1 | Cross-season MRR (95% CI) | Cross-season vs V1 | Wins on both |
+|---|---|---|---|---|---|
+| Random | 0.12 | | 0.10 | | |
+| V1 exact | 0.24 (0.20–0.29) |  | 0.29 (0.23–0.35) |  | (baseline) |
+| V1 + shrinkage (one strength) | 0.25 (0.20–0.29) | +0.00 (-0.01 to +0.02) | 0.30 (0.24–0.36) | +0.01 (-0.01 to +0.03) | no: not separated from V1 |
+| V1 + shrinkage (per statistic) | 0.26 (0.22–0.31) | +0.02 (-0.02 to +0.06) | 0.32 (0.25–0.38) | +0.03 (-0.02 to +0.07) | no: not separated from V1 |
+| Cosine, V1's 7 stats | 0.25 (0.21–0.30) | +0.01 (-0.01 to +0.03) | 0.30 (0.24–0.37) | +0.01 (-0.03 to +0.06) | no: not separated from V1 |
+| Cosine, V1's 7 stats + shrinkage | 0.27 (0.22–0.32) | +0.02 (-0.01 to +0.06) | 0.32 (0.26–0.38) | +0.03 (-0.02 to +0.08) | no: not separated from V1 |
+| PCA then Euclidean, V1's 7 stats | 0.22 (0.19–0.26) | -0.02 (-0.04 to +0.00) | 0.29 (0.23–0.36) | +0.00 (-0.02 to +0.03) | no |
+| PCA then Euclidean, V1's 7 stats + shrinkage | 0.26 (0.22–0.31) | +0.02 (-0.01 to +0.05) | 0.31 (0.25–0.37) | +0.02 (-0.03 to +0.08) | no: not separated from V1 |
+| Mahalanobis, V1's 7 stats | 0.23 (0.19–0.28) | -0.01 (-0.03 to +0.01) | 0.23 (0.17–0.29) | -0.06 (-0.10 to -0.03) | no |
+| Mahalanobis, V1's 7 stats + shrinkage | 0.25 (0.20–0.29) | +0.00 (-0.03 to +0.03) | 0.27 (0.21–0.33) | -0.02 (-0.08 to +0.03) | no |
+| Euclidean + cosine hybrid, V1's 7 stats | 0.24 (0.20–0.29) | +0.00 (-0.01 to +0.02) | 0.29 (0.22–0.36) | -0.00 (-0.03 to +0.03) | no |
+
+**Automatic 30% threshold (405 minutes at gameweek 15)**
+
+Halves: 266 players (of 289 covered). Cross-season: 188 players.
+
+| Method | Halves MRR (95% CI) | Halves vs V1 | Cross-season MRR (95% CI) | Cross-season vs V1 | Wins on both |
+|---|---|---|---|---|---|
+| Random | 0.07 | | 0.06 | | |
+| V1 exact | 0.16 (0.13–0.18) |  | 0.19 (0.15–0.23) |  | (baseline) |
+| V1 + shrinkage (one strength) | 0.16 (0.14–0.19) | +0.01 (-0.01 to +0.02) | 0.19 (0.15–0.23) | +0.00 (-0.01 to +0.02) | no: not separated from V1 |
+| V1 + shrinkage (per statistic) | 0.17 (0.14–0.19) | +0.01 (-0.01 to +0.03) | 0.19 (0.16–0.23) | +0.01 (-0.02 to +0.04) | no: not separated from V1 |
+| Cosine, V1's 7 stats | 0.16 (0.13–0.18) | -0.00 (-0.02 to +0.01) | 0.18 (0.15–0.22) | -0.00 (-0.02 to +0.02) | no |
+| Cosine, V1's 7 stats + shrinkage | 0.18 (0.15–0.21) | +0.02 (-0.00 to +0.05) | 0.21 (0.17–0.25) | +0.02 (-0.00 to +0.05) | no: not separated from V1 |
+| PCA then Euclidean, V1's 7 stats | 0.17 (0.14–0.19) | +0.01 (-0.01 to +0.02) | 0.17 (0.14–0.21) | -0.01 (-0.03 to +0.00) | no |
+| PCA then Euclidean, V1's 7 stats + shrinkage | 0.15 (0.13–0.18) | -0.00 (-0.03 to +0.02) | 0.17 (0.14–0.20) | -0.02 (-0.04 to +0.01) | no |
+| Mahalanobis, V1's 7 stats | 0.14 (0.12–0.17) | -0.01 (-0.03 to -0.00) | 0.17 (0.13–0.20) | -0.02 (-0.04 to -0.00) | no |
+| Mahalanobis, V1's 7 stats + shrinkage | 0.15 (0.12–0.17) | -0.01 (-0.03 to +0.01) | 0.18 (0.15–0.22) | -0.00 (-0.04 to +0.03) | no |
+| Euclidean + cosine hybrid, V1's 7 stats | 0.15 (0.13–0.18) | -0.00 (-0.01 to +0.00) | 0.18 (0.15–0.22) | -0.00 (-0.01 to +0.00) | no |
+
+## 14.3 What it means
+
+- **Neither method passes the decision rule.**
+- **Mahalanobis is clearly worse than V1:**
+  - −0.06 across seasons at 900 (−0.10 to −0.03);
+  - −0.01 and −0.02 on the two exams at 405, both clear;
+  - shrinkage reduces the loss but doesn't remove it.
+
+  Likely reason: the covariance comes from 13 to 105 players per position and amplifies tiny, noisy directions. Whitening gives a direction with almost no variance the same weight as tackles, so noise there is magnified.
+- **The hybrid ties V1:** +0.00 / −0.00 at 900, and −0.00 / −0.00 at 405, with tight intervals.
+- **Movers and stayers:**
+  - Mahalanobis with shrinkage does better than V1 on the 30 movers at 405 (+0.05, interval −0.00 to +0.11) and on the 12 at 900 (+0.05, not clear).
+  - Plain Mahalanobis is clearly worse on stayers at both thresholds (−0.03 at 405, −0.06 at 900).
+  - The hybrid tracks V1 on every group.
+
+## 14.4 Is the hybrid's tuned weight stable? No.
+
+Each fold's α (10 per position on the halves exam, 5 on the cross-season exam) covers most of the range:
+- **Halves exam at 405:** GKP stays between 0.7 and 1, leaning Euclidean. DEF runs from 0.1 to 1. FWD sits mostly at 0 to 0.4, leaning cosine.
+- **Halves exam at 900:** every position runs from 0 or 0.1 up to 0.9 or 1.
+- **Cross-season exam at 900:** GKP picks 0 to 0.1 in four folds and 0.8 in one; DEF picks 0.8 to 1.
+
+As with shrinkage (section 13.4), the exams barely tell the settings apart, which is why the tuned hybrid lands on V1's result. The every-fold values are in the results file.
+
+## 14.5 Tests
+
+`tests/ml_eval/test_step2.py`, 9 tests on synthetic data:
+- **Whitening reproduces the Mahalanobis formula.**
+- **A duplicated statistic counts once,** not twice.
+- **Mahalanobis is fitted on training rows only.**
+- **The hybrid's ends are exactly Euclidean and exactly cosine.**
+- **Known answers for the blend:** tuning picks Euclidean (α ≥ 0.8) when only size tells players apart, and cosine (α ≤ 0.2) when only shape is stable.
+- **The hybrid's tuning never sees scored players on either exam.** On the cross-season exam, held-out players also leave the candidate pool.
+- **Mahalanobis with shrinkage runs on both exams.**
+
+# 15. Where the method search stands (2026-12-19)
+
+Ten variants have now been scored against V1 on both exams at two thresholds: all statistics, all minus composites, cosine, PCA, shrinkage (two forms), Mahalanobis (two forms) and the hybrid. None passes the decision rule. All of those on V1's 7 statistics sit within about ±0.03 MRR of V1, except Mahalanobis, which is worse.
+
+The intervals are about ±0.03 to ±0.06 wide. On 15 gameweeks of data, the limit is the data, not the method. The search pauses until the gameweek 20 re-run (ML_ROADMAP, Stage 3).

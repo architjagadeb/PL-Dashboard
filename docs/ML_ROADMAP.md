@@ -166,9 +166,10 @@ The harness enforces this. Otherwise a model can memorise identities and score f
    - **Fair re-test:** cosine and PCA-then-Euclidean on V1's 7 statistics only, with and without shrinkage.
    - **Libraries:** NumPy only.
    - **Code and results:** `ml/experiments/shrinkage.py`, `ml/experiments/stage3.py`; analytics/ML_EVAL_BASELINES.md section 13.
-2. **Mahalanobis distance, and the Euclidean plus cosine hybrid.**
-   - **Mahalanobis:** distance that accounts for correlated statistics, such as xG and goals, using the covariance of training players only. NumPy.
+2. **Mahalanobis distance, and the Euclidean plus cosine hybrid. Done 2026-12-19.**
+   - **Mahalanobis:** distance that accounts for correlated statistics, such as xG and goals, using the covariance of training players only. Run with and without shrinkage. NumPy.
    - **Hybrid:** a blend of Euclidean (size) and cosine (shape) distances, with the blend tuned on training players only.
+   - **Results:** neither passes. Mahalanobis is clearly worse; the hybrid ties V1, and its tuned weight is not stable. Code: `ml/experiments/step2.py`; results: analytics/ML_EVAL_BASELINES.md section 14.
 3. **Learned statistic weights.**
    - **Training data:** an XGBoost classifier learns "same player or not" from per-statistic differences between two profiles, with pairs built and split by player.
    - **The weights:** its feature importances become per-statistic weights for V1's distance, so the weights stay readable.
@@ -179,6 +180,56 @@ The harness enforces this. Otherwise a model can memorise identities and score f
    - **Profiles:** a Gaussian mixture per position on the scaled per-90 vectors. The number of components is chosen by BIC and checked for stability across seeds and halves (adjusted Rand index). Each player gets soft memberships, for example "60% profile 2, 40% profile 4". Profiles are described by their mean statistics and never named as a role grade.
    - **Uses of the profiles:** as a description, and as an extra similarity (the distance between membership vectors), judged by the decision rule.
    - **Position percentiles:** per statistic, within the position pool at the same threshold, for example "tackles per 90: 82nd percentile of DEF". They are never averaged, summed or combined into a score, because that would be a quality rating. Tests check them against a direct calculation.
+
+**Method search paused (decided 2026-12-19).** No new similarity methods until the gameweek 20 re-run.
+- **Why:** every method tried sits within about ±0.03 MRR of V1 on both exams, except Mahalanobis, which is worse. The confidence intervals are wider than any gain. With 15 gameweeks, the limit is the data, not the method.
+- **What happens at gameweek 20:** the harness, the threshold experiment, the cross-season exam and Stage 3 steps 1 and 2 are re-run as they are. Nothing is re-tuned by hand.
+- **Leading candidate for that re-run: cosine on V1's 7 statistics, with per-statistic shrinkage.** It is the best variant on both exams at both thresholds:
+  - +0.02 / +0.02 at the automatic threshold, +0.02 / +0.03 at 900;
+  - its paired lower bounds sit just below zero;
+  - it is clearly better than V1 on stayers at the automatic threshold.
+
+  It is still judged by the decision rule like everything else.
+- **Steps 3 and 4** (learned weights with XGBoost; Gaussian Mixture profiles and percentiles) wait for the re-run and for library approval.
+
+**Proposal for V1.1 (not a decision).** V1's method, unchanged, with the automatic 30% threshold (0.3 × 90 × gameweeks played) in place of 900 minutes. Lists for players under 900 minutes would be marked "low confidence".
+
+Figures are from 2026-12-19, gameweek 15, where the automatic threshold is 405 minutes. They are aggregates from ML_EVAL_BASELINES.md sections 7 and 13.
+
+| | 900 (V1 today) | Automatic 30% (405 now) |
+|---|---|---|
+| Players with a list | 153 (GKP 20, DEF 65, MID 55, FWD 13) | 289 (GKP 21, DEF 105, MID 137, FWD 26) |
+| Halves MRR, V1 (random) | 0.24 (0.12) | 0.16 (0.07) |
+| List stability, V1 (random) | 0.21 (0.14) | 0.11 (0.07) |
+| Cross-season MRR, V1 (random) | 0.29 (0.10) | 0.19 (0.06) |
+
+The table's stability is the Jaccard overlap of the product-length list between odd and even gameweeks.
+
+Within the 405 pool, V1 on the halves exam (odd/even split; first/second gives the same):
+
+| | Players | MRR | Top-10 overlap |
+|---|---|---|---|
+| 900+ minutes | 153 | 0.18 | 0.16 |
+| 405–899 minutes | 113 | 0.12 | 0.11 |
+
+**For:**
+- Coverage almost doubles (+136 players). Midfielders go from 55 to 137 and forwards from 13 to 26: today most of them have no list at all.
+- Quality relative to chance holds. V1 finds players about 2.1 to 2.3 times as well as random at every threshold, on both exams.
+- The threshold grows with the season. By gameweek 38 it is 1,026 minutes, above today's 900.
+- It is V1's method, so the 153 validated lists for 900+ players are not touched by any change of method.
+
+**Against:**
+- Lists for players under 900 minutes are less reliable: MRR 0.12 against 0.18, overlap 0.11 against 0.16. This is why they would be marked "low confidence".
+- Absolute list stability halves (0.21 to 0.11), though the random expectation halves too (0.14 to 0.07).
+- Adding players to the pool changes the z-scores, so 900+ players' lists would also change slightly. They would no longer be the 153 validated lists exactly, and would need re-checking.
+- A moving threshold means a player can gain or lose a list from one week to the next.
+
+**What it would need:**
+- the owner's decision;
+- a backend change to the similarity settings (minimum minutes, and the low-confidence reason);
+- a check of the 153 validated lists against the new pool.
+
+The frontend is frozen. Showing "low confidence" in the UI would be a UI change for the owner to approve, although the API already returns confidence reasons.
 
 **Done when** each method has tests on synthetic data, a harness result against V1, a short write-up of what it does and where it is weak, and a decision record for the owner. Nothing replaces V1 in the product without the owner's decision.
 
