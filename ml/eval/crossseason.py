@@ -80,8 +80,10 @@ def ranks_of_truth(d: np.ndarray, truth: np.ndarray) -> np.ndarray:
 
 
 def score(method: Method, past: pd.DataFrame, this: pd.DataFrame, queries: pd.Index, candidates: pd.Index,
-          usable: list[str], position: str, rng: np.random.Generator) -> dict:
-    """Per-query ranks and top-10 overlaps for one position. ``past``: last season's position pool."""
+          usable: list[str], position: str, rng: np.random.Generator,
+          halves: tuple[pd.DataFrame, pd.DataFrame] | None = None) -> dict:
+    """Per-query ranks and top-10 overlaps for one position. ``past``: last season's position pool.
+    ``halves``: this season's odd/even per-90 frames, needed by shrinkage methods only."""
     wanted = method.feature_list(position, usable)
     zp, _ = engine.normalise(past[wanted], wanted, "zscore")
     zt, _ = engine.normalise(this.loc[candidates, wanted], wanted, "zscore")
@@ -89,7 +91,9 @@ def score(method: Method, past: pd.DataFrame, this: pd.DataFrame, queries: pd.In
     xq = zp.loc[queries, used].to_numpy(float)
     xc = zt[used].to_numpy(float)
     truth = np.array([candidates.get_loc(q) for q in queries])
-    metric = "euclidean" if method.learned else method.metric
+    metric = "euclidean" if method.learned and not getattr(method, "shrinks", False) else method.metric
+    if getattr(method, "shrinks", False):
+        return _score_shrunk(method, past, this, queries, candidates, used, position, rng, halves)
     if not method.learned:
         eq, ec = method.embed(xq), method.embed(xc)
         ranks = ranks_of_truth(harness._cross_rect(eq, ec, metric), truth)
@@ -113,6 +117,45 @@ def score(method: Method, past: pd.DataFrame, this: pd.DataFrame, queries: pd.In
                if k > 0 else np.full(len(queries), np.nan))
     return {"queries": queries, "candidates": len(candidates), "features": used, "ranks": ranks,
             "overlap": overlap}
+
+
+def _score_shrunk(method, past: pd.DataFrame, this: pd.DataFrame, queries: pd.Index, candidates: pd.Index,
+                  used: list[str], position: str, rng: np.random.Generator, halves) -> dict:
+    """Shrinkage under the leakage rule: per fold, held-out queries are removed from every pool before
+    the noise, prior, strength (and PCA) are fitted; their ranks and overlaps come from that fold."""
+    if halves is None:
+        raise ValueError("shrinkage needs this season's halves to estimate noise")
+    past_p = past[used + ["minutes"]]
+    this_p = this.loc[candidates, used + ["minutes"]]
+    fold = rng.permutation(len(queries)) % harness.FOLDS
+    ranks, overlap = np.zeros(len(queries), int), np.full(len(queries), np.nan)
+    truth = np.array([candidates.get_loc(q) for q in queries])
+    k = min(harness.OVERLAP_K, len(queries) - 1)
+    for f in range(harness.FOLDS):
+        test = fold == f
+        held = queries[test]
+        if not len(held):
+            continue
+        fitted = method.fit_cross(past_p, this_p, halves, used, queries, held)
+        method.chosen.append({"position": position, "fold": f, "setting": fitted.setting})
+        pools, _ = method.apply({"past": past_p, "this": this_p},
+                                {"past": past_p.index.difference(held), "this": candidates.difference(held)},
+                                used, fitted.s2, fitted.setting)
+        zp = pd.DataFrame(method.standardise(pools["past"], past_p, used), index=past_p.index)
+        zt = pd.DataFrame(method.standardise(pools["this"], this_p, used), index=this_p.index)
+        xq, xc = zp.loc[queries].to_numpy(float), zt.to_numpy(float)
+        metric = method.metric
+        if method.inner.learned:
+            method.inner.fit(np.vstack([zp.loc[~zp.index.isin(held)].to_numpy(float),
+                                        zt.loc[~zt.index.isin(held)].to_numpy(float)]))
+            metric = "euclidean"
+        eq, ec = method.inner.embed(xq), method.inner.embed(xc)
+        ranks[test] = ranks_of_truth(harness._cross_rect(eq, ec, metric), truth)[test]
+        if k > 0:
+            this_q = ec[truth]
+            overlap[test] = engine.jaccard_rows(engine.neighbours(eq, np.ones(eq.shape[1]), metric, k),
+                                                engine.neighbours(this_q, np.ones(this_q.shape[1]), metric, k))[test]
+    return {"queries": queries, "candidates": len(candidates), "features": used, "ranks": ranks, "overlap": overlap}
 
 
 def summarise(method: str, position: str, ranks: np.ndarray, overlap: np.ndarray, pool_sizes: np.ndarray,
@@ -160,7 +203,8 @@ def join_dates(data: frames.MLData, database: Path, archive: Path) -> pd.Series:
 
 
 def score_setting(past: pd.DataFrame, this: pd.DataFrame, usable: list[str], past_minutes: float,
-                  this_minutes: float, methods: list[Method], seed: int, groups: pd.Series | None = None) -> list[dict]:
+                  this_minutes: float, methods: list[Method], seed: int, groups: pd.Series | None = None,
+                  halves: tuple[pd.DataFrame, pd.DataFrame] | None = None) -> list[dict]:
     """Every method at one setting: per position, ALL, and per club group when ``groups``
     (player_id -> label) is given. ``past`` and ``this``: per-90 frames (``this`` with a position column)."""
     out = []
@@ -175,7 +219,7 @@ def score_setting(past: pd.DataFrame, this: pd.DataFrame, usable: list[str], pas
             queries = cand.intersection(past_pos.index).sort_values()
             if len(queries) < 2:
                 continue
-            r = score(method, past_pos, this, queries, cand, usable, pos, rng)
+            r = score(method, past_pos, this, queries, cand, usable, pos, rng, halves)
             sizes = np.full(len(queries), r["candidates"])
             out.append(summarise(method.name, pos, r["ranks"], r["overlap"], sizes, r["candidates"], r["features"], rng))
             parts.append((r, sizes, np.full(len(queries), len(queries))))
@@ -202,8 +246,10 @@ def score_setting(past: pd.DataFrame, this: pd.DataFrame, usable: list[str], pas
 def run_setting(data: frames.MLData, past_season: str, past_minutes: float, this_minutes: float,
                 methods: list[Method], seed: int, groups: pd.Series | None = None) -> list[dict]:
     usable, _ = shared_statistics(data, past_season)
+    ga, gb = harness.splits(list(data.final_gameweeks))["odd_even"]
     return score_setting(past_per90(data, past_season, usable), frames.per90(data, data.final_gameweeks), usable,
-                         past_minutes, this_minutes, methods, seed, groups)
+                         past_minutes, this_minutes, methods, seed, groups,
+                         (frames.per90(data, ga), frames.per90(data, gb)))
 
 
 def paired(results: list[dict], seed: int) -> None:

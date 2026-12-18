@@ -95,25 +95,25 @@ def cross_exam(payload: dict, minutes: float) -> tuple[dict[str, Exam], dict]:
     return out, {"queries": rows[0]["queries"], "random_mrr": rows[0]["random_mrr"]}
 
 
-def table(halves: dict, cross: dict, h_meta: dict, c_meta: dict) -> tuple[list[str], list[dict]]:
+def table(halves: dict, cross: dict, h_meta: dict, c_meta: dict, order=ORDER, labels=LABELS) -> tuple[list[str], list[dict]]:
     ci = lambda e: f"{e.mrr:.2f} ({e.ci[0]:.2f}–{e.ci[1]:.2f})"  # noqa: E731
     vs = lambda e: "" if e.diff is None else f"{e.diff:+.2f} ({e.diff_ci[0]:+.2f} to {e.diff_ci[1]:+.2f})"  # noqa: E731
     lines = ["| Method | Halves MRR (95% CI) | Halves vs V1 | Cross-season MRR (95% CI) | Cross-season vs V1 | Wins on both |",
              "|---|---|---|---|---|---|",
              f"| Random | {h_meta['random_mrr']:.2f} | | {c_meta['random_mrr']:.2f} | | |"]
     verdicts = []
-    for m in ORDER:
+    for m in order:
         if m not in halves or m not in cross:
             continue
         h, c = halves[m], cross[m]
         v = "(baseline)" if m == "v1_exact" else verdict(h, halves["v1_exact"], c, cross["v1_exact"])
         verdicts.append({"method": m, "verdict": v})
-        lines.append(f"| {LABELS[m]} | {ci(h)} | {vs(h) if m != 'v1_exact' else ''} | {ci(c)} "
+        lines.append(f"| {labels[m]} | {ci(h)} | {vs(h) if m != 'v1_exact' else ''} | {ci(c)} "
                      f"| {vs(c) if m != 'v1_exact' else ''} | {v} |")
     return lines, verdicts
 
 
-def build(halves_payload: dict, cross_payload: dict) -> tuple[str, dict]:
+def build(halves_payload: dict, cross_payload: dict, order=ORDER, labels=LABELS) -> tuple[str, dict]:
     out, record = [f"# Combined exams: halves {halves_payload['run_id']}, cross-season {cross_payload['run_id']}", "",
                    "MRR: 1 = always ranked first. Halves: odd/even gameweeks, all positions. Cross-season: "
                    f"{cross_payload['past_season']} season totals ({cross_payload['past_minutes']:.0f}+ minutes) → "
@@ -123,7 +123,7 @@ def build(halves_payload: dict, cross_payload: dict) -> tuple[str, dict]:
             continue
         h, hm = halves_exam(halves_payload, label)
         c, cm = cross_exam(cross_payload, minutes)
-        lines, verdicts = table(h, c, hm, cm)
+        lines, verdicts = table(h, c, hm, cm, order, labels)
         title = f"{minutes:.0f} season minutes" + (f" ({label})" if label != f"{minutes:.0f}" else "")
         out += ["", f"## {title}", "",
                 f"Halves: {hm['players']} players (of {hm['covered']} covered). Cross-season: {cm['queries']} players.", "",

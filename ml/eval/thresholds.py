@@ -43,7 +43,9 @@ def coverage(season: pd.DataFrame, threshold: float) -> dict[str, int]:
     return out
 
 
-def run(data: frames.MLData, thresholds: dict[str, float], seed: int) -> dict:
+def run(data: frames.MLData, thresholds: dict[str, float], seed: int, methods=None) -> dict:
+    """``methods``: the methods to score (default: the baselines); v1_exact must be among them."""
+    methods = methods if methods is not None else baselines()
     usable = list(data.rate_codes)
     season = frames.per90(data, data.final_gameweeks)
     total = len(data.final_gameweeks)
@@ -54,7 +56,7 @@ def run(data: frames.MLData, thresholds: dict[str, float], seed: int) -> dict:
         a, b = frames.per90(data, ga), frames.per90(data, gb)
         for label, t in thresholds.items():
             per_half = (t * len(ga) / total, t * len(gb) / total)
-            scored = {m.name: harness.evaluate(m, a, b, usable, split, per_half, seed) for m in baselines()}
+            scored = {m.name: harness.evaluate(m, a, b, usable, split, per_half, seed) for m in methods}
             for rows in scored.values():
                 out["scores"] += [{**s.as_dict(), "threshold": label, "season_minutes": t,
                                    "half_minutes": per_half} for s in rows]

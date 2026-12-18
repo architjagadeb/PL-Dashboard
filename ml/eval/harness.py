@@ -137,6 +137,8 @@ def score_position(method: Method, a: pd.DataFrame, b: pd.DataFrame, usable: lis
     xa, xb = za[used].to_numpy(float), zb[used].to_numpy(float)
 
     n = len(players)
+    if getattr(method, "shrinks", False):
+        return _score_shrunk(method, a, b, players, used, dropped, position, rng)
     if not method.learned:
         ea, eb = method.embed(xa), method.embed(xb)
         ranks = np.vstack([ranks_of_self(_cross(ea, eb, method.metric)),
@@ -161,6 +163,38 @@ def score_position(method: Method, a: pd.DataFrame, b: pd.DataFrame, usable: lis
             return np.full(n, np.nan)
         return engine.jaccard_rows(_within_top(ea, method.metric, k), _within_top(eb, method.metric, k))
     return ranks, jaccard(OVERLAP_K), float(np.nanmean(jaccard(PRODUCT_K[position]))), used, dropped
+
+
+def _score_shrunk(method, a: pd.DataFrame, b: pd.DataFrame, players: pd.Index, used: list[str], dropped: list[str],
+                  position: str, rng: np.random.Generator):
+    """A shrinkage method (ml.experiments.shrinkage), under the leakage rule: for each fold the noise,
+    the prior, the strength (and PCA, if inner) are fitted on the other folds' players; ranks, overlap
+    and stability are taken for the held-out players only, from that fold's profiles."""
+    n = len(players)
+    pa, pb = a.loc[players, used + ["minutes"]], b.loc[players, used + ["minutes"]]
+    fold = rng.permutation(n) % FOLDS
+    r_ab, r_ba = np.zeros(n, int), np.zeros(n, int)
+    overlap, stability = np.full(n, np.nan), np.full(n, np.nan)
+    for f in range(FOLDS):
+        test = fold == f
+        train = players[~test]
+        fitted = method.fit_halves(pa, pb, used, train)
+        pools, _ = method.apply({"a": pa, "b": pb}, {"a": train, "b": train}, used, fitted.s2, fitted.setting)
+        method.chosen.append({"position": position, "fold": f, "setting": fitted.setting})
+        xa = method.standardise(pools["a"], pa, used)   # V1's scale: the observed pool's mean and SD
+        xb = method.standardise(pools["b"], pb, used)
+        metric = method.metric
+        if method.inner.learned:
+            method.inner.fit(np.vstack([xa[~test], xb[~test]]))
+            metric = "euclidean"
+        ea, eb = method.inner.embed(xa), method.inner.embed(xb)
+        r_ab[test] = ranks_of_self(_cross(ea, eb, metric))[test]
+        r_ba[test] = ranks_of_self(_cross(eb, ea, metric))[test]
+        for k, store in ((OVERLAP_K, overlap), (PRODUCT_K[position], stability)):
+            k = min(k, n - 1)
+            if k > 0:
+                store[test] = engine.jaccard_rows(_within_top(ea, metric, k), _within_top(eb, metric, k))[test]
+    return np.vstack([r_ab, r_ba]), overlap, float(np.nanmean(stability)), used, dropped
 
 
 def evaluate(method: Method, a: pd.DataFrame, b: pd.DataFrame, usable: list[str], split: str,
