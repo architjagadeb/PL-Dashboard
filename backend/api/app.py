@@ -18,12 +18,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.api import directory, profile
 from backend.api import comparison as comparison_view
+from backend.api import reference as reference_view
 from backend.api import similar as similar_view
 from backend.api.data import DataSource, NoDataset, StoreUnavailable
-from backend.api.schemas import (Abstention, Club, ComparisonRequest, ComparisonResponse, Confidence,
-                                 Contribution, DirectoryResponse, EmptyReason,
-                                 Explanation, Meta, Period, PlayerSummary, Pool, ProfileResponse, SimilarityMeta,
-                                 SimilarResponse, SimilarResult, StatValue)
+from backend.api.schemas import (Abstention, Club, ComparisonRequest, ComparisonResponse, Confidence, Contribution,
+                                 DirectoryResponse, EmptyReason, Explanation, Meta, Period, PlayerSummary, Pool,
+                                 ProfileResponse, ReferenceResponse, SimilarResponse, SimilarResult, SimilarityMeta,
+                                 StatValue)
 from backend.similarity.read_model import DEFAULT_DATABASE
 from backend.similarity.service import EXCLUDED, similar_players
 from backend.similarity.settings import SimilaritySettings
@@ -238,5 +239,11 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
                                   players=[summary(pid, ds.model.players.loc[pid], as_of) for pid in order],
                                   period=Period(**profile.period(ds.model)), metrics=built["metrics"],
                                   comparability=built["comparability"], notices=notices)
+
+    @app.get("/api/v1/reference", response_model=ReferenceResponse)
+    def reference():
+        ds = source.current()
+        return ReferenceResponse(meta=Meta(**ds.meta), clubs=reference_view.clubs(ds.model),
+                                 positions=reference_view.POSITIONS)
 
     return app

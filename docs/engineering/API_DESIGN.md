@@ -184,6 +184,8 @@ A `null` value never appears with `recorded`. A `0` never stands in for any othe
 | `metrics` | The **metric catalogue** from C5: `metric_id`, label, unit, short definition, basis (`total` or `per_90`), whether it can be filtered or sorted, valid range and type for thresholds, and the seasons where it is `not_recorded` |
 | `similarity` | The configured minimum minutes for similarity (FR-28) and the default result count for each position group. Values come from configuration (S3). |
 
+**V1 implements a minimal subset [Approved: A-13]:** `meta`, `clubs` (`club_id`, `name`, `short_name` for the clubs with players in the current season, sorted by name) and `positions` (`code`, `label`). No provider codes or other provider fields. `seasons`, `metrics` and `similarity` are added when the client needs them (an additive change within `v1`, section 8).
+
 ## 5.3 `GET /api/v1/players`: directory
 
 **Serves:** FR-01–FR-10, FR-29, FR-69, FR-70, FR-71; AC-001–AC-022, AC-049.
@@ -460,6 +462,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | A-10 | Trend metrics are computed by C5. The trend window is a C5 metric-design decision. |
 | A-11 | **Approved 2026-12-18. Deviation from AC-127 (V1 only).** Similar Player Search keeps inactive players in the candidate pool, because the frozen V1 configuration includes them and excluding them would change the 153 reviewed lists. They are marked inactive and announced by the `inactive_candidates` notice. Revisit with the V2 model. Discovery (5.8) is unaffected. |
 | A-12 | **Approved 2026-12-18.** Deferred from V1 similarity (5.7): discovery filters before ranking (`club`, `age_min`, `age_max`, `minutes_min`, `filter`) and the experimental 450-minute threshold. Both would change the pool, and so the rankings, of the frozen configuration. |
+| A-13 | **Approved 2026-12-18.** `/reference` (5.2) is minimal in V1: only the club and position options the client's filters need, with no provider data. |
 
 ## 12.2 Open questions carried forward
 
@@ -506,6 +509,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | 0.1 | 2026-12-17 | Review corrections: `meta` scope (4.1); `/status` before any run and `latest_failure` null (5.1); comparison dedupe before the 2–4 check (5.9); `excluded_missing_count` definition (4.6); default directory sort and `rank_by` rules (5.3, 5.8); `availability` contract (4.3); loopback binding, Host validation and exact-origin CORS (10) |
 | 0.1 | 2026-12-17 | Cross-reference update: OQ-06 resolved by SYSTEM_ARCHITECTURE D5 (sections 3, 12.1, 12.2) |
 | 0.1 | 2026-12-17 | Cross-reference update: OQ-02 resolved (launchd daily update); no endpoint change |
+| 0.1 | 2026-12-18 | 5.2: A-13 (minimal `/reference` in V1: clubs and positions only); section 12.1 |
 | 0.1 | 2026-12-18 | 5.7: A-11 (approved deviation from AC-127: inactive players kept in V1 similarity, marked, with a notice) and A-12 (discovery filters and the 450-minute option deferred); sections 4.3, 12.1, 13 |
 
 ---

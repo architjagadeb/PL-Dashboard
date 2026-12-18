@@ -192,3 +192,15 @@ class ComparisonResponse(BaseModel):
     metrics: list[ComparedMetric]
     comparability: list[Flag]
     notices: list[Notice]
+
+
+class PositionOption(BaseModel):
+    code: Literal["GKP", "DEF", "MID", "FWD"]
+    label: str
+
+
+class ReferenceResponse(BaseModel):
+    """API_DESIGN 5.2, V1 subset: only the filter options the client needs (clubs, positions)."""
+    meta: Meta
+    clubs: list[Club]
+    positions: list[PositionOption]
