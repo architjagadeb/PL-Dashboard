@@ -45,6 +45,30 @@ uv run python -m ml.data                     # counts and validation checks; exi
 
 The output gives counts only, with no names or IDs (BR-11). Ingestion already rejects bad runs. These checks verify the stored data the models read.
 
+## 1.3 Availability per gameweek (`ml/data/availability.py`, added 2026-12-19)
+
+**What exists.** Every archived bootstrap snapshot holds each player's:
+- `status` (a, d, i, s, u, n; DATA_DICTIONARY 7.1);
+- `chance_of_playing_next_round` and `chance_of_playing_this_round` (0–100, or null);
+- `news` and `news_added`.
+
+It is a snapshot of the moment it was fetched. FPL keeps no history of it, so the archive's snapshots are the only history there is.
+
+**The frame.** One row per (player, gameweek): deadline, snapshot time, hours before the deadline, status, chance of playing next round, and whether there was any news. The news text itself is not kept.
+
+**The rule:** the **latest snapshot taken before the deadline**, and no more than **48 hours** before it. "Nearest" is always "nearest before": a snapshot after the deadline carries news written after the matches started, which would leak. Without a qualifying snapshot, the gameweek gets no rows and the reason is returned.
+
+**What it gives today.** The archive starts on 2026-12-16, so its three bootstrap snapshots (16, 17 and 18 December) all fall after gameweek 15's deadline. Only **gameweek 16** has a snapshot before its deadline: 683 players, 17 hours before. Gameweeks 1–15 have no availability rows. The frame therefore can't feed the forecasting backtest yet.
+
+**The collector needs no change.** The daily 06:00 run (S1) already saves bootstrap every day, so from gameweek 16 on, every deadline has a snapshot within about 24 hours. It becomes usable as a forecasting feature once enough finished windows have it, about 8 gameweeks.
+
+**Tests:** `tests/ml_data/test_availability.py`, on synthetic snapshots:
+- the latest-before rule, never after;
+- the 48-hour limit;
+- the reasons for missing gameweeks;
+- no flag reads as missing (NaN), and news text is not kept;
+- reading by fetch time from an archive.
+
 # 2. Incremental capture (`backend/collect/`)
 
 ```

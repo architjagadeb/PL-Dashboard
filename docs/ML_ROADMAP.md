@@ -4,7 +4,7 @@
 **Version:** 0.1
 **Status:** Draft, for the owner's review (Phase A of the ML work: audit and plan, no code changes)
 **Related Documents:** analytics/SIMILARITY_MODEL.md (v0.2.1), analytics/MODEL_EVALUATION.md (v0.1), analytics/MODEL_DECISION.md, data/DATA_SOURCE_ANALYSIS.md, data/INGESTION_PIPELINE.md, engineering/API_DESIGN.md (A-11)
-**Date:** 2026-12-18
+**Date:** 2026-12-18 (stages renumbered 2026-12-19: forecasting is Stage 4, deep-learning embeddings Stage 5, the agreed order, because forecasting needs less data)
 
 ---
 
@@ -52,7 +52,7 @@ The capture (`scripts/archive_fpl_raw.py`, S1) already paces requests at one per
 ## 1.3 What this means for the plan
 
 1. **Most of Stage 1 already exists.** Per-gameweek history is captured raw, kept with timestamps and loaded idempotently. Stage 1 should fill the gaps (section 3), not add a second client that calls the same API and duplicates `player_match`.
-2. **The data are small.** 153 players have 900+ minutes (20 GKP, 65 DEF, 55 MID and 13 FWD), one V1 list each: confirmed 2026-12-18: the reviewed lists cover exactly these 153 players, and V1 still reproduces all 153. 229 qualify for split-half tests at 270+ minutes per half (20, 91, 97 and 21). There are 15 gameweeks. Each season adds about 38 gameweeks, and there is no per-match history for earlier seasons. This limits Stage 4 (deep learning) more than anything else, and the plan says so where it matters.
+2. **The data are small.** 153 players have 900+ minutes (20 GKP, 65 DEF, 55 MID and 13 FWD), one V1 list each: confirmed 2026-12-18: the reviewed lists cover exactly these 153 players, and V1 still reproduces all 153. 229 qualify for split-half tests at 270+ minutes per half (20, 91, 97 and 21). There are 15 gameweeks. Each season adds about 38 gameweeks, and there is no per-match history for earlier seasons. This limits Stage 5 (deep learning) more than anything else, and the plan says so where it matters.
 3. **Double gameweeks.** A player can play two fixtures in one gameweek. The natural key is player and fixture. A "player-gameweek" view must aggregate, and a uniqueness check on player and gameweek alone would fail legitimately.
 4. **The only data dependencies today are NumPy and pandas.** scikit-learn, LightGBM, PyTorch and MLflow would each be new. Each is introduced only in the stage that needs it, with the reason, and only after the owner approves it (section 9).
 
@@ -290,36 +290,7 @@ The hypothesis stands until the re-runs at gameweeks 20, 25 and 38.
 
 ---
 
-# 6. Stage 4: deep-learning player embeddings
-
-**Goal.** Test whether a learned embedding of match windows finds similar players better than V1.
-
-**Inputs.** Per-match rows from Stage 1, as windows of k consecutive matches (for example k = 4) of per-90 statistics plus minutes.
-
-**Method.**
-- **Model:** a small PyTorch encoder that maps a window to a 16- to 32-dimensional vector. It is a small MLP over the window, or a 1D convolution over its matches.
-- **Contrastive training (InfoNCE):**
-  - two windows from the same player are a positive pair;
-  - windows from other players in the same position are negatives;
-  - a player's embedding is the mean of his window embeddings.
-- **Training protocol:**
-  - cross-validation over players, so evaluated players are never seen in training;
-  - early stopping on a validation fold;
-  - a fixed seed;
-  - CPU only (the data fit easily).
-
-**Honest constraint.** About 230 players qualify at 270+ minutes per half. With 15 gameweeks, that gives only a few thousand windows. A deep model can overfit that easily. The plan therefore:
-- keeps the model small, with strong regularisation (dropout and weight decay);
-- compares it with a linear encoder of the same shape, so any gain can be attributed;
-- expects to wait for more gameweeks if it does not win now.
-
-**Evaluation.** Stage 2 harness on held-out players, both splits, per position, against V1 and against the best Stage 3 method.
-
-**Done (shipped) only if** it beats V1 on the harness for DEF and MID beyond the bootstrap interval and does not do worse for GKP and FWD. Otherwise the result is written up as a negative result, which is still "done" for the stage. A shipped model gets a model card (Stage 6) and is served by a **new** endpoint or CLI, never by changing V1.
-
----
-
-# 7. Stage 5: forecasting minutes and per-90 output
+# 6. Stage 4: forecasting minutes and per-90 output
 
 **Goal.** Forecast each player's minutes and per-90 statistics over the next 1 to 3 gameweeks, with uncertainty. A forecast is a range for one statistic, never a combined "expected value" of a player.
 
@@ -350,9 +321,38 @@ The hypothesis stands until the re-runs at gameweeks 20, 25 and 38.
   - Season to date is the better per-90 baseline; the last 5 are slightly better for minutes.
   - Ranges cover 74% to 84%, but only about 71% for players who play.
 - **Details:** analytics/ML_FORECAST_BASELINES.md.
-- **Next:** LightGBM waits for the owner's approval.
+- **Next (now done):** LightGBM was approved; scikit-learn's equivalent is used (decision 2). The learned results are in analytics/ML_FORECAST_BASELINES.md section 7.
 
 **Done when** the backtest is reproducible, the chosen model beats the naive baselines on pinball loss with coverage within ±5 points of nominal, and the model card states where it fails: new signings, players back from injury, and managers who rotate heavily.
+
+---
+
+# 7. Stage 5: deep-learning player embeddings
+
+**Goal.** Test whether a learned embedding of match windows finds similar players better than V1.
+
+**Inputs.** Per-match rows from Stage 1, as windows of k consecutive matches (for example k = 4) of per-90 statistics plus minutes.
+
+**Method.**
+- **Model:** a small PyTorch encoder that maps a window to a 16- to 32-dimensional vector. It is a small MLP over the window, or a 1D convolution over its matches.
+- **Contrastive training (InfoNCE):**
+  - two windows from the same player are a positive pair;
+  - windows from other players in the same position are negatives;
+  - a player's embedding is the mean of his window embeddings.
+- **Training protocol:**
+  - cross-validation over players, so evaluated players are never seen in training;
+  - early stopping on a validation fold;
+  - a fixed seed;
+  - CPU only (the data fit easily).
+
+**Honest constraint.** About 230 players qualify at 270+ minutes per half. With 15 gameweeks, that gives only a few thousand windows. A deep model can overfit that easily. The plan therefore:
+- keeps the model small, with strong regularisation (dropout and weight decay);
+- compares it with a linear encoder of the same shape, so any gain can be attributed;
+- expects to wait for more gameweeks if it does not win now.
+
+**Evaluation.** Stage 2 harness on held-out players, both splits, per position, against V1 and against the best Stage 3 method.
+
+**Done (shipped) only if** it beats V1 on the harness for DEF and MID beyond the bootstrap interval and does not do worse for GKP and FWD. Otherwise the result is written up as a negative result, which is still "done" for the stage. A shipped model gets a model card (Stage 6) and is served by a **new** endpoint or CLI, never by changing V1.
 
 ---
 
@@ -378,7 +378,7 @@ The hypothesis stands until the re-runs at gameweeks 20, 25 and 38.
 | # | Decision | Status (2026-12-18) |
 |---|---|---|
 | 1 | Stage 1: extend S1 and the ingestion pipeline, or build a standalone collector with new tables | **Decided: extend.** Built in Phase B (data/ML_DATA.md). |
-| 2 | New Python dependencies: scikit-learn, LightGBM, PyTorch, MLflow | **Decided: none yet.** Ask for each when its stage starts. Stage 2 needs none (PCA by NumPy SVD). |
+| 2 | New Python dependencies: scikit-learn, LightGBM, PyTorch, MLflow | **Decided, 2026-12-19:**<br>• LightGBM was approved for Stage 4. It needs the OpenMP runtime installed system-wide on macOS, which this machine lacks (no Homebrew).<br>• The owner then approved **scikit-learn** instead. Its `HistGradientBoostingRegressor` is the same histogram boosting algorithm, quantile loss included, and ships its own OpenMP.<br>• It is installed in a separate `ml` dependency group (`pyproject.toml`), and only `ml/` imports it.<br>• PyTorch and MLflow: not yet. |
 | 3 | Self-retrieval threshold | Open. Recommended: 270 minutes per half, with 450 as a sensitivity check. |
 | 4 | Whether profiles, percentiles or forecasts reach the UI | Open. Recommended: not until asked; the frontend is frozen. |
 | 5 | Collector and retraining schedule | Open. Proposal in data/ML_DATA.md section 3.2. A separate proposal fixes the 06:00 network failure (section 3.1). |
