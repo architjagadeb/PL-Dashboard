@@ -28,8 +28,13 @@ class ReadModelError(RuntimeError):
 @dataclass(frozen=True)
 class ReadModel:
     dataset: dict            # version, finished_at_utc, season, latest final gameweek
-    players: pd.DataFrame    # index player_id: name, club, position, minutes, lifecycle_status, per-90 columns
+    players: pd.DataFrame    # index player_id: name, first/last name, birth_date, club (short), club_id, club_name,
+                             # position, minutes, lifecycle_status, availability, per-90 columns
     labels: dict             # statistic_code -> label
+    # Added for the profile API; not used by similarity.
+    totals: pd.DataFrame | None = None      # index player_id: appearances and season totals by statistic_code
+    statistics: pd.DataFrame | None = None  # catalogue: statistic_code, label, unit, value_type, sort_order
+    not_recorded: frozenset = frozenset()   # statistic codes the provider did not record this season
 
 
 def _read_only(path: Path) -> sqlite3.Connection:
@@ -46,7 +51,8 @@ def _names(path: Path) -> tuple[int, str, pd.DataFrame]:
         if row is None:
             raise ReadModelError("the database has no successful ingestion run")
         names = pd.read_sql_query(
-            "SELECT ps.player_id, p.display_name AS name, p.first_name, p.last_name, c.short_name AS club"
+            "SELECT ps.player_id, p.display_name AS name, p.first_name, p.last_name, p.birth_date,"
+            " c.short_name AS club, c.club_id, c.name AS club_name"
             " FROM player_season AS ps JOIN player AS p ON p.player_id = ps.player_id"
             " JOIN club AS c ON c.club_id = ps.club_id WHERE ps.season_id = ?", conn, params=(row[1],))
         return int(row[0]), row[1], names.set_index("player_id")
@@ -63,7 +69,11 @@ def load(database: Path = DEFAULT_DATABASE) -> ReadModel:
     totals = season_totals(snapshot)
     codes = rate_codes(snapshot)
     rates = per90(totals, codes)
-    players = (totals[["position_code", "minutes", "lifecycle_status"]].rename(columns={"position_code": "position"})
+    players = (totals[["position_code", "minutes", "lifecycle_status", "availability"]]
+               .rename(columns={"position_code": "position"})
                .join(names, how="left").join(rates, how="left"))
     labels = dict(zip(snapshot.statistics["statistic_code"], snapshot.statistics["label"]))
-    return ReadModel(snapshot.dataset, players, labels)
+    a = snapshot.availability
+    not_recorded = frozenset(a.loc[(a["season_id"] == season) & (a["is_recorded"] == 0), "statistic_code"])
+    return ReadModel(snapshot.dataset, players, labels, totals[["appearances", *snapshot.stat_codes]],
+                     snapshot.statistics.reset_index(drop=True), not_recorded)
