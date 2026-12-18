@@ -114,11 +114,15 @@ def forecast_origin(gw, matches, sched, origin: int, targets=TARGETS, drop: tupl
     return pd.concat(out, ignore_index=True), importance
 
 
-def evaluate(gw, matches, sched, drop: tuple[str, ...] = (), learner=HGBQuantile) -> tuple[pd.DataFrame, dict]:
-    """Model forecasts for every test origin (rows with an actual value only) and importances."""
+def evaluate(gw, matches, sched, drop: tuple[str, ...] = (), learner=HGBQuantile, first: int = FIRST_TEST_ORIGIN,
+             importance: bool = True, targets=TARGETS) -> tuple[pd.DataFrame, dict]:
+    """Model forecasts for every origin from ``first`` (rows with an actual value only) and importances.
+    Each origin's models see only windows finished by it, so earlier origins are honest forecasts too
+    (used to calibrate later ranges, calibration.py)."""
     parts, imps = [], {}
-    for n in range(FIRST_TEST_ORIGIN, int(gw["gameweek_number"].max()) - b.HORIZON + 1):
-        rows_n, imp = forecast_origin(gw, matches, sched, n, drop=drop, learner=learner)
+    for n in range(first, int(gw["gameweek_number"].max()) - b.HORIZON + 1):
+        rows_n, imp = forecast_origin(gw, matches, sched, n, targets=targets, drop=drop, learner=learner,
+                                      importance_on_test=importance)
         parts.append(rows_n[rows_n["actual"].notna()])
         for t, s in imp.items():
             imps[t] = imps.get(t, 0) + s
@@ -134,8 +138,8 @@ class Comparison:
     target: str
     pairs: int
     mae: dict            # method -> MAE on the shared pairs
-    better_baseline: str
-    diff: float          # model MAE − better baseline MAE
+    better_baseline: str  # the reference with the lower MAE (a baseline, or another model)
+    diff: float          # model MAE − that reference's MAE
     ci: tuple[float, float]
     coverage: dict       # method -> (all, regular players)
 
@@ -144,9 +148,19 @@ class Comparison:
         return self.ci[1] < 0
 
 
+def paired_ci(diff: pd.Series, players: pd.Series, rng: np.random.Generator, reps: int = 2000) -> tuple[float, float]:
+    """95% interval of a mean paired difference, resampling players (their pairs move together)."""
+    d = diff.groupby(players).agg(["sum", "count"])
+    idx = rng.integers(0, len(d), size=(reps, len(d)))
+    boot = d["sum"].to_numpy()[idx].sum(axis=1) / d["count"].to_numpy()[idx].sum(axis=1)
+    return float(np.quantile(boot, 0.025)), float(np.quantile(boot, 0.975))
+
+
 def compare(model: pd.DataFrame, base: dict[str, pd.DataFrame], reps: int = 2000) -> list[Comparison]:
-    """Model against both baselines on the pairs all three forecast. ``regular`` is judged at the origin."""
+    """Model against every reference in ``base`` (by default the two baselines) on the pairs all of them
+    forecast; the verdict is against the reference with the lower MAE. ``regular`` is judged at the origin."""
     key = ["origin", "player_id", "target"]
+    refs = list(base)
     merged = model[key + ["actual", "forecast", "lo", "hi", "regular"]].rename(
         columns={"forecast": "f_model", "lo": "lo_model", "hi": "hi_model"})
     for k, frame in base.items():
@@ -155,16 +169,13 @@ def compare(model: pd.DataFrame, base: dict[str, pd.DataFrame], reps: int = 2000
     out = []
     rng = np.random.default_rng(SEED)
     for t, part in merged.groupby("target"):
-        err = {m: (part["actual"] - part[f"f_{m}"]).abs() for m in ("model", *b.KINDS)}
+        err = {m: (part["actual"] - part[f"f_{m}"]).abs() for m in ("model", *refs)}
         mae = {m: float(e.mean()) for m, e in err.items()}
-        best = min(b.KINDS, key=lambda k: mae[k])
-        d = (err["model"] - err[best]).groupby(part["player_id"]).agg(["sum", "count"])
-        idx = rng.integers(0, len(d), size=(reps, len(d)))
-        boot = d["sum"].to_numpy()[idx].sum(axis=1) / d["count"].to_numpy()[idx].sum(axis=1)
+        best = min(refs, key=lambda k: mae[k])
+        ci = paired_ci(err["model"] - err[best], part["player_id"], rng, reps)
         cov = {}
-        for m in ("model", *b.KINDS):
+        for m in ("model", *refs):
             inside = ((part["actual"] >= part[f"lo_{m}"]) & (part["actual"] <= part[f"hi_{m}"])).where(part[f"lo_{m}"].notna())
             cov[m] = (float(inside.mean()), float(inside[part["regular"].astype(bool)].mean()))
-        out.append(Comparison(t, len(part), mae, best, mae["model"] - mae[best],
-                              (float(np.quantile(boot, 0.025)), float(np.quantile(boot, 0.975))), cov))
+        out.append(Comparison(t, len(part), mae, best, mae["model"] - mae[best], ci, cov))
     return out
