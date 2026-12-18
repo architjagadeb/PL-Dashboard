@@ -7,6 +7,21 @@ Every figure is an aggregate. The project is private: no player names, IDs or in
 
 ---
 
+# Summary
+
+- **Evaluation without labels.** No ground truth for "similar players" exists. So each method must find a player again from a second, separate look at his numbers, on two exams:
+  - odd versus even gameweeks this season;
+  - last season against this season.
+
+  Results are scored by MRR with player-bootstrap confidence intervals. Any learned part is fitted on other players only. A method must beat V1 on both exams to replace it.
+- **V1 holds up.** None of the 13 alternative methods passes that rule (cosine, PCA, shrinkage, Mahalanobis, a hybrid, more statistics). The best, cosine plus shrinkage, is +0.02 to +0.03 MRR, and its interval includes zero. With 15 gameweeks of data, the data is the limit, so the search resumes at gameweek 20.
+- **"Better" features were team identity.** Adding all statistics helped only within a season. The gain came from FPL scoring composites and team outcomes (clean sheets, goals conceded), which every player at a club shares. It disappeared when they were removed, and never carried over to the next season.
+- **Forecasts that beat the baselines.** A quantile gradient-boosting model beats the better of two simple baselines, with confidence intervals, on 3-gameweek minutes (−1.8 MAE, about 5%), xG per 90 and xA per 90.
+  - Its "wins" on goals and assists are an artefact of mostly-zero targets.
+  - Conformal calibration brings the 80% ranges into line: xA's from 59% to 83% coverage, CBI's from 62% to 81%.
+- **A calibrated "chance he plays".** A two-part minutes model lost to the direct quantile model, because absences come in runs. But its probability that a player plays in each gameweek is well calibrated: an 85% forecast meant 86% played, and the average gap is 1.8 points. It is kept as its own forecast.
+- **No ratings anywhere.** The outputs are similarity, per-statistic position percentiles (never combined) and forecasts with uncertainty.
+
 # 1. The problem and the data
 
 **What the dashboard does.** It is a private scouting tool for Premier League players. Its live feature is **"similar players"**: for a player, the 10 players (5 for goalkeepers and forwards) whose per-90 statistical profile is closest within the same position.
