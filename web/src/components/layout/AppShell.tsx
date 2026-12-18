@@ -59,6 +59,7 @@ export function AppShell() {
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
+                    aria-label={item.to === '/shortlist' && saved > 0 ? `${item.label}, ${saved} saved` : undefined}
                     className={({ isActive }) =>
                       cn(
                         'block rounded-sm px-3 py-1.5 text-sm transition-colors duration-120 ease-out motion-reduce:transition-none',
@@ -67,11 +68,7 @@ export function AppShell() {
                   >
                     {item.label}
                     {item.to === '/shortlist' && saved > 0 && (
-                      <span className="ml-1.5 tabular-nums text-muted-foreground">
-                        <span className="sr-only">, </span>
-                        {saved}
-                        <span className="sr-only"> saved</span>
-                      </span>
+                      <span aria-hidden className="ml-1.5 tabular-nums text-muted-foreground">{saved}</span>
                     )}
                   </NavLink>
                 </li>

@@ -3,13 +3,14 @@ import { AppShell } from '@/components/layout/AppShell'
 import { Home } from '@/pages/Home'
 import { NotFound } from '@/pages/NotFound'
 import { Placeholder } from '@/pages/Placeholder'
+import { Players } from '@/pages/Players'
 
 export default function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<Home />} />
-        <Route path="players" element={<Placeholder title="Players" step="2" />} />
+        <Route path="players" element={<Players />} />
         <Route path="players/:id" element={<Placeholder title="Player profile" step="3" />} />
         <Route path="players/:id/similar" element={<Placeholder title="Similar players" step="4" />} />
         <Route path="compare" element={<Placeholder title="Compare" step="5" />} />

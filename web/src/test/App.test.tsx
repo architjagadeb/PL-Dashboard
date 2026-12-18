@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router'
 import App from '@/App'
+import { fakeApi } from '@/test/fixtures/api'
 
 // Synthetic reference data only (no real player or club data in tests).
 const REFERENCE = {
@@ -29,11 +30,13 @@ function renderAt(path: string) {
 }
 
 function mockReference(ok = true) {
-  return vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-    ok
+  if (!ok) return vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+  const api = fakeApi([])
+  api.fetch.mockImplementation(async (input) =>
+    String(input).startsWith('/api/v1/reference')
       ? new Response(JSON.stringify(REFERENCE), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      : Promise.reject(new TypeError('Failed to fetch')),
-  )
+      : new Response(JSON.stringify({ meta: REFERENCE.meta, total: 0, excluded_missing_count: 0, items: [], empty_reason: null }), { status: 200 }))
+  return api.fetch
 }
 
 function mockReducedMotion(reduce: boolean) {

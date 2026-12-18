@@ -1,7 +1,7 @@
 # PL-Dashboard web: design direction
 
 **Status:** approved with the recommended decisions (2026-12-18): dark only, Geist, no GSAP, lookup endpoint
-before the shortlist, text-morph kept. Step 0 implemented. Produced with the Hallmark skill
+before the shortlist, text-morph kept. Steps 0 to 2 implemented. Produced with the Hallmark skill
 (app-screen scope, theme Vantage, dealt 2/3, seed `premium-professional-football-scouting-4e76·3a457f35·2026-12-18·r0`).
 
 A private, local scouting workspace. It should feel like an instrument: quiet, exact, fast to read, and
@@ -108,7 +108,7 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
 | **Notice** | A ruled line with an info icon and one sentence; never a coloured box. Limitation notices sit directly above the thing they qualify. |
 | **Flag** | Comparability and status words (`No longer listed`, `Under 900 minutes`, `Different positions`) as quiet text tags on paper-3; never a coloured dot. |
 | **Player cell** | Display name (ink, links to the profile), club short name and position (muted) on the same line; an inactive player adds the `No longer listed` flag. |
-| **Row actions** | `Add to compare` and `Shortlist` as icon-and-label buttons, visible on row hover and on keyboard focus, always visible on touch. |
+| **Row actions** | `Compare` and `Shortlist` as quiet icon-and-label toggles, always visible (nothing hidden behind hover), announcing their pressed state. |
 | **Compare tray** | Docked to the bottom when 1 to 4 players are chosen: their names as removable chips and one primary `Compare` button (disabled with a reason until 2). Kept in the URL and session storage. |
 | **States** | Every data region draws four states: loading (skeleton rows in the table's shape), empty (what belongs here and the one action that fills it), error (`ApiError` message plus `Try again`; a network error says to start the API), full. |
 | **Tabs** | Standard underline tabs, the active one ink with a 2px lime underline; each tab is a URL. |
