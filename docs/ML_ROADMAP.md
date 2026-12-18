@@ -193,6 +193,33 @@ The harness enforces this. Otherwise a model can memorise identities and score f
 - The threshold for V2 will be chosen from the threshold experiment.
 - The harness, the threshold experiment and the cross-season test are re-run at **gameweeks 20, 25 and 38**, because both coverage and quality change as minutes accumulate. Each run is saved as a versioned results file.
 
+**Decision rule (decided 2026-12-19).** Two exams judge every method:
+- the **halves exam:** this season, one half's profile against the other half's;
+- the **cross-season exam:** last season's profile against this season's.
+
+What they measure, and their weaknesses, are in analytics/ML_EVAL_BASELINES.md section 9.
+
+1. **A method replaces V1 only if** it beats V1 on both exams, with non-overlapping confidence intervals on at least one, and is not clearly worse on the other.
+2. **If the exams disagree,** the report says so plainly and the method is not adopted.
+3. **Every future model** is judged by this rule: shrinkage, Mahalanobis, the hybrid, deep-learning embeddings.
+4. **All evaluations are re-run at gameweeks 20, 25 and 38.**
+
+How the rule is applied, mechanically, in `ml.eval.combined.verdict`:
+- **Headline metric:** MRR, all positions.
+- **Halves exam:** the odd/even split.
+- **"Beats":** a higher MRR on each exam.
+- **"Non-overlapping":** the method's 95% interval lies wholly above V1's.
+- **"Clearly worse":** the paired difference's interval lies wholly below zero.
+
+The non-overlap test is stricter than the paired test, which also reports "clearly better". A method clearly better on one exam and lower on the other is "exams disagree". On 2026-12-19 no method passes (ML_EVAL_BASELINES.md section 10).
+
+**V2 working hypothesis (not a decision).** V2 is expected to be:
+- V1's 7-statistic set (B0);
+- the automatic 30% threshold (0.3 × 90 × gameweeks played);
+- shrinkage of low-minute profiles towards the position average.
+
+Each part must be confirmed by the decision rule. The hypothesis changes if the results do.
+
 ---
 
 # 6. Stage 4: deep-learning player embeddings

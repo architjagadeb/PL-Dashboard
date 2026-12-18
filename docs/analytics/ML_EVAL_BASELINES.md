@@ -226,7 +226,114 @@ Per position, the results file has every figure.
   - FPL scoring rules can change between seasons, which affects the composites.
   - League-wide scaling is not run here: it needs one pool across positions, and section 4 already found it no better.
 
-# 9. What this suggests for V2 (for the owner's decision; nothing is changed)
+# 9. The two exams in plain words
+
+Every method is judged on two exams. Both ask the same question: **if we hide who a player is, can the method pick him out of the crowd from a second, separate look at his numbers?** A method that does this well describes a player by what is stable about him, which is what "similar players" should rest on. Neither exam judges whether a player is good.
+
+**Exam 1: halves (within this season).**
+- **How:** split this season's gameweeks in two (odd and even, or first and second half). Build each player's profile from each half separately, then search for each half-profile among the other half's profiles.
+- **What it rewards:** a description that is stable from week to week inside one season, at one club, in one role.
+- **Weaknesses:**
+  - Both halves share the same club, team-mates, manager and role. Statistics that describe the team (clean sheets, goals conceded) or that FPL builds from many actions (BPS, bonus, ICT) are stable within a season for team reasons, so they make a player easy to find without saying much about his own game.
+  - Each half has about half the minutes, so profiles are noisier than the product's season profiles.
+  - Odd/even halves share the same run of form; first/second halves share less, but have fewer players with enough minutes.
+
+**Exam 2: cross-season (last season → this season).**
+- **How:** build a profile from last season's FPL season totals, and search for it among this season's profiles.
+- **What it rewards:** a description that survives a summer: a new season, often a new role, sometimes a new club.
+- **Weaknesses:**
+  - Last season's profile is a full season; this season's is 15 gameweeks.
+  - Position is this season's, because FPL's past rows carry none.
+  - Only players with a Premier League season behind them can be tested, so newly promoted or signed players are absent from the queries (but present as candidates).
+  - FPL's scoring rules can change between seasons, which moves the composites.
+  - Players who changed club or role are harder to find through no fault of the method. That is why the exam reports movers and stayers separately (section 11).
+
+**Why both:** a method can do well on the halves exam by learning things that hold for a season and not beyond, so the halves exam alone flatters it. The cross-season exam catches that, but it is small and noisy. A method that wins both has found something real about the player.
+
+**Metrics, the same on both exams:**
+- **R@1, R@5, R@10:** how often the player is found first, in the top 5, in the top 10.
+- **MRR:** the average of 1 / rank (1 = always first). This is the headline, because it uses the whole rank.
+- **Top-10 overlap:** how much a player's 10 nearest others agree between the two looks (Jaccard).
+
+All come with 95% bootstrap intervals over players, and every figure is shown next to its random expectation, because a smaller pool is easier to search.
+
+**Overlap with small pools.** On the cross-season exam the overlap is computed among the players tested, so with few of them a top-10 list is nearly everyone. For example, 6 forwards at 900 gives an overlap of 1.0 for any method. The random expectation is printed beside it; read the gap, not the number.
+
+# 10. Combined table (owner request, 2026-12-19)
+
+`uv run python -m ml.eval.thresholds --fixed 900`, `uv run python -m ml.eval.crossseason --this-minutes 405 900`, then `uv run python -m ml.eval.combined`.
+
+**Reading the table:**
+- **MRR (95% CI):** halves is odd/even gameweeks, all positions; cross-season is 2025/26 totals (900+ minutes) against this season's pool.
+- **vs V1:** the paired MRR difference from V1 on the same players.
+- **Verdict:** the decision rule (ML_ROADMAP section 5), applied by `ml.eval.combined.verdict`.
+- **The new method,** "V1 all stats minus composites and team stats" (`v1_football`): V1's method on the 16 per-90 statistics left after removing BPS, bonus, ICT, influence, creativity, threat, clean sheets, goals conceded and expected goals conceded.
+
+**Main setting: 900 season minutes (V1's threshold)**
+
+Halves: 137 players (of 153 covered). Cross-season: 102 players.
+
+| Method | Halves MRR (95% CI) | Halves vs V1 | Cross-season MRR (95% CI) | Cross-season vs V1 | Wins on both |
+|---|---|---|---|---|---|
+| Random | 0.12 | | 0.10 | | |
+| V1 exact | 0.24 (0.20–0.29) |  | 0.29 (0.23–0.35) |  | (baseline) |
+| V1 all stats | 0.26 (0.21–0.31) | +0.01 (-0.02 to +0.05) | 0.27 (0.21–0.33) | -0.02 (-0.08 to +0.04) | no |
+| V1 all stats minus composites and team stats | 0.24 (0.19–0.28) | -0.01 (-0.04 to +0.02) | 0.28 (0.22–0.34) | -0.01 (-0.07 to +0.04) | no |
+| Cosine | 0.28 (0.23–0.34) | +0.04 (-0.00 to +0.08) | 0.30 (0.24–0.36) | +0.01 (-0.06 to +0.07) | no: not separated from V1 |
+| PCA then Euclidean | 0.27 (0.22–0.32) | +0.02 (-0.02 to +0.07) | 0.29 (0.23–0.36) | +0.00 (-0.06 to +0.07) | no: not separated from V1 |
+
+**Second setting: automatic 30% threshold (405 minutes at gameweek 15)**
+
+Halves: 266 players (of 289 covered). Cross-season: 188 players.
+
+| Method | Halves MRR (95% CI) | Halves vs V1 | Cross-season MRR (95% CI) | Cross-season vs V1 | Wins on both |
+|---|---|---|---|---|---|
+| Random | 0.07 | | 0.06 | | |
+| V1 exact | 0.16 (0.13–0.18) |  | 0.19 (0.15–0.23) |  | (baseline) |
+| V1 all stats | 0.20 (0.16–0.23) | +0.04 (+0.01 to +0.06) | 0.19 (0.15–0.23) | +0.00 (-0.04 to +0.04) | no: not separated from V1 |
+| V1 all stats minus composites and team stats | 0.16 (0.14–0.19) | +0.00 (-0.02 to +0.03) | 0.18 (0.15–0.22) | -0.01 (-0.04 to +0.02) | no |
+| Cosine | 0.20 (0.17–0.24) | +0.04 (+0.02 to +0.07) | 0.19 (0.15–0.23) | +0.00 (-0.04 to +0.05) | no: not separated from V1 |
+| PCA then Euclidean | 0.21 (0.17–0.24) | +0.05 (+0.02 to +0.08) | 0.20 (0.15–0.24) | +0.01 (-0.03 to +0.05) | no: not separated from V1 |
+
+**What it means:**
+- **No method passes the decision rule.** At either threshold, none separates from V1 on either exam.
+- **The halves gain of "all stats" comes from the composites and team statistics.** Remove them (`v1_football`) and the gain disappears: +0.00 on halves at 405, against +0.04 with them. The same method gains nothing across seasons either. So those statistics make a player easy to find within a season without carrying over to the next.
+- **The other two methods, cosine and PCA,** gain on the halves exam at 405 (+0.04, +0.05, both clear on the paired test) and gain nothing across seasons. Under the rule that is "not separated", and in plain words **the exams do not agree.** On neither exam do the intervals separate from V1's.
+- **V1's 7 statistics hold up as well as anything across seasons.**
+
+# 11. Movers and stayers (cross-season exam)
+
+FPL's past-season rows carry no club. Each player's `team_join_date` (the day he joined his current club), read from the archived bootstrap and never stored, sorts the queries into three groups:
+- **Stayers:** joined before 2025/26 began (15 August 2025).
+- **Movers:** joined after it ended (24 May 2026), so a different club last season.
+- **Mid-season movers:** joined during 2025/26, so last season's totals mix two clubs.
+
+**Limits:** a loan's join date is the loan's; a player who left and came back has his latest join date; a promoted or relegated club counts as the same club.
+
+| Threshold | Players tested | Stayers | Movers | Mid-season movers |
+|---|---|---|---|---|
+| 900 | 102 | 79 | 12 | 11 |
+| 405 | 188 | 138 | 30 | 20 |
+
+**MRR, V1 exact (random in brackets):**
+
+| Threshold | Stayers | Movers | Mid-season movers |
+|---|---|---|---|
+| 900 | 0.28 (0.10) | 0.28 (0.10) | 0.34 (0.11) |
+| 405 | 0.19 (0.06) | 0.11 (0.05) | 0.25 (0.07) |
+
+**What it means:**
+- **At 405, movers are harder to find** (MRR 0.11 against 0.19 for stayers), as a new club and role would predict. At 900 the 12 movers are as findable as stayers, but the interval is wide (0.15 to 0.46).
+- **Cosine does clearly better than V1 on movers:** +0.11 at 405 (+0.02 to +0.22) and +0.25 at 900 (+0.05 to +0.48). It compares the *shape* of a profile, not its size, so it may survive a change in how much a player does at a new club.
+  - With 12 to 30 players this is a lead, not a finding.
+  - Cosine is clearly *worse* on mid-season movers at 405 (−0.11).
+  - It is no better than V1 on stayers.
+- **Stayers carry the exam** (75 to 77% of queries), so the "all players" row is mostly a stayers result.
+
+Full per-position, per-group results with R@1/5/10, MRR and overlap (each with its interval) are in `ml/eval/results/crossseason-*.md`, which is git-ignored.
+
+# 12. What this suggests for V2 (for the owner's decision; nothing is changed)
 
 1. **Threshold.** Below 900 the quality relative to random is unchanged and coverage almost doubles. The automatic 30% rule tracks the season without a fixed number. Re-check at gameweeks 20, 25 and 38 before choosing.
-2. **Features.** "All features" is not a safe default: it helps within a season but not across seasons. A Stage 3 variant should test football statistics without FPL composites and team-level statistics, and learned per-position weights should be fitted to the cross-season test as well as the within-season one.
+2. **Features.** Neither "all stats" nor "all stats minus composites and team stats" earns its place: the first helps only within a season, the second helps on neither exam. V1's 7 statistics stay the working set.
+3. **Next methods.** Shrinkage (pulling low-minute profiles towards the position average) is the natural next step for a lower threshold. Cosine's lead on movers is worth re-testing at gameweek 20, when more movers qualify. Every one is judged by the decision rule.
