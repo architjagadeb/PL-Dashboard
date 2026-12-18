@@ -51,11 +51,14 @@ class Scores:
     random_mrr: float
     recall1_ci: tuple[float, float] = (np.nan, np.nan)
     mrr_ci: tuple[float, float] = (np.nan, np.nan)
+    ci: dict = field(default_factory=dict)            # metric -> 95% bootstrap interval over players
     ranks: list[int] = field(default_factory=list, repr=False)
+    overlaps: list[float] = field(default_factory=list, repr=False)  # per player, top-10 Jaccard
 
     def as_dict(self) -> dict:
         d = asdict(self)
         d.pop("ranks")
+        d.pop("overlaps")
         return d
 
 
@@ -120,8 +123,9 @@ def _bootstrap(values: np.ndarray, rng: np.random.Generator, reps: int = 1000) -
 
 def score_position(method: Method, a: pd.DataFrame, b: pd.DataFrame, usable: list[str], position: str,
                    players: pd.Index, scaled_league: tuple[pd.DataFrame, pd.DataFrame] | None,
-                   rng: np.random.Generator) -> tuple[np.ndarray, float, float, list[str], list[str]]:
-    """Ranks of self, shape (2, n): row 0 is A→B and row 1 is B→A; and the mean top-10 overlap."""
+                   rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, float, list[str], list[str]]:
+    """Ranks of self, shape (2, n): row 0 is A→B and row 1 is B→A; the top-10 overlap per player; and
+    the mean list stability at the product's list length."""
     wanted = method.feature_list(position, usable)
     pa, pb = a.loc[players, wanted], b.loc[players, wanted]
     if method.scaling == "league":
@@ -151,11 +155,12 @@ def score_position(method: Method, a: pd.DataFrame, b: pd.DataFrame, usable: lis
         method.fit(np.vstack([xa, xb]))  # for the overlap measure only (no identity is used)
         ea, eb = method.embed(xa), method.embed(xb)
 
-    def jaccard(k: int) -> float:
+    def jaccard(k: int) -> np.ndarray:
         k = min(k, n - 1)
-        return float(np.nanmean(engine.jaccard_rows(_within_top(ea, method.metric, k),
-                                                    _within_top(eb, method.metric, k)))) if k > 0 else np.nan
-    return ranks, jaccard(OVERLAP_K), jaccard(PRODUCT_K[position]), used, dropped
+        if k <= 0:
+            return np.full(n, np.nan)
+        return engine.jaccard_rows(_within_top(ea, method.metric, k), _within_top(eb, method.metric, k))
+    return ranks, jaccard(OVERLAP_K), float(np.nanmean(jaccard(PRODUCT_K[position]))), used, dropped
 
 
 def evaluate(method: Method, a: pd.DataFrame, b: pd.DataFrame, usable: list[str], split: str,
@@ -171,7 +176,7 @@ def evaluate(method: Method, a: pd.DataFrame, b: pd.DataFrame, usable: list[str]
     if method.scaling == "league":
         everyone = pd.Index(np.concatenate([q.to_numpy() for q in qualified.values()]))
         league = (_zscore(a.loc[everyone], usable), _zscore(b.loc[everyone], usable))
-    out, all_ranks, all_n, overlaps, stabilities = [], [], [], [], []
+    out, all_ranks, all_n, all_overlaps, stabilities = [], [], [], [], []
     for pos in POSITIONS:
         players = qualified[pos]
         n = len(players)
@@ -181,11 +186,11 @@ def evaluate(method: Method, a: pd.DataFrame, b: pd.DataFrame, usable: list[str]
         out.append(_scores(method.name, split, pos, n, used, dropped, ranks, overlap, stability, [n] * n, rng))
         all_ranks.append(ranks)
         all_n += [n] * n
-        overlaps.append((overlap, n))
+        all_overlaps.append(overlap)
         stabilities.append((stability, n))
     if all_ranks:
         ranks = np.hstack(all_ranks)
-        overlap = sum(o * n for o, n in overlaps) / sum(n for _, n in overlaps)
+        overlap = np.concatenate(all_overlaps)
         stability = sum(o * n for o, n in stabilities) / sum(n for _, n in stabilities)
         out.append(_scores(method.name, split, "ALL", sum(s.players for s in out), [], [], ranks, overlap,
                            stability, all_n, rng))
@@ -197,11 +202,22 @@ def _scores(method, split, pos, players, used, dropped, ranks, overlap, stabilit
     his two directions are averaged, so they are not counted as independent."""
     sizes = np.array(pool_sizes)
     recall = {k: float(np.mean(ranks <= k)) for k in K_VALUES}
+    per_player = player_values(ranks, overlap)
+    ci = {name: _bootstrap(v[~np.isnan(v)], rng) for name, v in per_player.items()}
     random_recall = {k: float(np.mean(np.minimum(k, sizes) / sizes)) for k in K_VALUES}
     random_mrr = float(np.mean([harmonic(n) / n for n in sizes]))
-    return Scores(method, split, pos, players, used, dropped, recall, float(np.mean(1 / ranks)), overlap,
-                  stability, random_recall, random_mrr, _bootstrap((ranks == 1).mean(axis=0), rng),
-                  _bootstrap((1 / ranks).mean(axis=0), rng), ranks.ravel().tolist())
+    return Scores(method, split, pos, players, used, dropped, recall, float(np.mean(1 / ranks)),
+                  float(np.nanmean(overlap)), stability, random_recall, random_mrr, ci["r1"], ci["mrr"], ci,
+                  ranks.ravel().tolist(), [float(x) for x in overlap])
+
+
+def player_values(ranks: np.ndarray, overlap: np.ndarray) -> dict[str, np.ndarray]:
+    """One value per player for each metric (ranks: (directions, players)); the unit of the bootstrap."""
+    ranks = np.atleast_2d(ranks)
+    out = {f"r{k}": (ranks <= k).mean(axis=0).astype(float) for k in K_VALUES}
+    out["mrr"] = (1 / ranks).mean(axis=0)
+    out["overlap"] = np.asarray(overlap, float)
+    return out
 
 
 def paired_difference(ranks: list[int], baseline_ranks: list[int], seed: int, reps: int = 2000) -> dict:
