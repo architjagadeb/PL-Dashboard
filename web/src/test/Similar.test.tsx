@@ -1,5 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import gsap from 'gsap'
+import { setMotionInTests } from '@/lib/motion'
 import { compareSelection } from '@/state/compare'
 import { shortlist } from '@/state/shortlist'
 import { fakeApi, makeAbstained, makeProfile, makeSimilar } from '@/test/fixtures/api'
@@ -123,5 +125,52 @@ describe('similar players (match ledger)', () => {
     renderApp('/players/7/similar')
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
+  })
+})
+
+function mockReducedMotion(reduce: boolean) {
+  vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({
+    matches: reduce && q.includes('reduce'), media: q, onchange: null,
+    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+  }) as unknown as MediaQueryList)
+}
+
+describe('similar players ledger, redesigned', () => {
+  afterEach(() => setMotionInTests(false))
+
+  it('shows club and position as chips and a grey distance bar, never lime', async () => {
+    setup(() => makeSimilar(query, 3))
+    const row = within(await screen.findByRole('list', { name: /most similar/i })).getAllByRole('listitem')[0]
+    const player = within(row).getAllByRole('link')[0]
+    expect(row).toHaveTextContent(/Rank 1/)
+    expect(player.className).toContain('text-lg')
+    const bar = row.querySelector<HTMLElement>('[style*="width"]')!
+    expect(bar.className).toContain('bg-bar')
+    expect(row.innerHTML).not.toMatch(/bg-primary|text-primary/)
+  })
+
+  it('slides the panel open with transform and opacity only', async () => {
+    setMotionInTests(true)
+    mockReducedMotion(false)
+    setup(() => makeSimilar(query, 3))
+    await screen.findByRole('list', { name: /most similar/i })
+    gsap.globalTimeline.getChildren().forEach((t) => t.progress(1)) // finish the rows' stagger in
+    await userEvent.click(screen.getByRole('button', { name: 'Show why Match 2 is listed' }))
+    const panel = document.getElementById(screen.getByRole('button', { name: 'Hide why Match 2 is listed' }).getAttribute('aria-controls')!)!
+    const props = (panel.getAttribute('style') ?? '').split(';').map((d) => d.split(':')[0].trim()).filter(Boolean)
+    expect(props.length).toBeGreaterThan(0)
+    expect(props.every((p) => ['opacity', 'visibility', 'transform', 'translate', 'rotate', 'scale'].includes(p))).toBe(true)
+    gsap.globalTimeline.clear()
+  })
+
+  it('opens the panel at once under reduced motion', async () => {
+    setMotionInTests(true)
+    mockReducedMotion(true)
+    setup(() => makeSimilar(query, 3))
+    await screen.findByRole('list', { name: /most similar/i })
+    await userEvent.click(screen.getByRole('button', { name: 'Show why Match 2 is listed' }))
+    const panel = document.getElementById(screen.getByRole('button', { name: 'Hide why Match 2 is listed' }).getAttribute('aria-controls')!)!
+    expect(panel.getAttribute('style')).toBeNull()
+    expect(within(panel).getByRole('link', { name: 'Compare with Tester' })).toHaveAttribute('data-variant', 'default')
   })
 })

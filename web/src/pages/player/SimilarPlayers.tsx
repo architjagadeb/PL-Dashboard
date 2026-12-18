@@ -1,16 +1,17 @@
-import { useId } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ArrowLeftRight, ChevronDown } from 'lucide-react'
 import { useSimilar } from '@/api/hooks'
 import type { Position, SimilarResponse, SimilarResult } from '@/api/types'
 import { Flag } from '@/components/scout/Flag'
 import { NoticeList } from '@/components/scout/Notice'
-import { PlayerCell } from '@/components/scout/PlayerCell'
 import { RowActions } from '@/components/scout/RowActions'
 import { StatValueText } from '@/components/scout/StatValueText'
-import { ErrorState, LoadingRows } from '@/components/scout/states'
+import { EmptyState, ErrorState, LoadingRows } from '@/components/scout/states'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
+import { INACTIVE_LABEL, POSITION_LABEL } from '@/lib/labels'
+import { useSlideOpen, useStagger } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { compareHref, compareSelection } from '@/state/compare'
 import { useProfile } from '@/pages/player/context'
@@ -40,7 +41,9 @@ export function SimilarPlayers() {
     setParams(next, { replace: true, preventScrollReset: true })
   }
 
-  if (similar.isPending) return <LoadingRows label="Finding similar players" rows={6} columns={4} />
+  if (similar.isPending) {
+    return <div className="ledger-frame bg-card px-5"><LoadingRows label="Finding similar players" rows={6} columns={4} /></div>
+  }
   if (similar.isError) return <ErrorState error={similar.error} onRetry={() => similar.refetch()} />
 
   const data = similar.data
@@ -121,48 +124,57 @@ function Abstained({ data }: { data: SimilarResponse }) {
   const player = data.query_player
   const minutesRule = data.abstention_reason?.code === 'insufficient_reference_minutes' && data.pool
   return (
-    <div className="space-y-4 p-5">
-      <h3 className="font-semibold">No similar players are listed for {player.display_name}</h3>
-      {data.abstention_reason && <p className="max-w-prose text-ink-2">{sentence(data.abstention_reason.message)}.</p>}
+    <EmptyState
+      as="h3"
+      figure="sieve"
+      title={`No similar players are listed for ${player.display_name}`}
+      className="rounded-none border-0 bg-transparent"
+      action={
+        <>
+          <Button asChild variant="outline">
+            <Link to={`/players/${encodeURIComponent(player.player_id)}`}>View season statistics</Link>
+          </Button>
+          <Button
+            onClick={() => {
+              compareSelection.add(player)
+              navigate(`/players?position=${player.position}`)
+            }}
+          >
+            Compare manually
+          </Button>
+        </>
+      }
+    >
+      {data.abstention_reason && <p>{sentence(data.abstention_reason.message)}.</p>}
       {minutesRule && (
-        <p className="max-w-prose text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           This version lists similar players only for players with at least{' '}
           {formatNumber(data.pool!.min_minutes)} minutes; the lower threshold is not available yet.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline">
-          <Link to={`/players/${encodeURIComponent(player.player_id)}`}>View season statistics</Link>
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => {
-            compareSelection.add(player)
-            navigate(`/players?position=${player.position}`)
-          }}
-        >
-          Compare manually
-        </Button>
-      </div>
-    </div>
+    </EmptyState>
   )
 }
 
+const COLUMNS = 'grid grid-cols-[4rem_minmax(0,1fr)_7rem_minmax(12rem,16rem)_2.75rem] gap-x-4 max-[60rem]:grid-cols-[2.5rem_minmax(0,1fr)_2.75rem] max-[60rem]:gap-x-3'
+
 function Ledger({ data, open, onToggle }: { data: SimilarResponse; open: string | null; onToggle: (id: string) => void }) {
+  const listRef = useRef<HTMLOListElement>(null)
+  useStagger(listRef, ':scope > li', data.query_player.player_id)
   if (data.results.length === 0) {
     return <p className="p-5 text-ink-2">The similarity search returned no players.</p>
   }
   const max = Math.max(...data.results.map((r) => r.score), Number.EPSILON)
   return (
     <div>
-      <div aria-hidden className="grid grid-cols-[3rem_minmax(0,1fr)_7rem_minmax(10rem,14rem)_2.75rem] gap-4 border-b px-5 py-2 text-sm text-muted-foreground max-[60rem]:hidden">
+      <div aria-hidden className={cn(COLUMNS, 'border-b px-5 py-2.5 text-sm text-muted-foreground max-[60rem]:hidden')}>
         <span>Rank</span>
         <span>Player</span>
         <span className="text-right">Minutes</span>
         <span>Distance, lower is closer</span>
         <span />
       </div>
-      <ol aria-label={`Players most similar to ${data.query_player.display_name}, closest first`}>
+      <ol ref={listRef} aria-label={`Players most similar to ${data.query_player.display_name}, closest first`}>
         {data.results.map((r) => (
           <LedgerRow key={r.player.player_id} result={r} max={max} query={data.query_player.display_name}
             queryId={data.query_player.player_id} open={open === r.player.player_id} onToggle={() => onToggle(r.player.player_id)} />
@@ -184,24 +196,35 @@ function LedgerRow({ result, max, query, queryId, open, onToggle }: {
   const { player } = result
   return (
     <li className={cn('border-b border-l-2 last:border-b-0', open ? 'border-l-primary bg-background/40' : 'border-l-transparent')}>
-      <div className="grid grid-cols-[3rem_minmax(0,1fr)_7rem_minmax(10rem,14rem)_2.75rem] items-center gap-4 px-5 py-3 max-[60rem]:grid-cols-[2rem_minmax(0,1fr)_2.75rem] max-[60rem]:gap-x-3 max-[60rem]:gap-y-1.5 max-[60rem]:px-4">
-        <span className="tabular-nums text-muted-foreground">
+      <div className={cn(COLUMNS, 'items-center px-5 py-5 max-[60rem]:gap-y-2 max-[60rem]:px-4 max-[60rem]:py-4')}>
+        <span className="self-start text-3xl leading-none font-medium tabular-nums text-muted-foreground max-[60rem]:row-span-3 max-[60rem]:text-2xl">
           <span className="sr-only">Rank </span>{result.rank}
         </span>
         <div className="min-w-0">
-          <PlayerCell player={player} />
-          {result.below_validated_minutes && <Flag className="mt-1">Under validated minutes</Flag>}
+          <Link
+            to={`/players/${encodeURIComponent(player.player_id)}`}
+            className="block truncate rounded-sm text-lg font-medium text-foreground underline-offset-4 hover:underline"
+          >
+            {player.display_name}
+          </Link>
+          {/* Plain spans, not a list: the ledger's rows are the only list items here. */}
+          <p className="mt-2 flex flex-wrap gap-1.5">
+            <Chip>{player.club.name}</Chip>
+            <Chip>{POSITION_LABEL[player.position]}</Chip>
+            {player.lifecycle_status === 'inactive' && <Chip outline>{INACTIVE_LABEL}</Chip>}
+            {result.below_validated_minutes && <Chip outline>Under validated minutes</Chip>}
+          </p>
         </div>
-        <span className="text-right max-[60rem]:col-start-2 max-[60rem]:row-start-2 max-[60rem]:text-left max-[60rem]:text-sm max-[60rem]:text-muted-foreground">
+        <span className="text-right tabular-nums max-[60rem]:col-start-2 max-[60rem]:row-start-2 max-[60rem]:text-left max-[60rem]:text-sm max-[60rem]:text-muted-foreground">
           <StatValueText stat={player.minutes} />{' '}
           <span className="sr-only max-[60rem]:not-sr-only">minutes</span>
         </span>
         <div className="flex items-center gap-3 max-[60rem]:col-start-2 max-[60rem]:row-start-3">
-          <span className="w-12 text-right tabular-nums">
+          <span className="w-12 text-right text-lg tabular-nums max-[60rem]:w-auto max-[60rem]:text-base">
             <span className="sr-only">Distance </span>{formatNumber(result.score, 2)}
           </span>
-          <span aria-hidden className="h-2 flex-1 rounded-sm bg-muted">
-            <span className="block h-full rounded-sm bg-bar" style={{ width: `${(result.score / max) * 100}%` }} />
+          <span aria-hidden className="h-3 flex-1 overflow-hidden rounded-full bg-muted">
+            <span className="block h-full rounded-full bg-bar" style={{ width: `${(result.score / max) * 100}%` }} />
           </span>
         </div>
         <Button
@@ -216,33 +239,60 @@ function LedgerRow({ result, max, query, queryId, open, onToggle }: {
           <ChevronDown aria-hidden className={cn('transition-transform duration-220 ease-out motion-reduce:transition-none', open && 'rotate-180')} />
         </Button>
       </div>
-      {open && (
-        <div id={panel} className="space-y-5 px-5 pb-5 pl-[calc(3rem+2.25rem)] max-[60rem]:px-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-220">
-          <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <Reasons title="Matches on" items={result.explanation.matches_on} empty="No single statistic is within one standard deviation." />
-            <Reasons title="Differs on" items={result.explanation.differs_on} empty="No notable differences." />
-          </div>
-          <Contributions result={result} query={query} />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link to={compareHref([queryId, player.player_id])}><ArrowLeftRight aria-hidden />Compare with {query}</Link>
-            </Button>
-            <RowActions player={player} className="justify-start" />
-          </div>
-        </div>
-      )}
+      {open && <RowPanel id={panel} result={result} query={query} queryId={queryId} />}
     </li>
   )
 }
 
-function Reasons({ title, items, empty }: { title: string; items: string[]; empty: string }) {
+/** Why a player is listed: matching and differing statistics as chips, the distance's parts, and the actions. */
+function RowPanel({ id, result, query, queryId }: { id: string; result: SimilarResult; query: string; queryId: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useSlideOpen(ref)
+  const { player } = result
   return (
-    <div>
+    <div ref={ref} id={id} className="space-y-6 px-5 pb-6 pl-[6.25rem] max-[60rem]:px-4">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Reasons title="Matches on" items={result.explanation.matches_on} empty="No single statistic is within one standard deviation." />
+        <Reasons title="Differs on" items={result.explanation.differs_on} empty="No notable differences." outline />
+      </div>
+      <div data-reveal><Contributions result={result} query={query} /></div>
+      <div data-reveal className="flex flex-wrap items-center gap-2">
+        <Button asChild>
+          <Link to={compareHref([queryId, player.player_id])}><ArrowLeftRight aria-hidden />Compare with {query}</Link>
+        </Button>
+        <RowActions player={player} className="justify-start" />
+      </div>
+    </div>
+  )
+}
+
+/** A quiet word chip: filled for facts, outlined for flags and differences. Never coloured. */
+function Chip({ children, outline = false }: { children: ReactNode; outline?: boolean }) {
+  return (
+    <span className={cn(
+      'inline-flex min-h-6 items-center rounded-md px-2 py-0.5 text-xs leading-4 text-ink-2',
+      outline ? 'border border-input' : 'bg-muted',
+    )}
+    >
+      {children}<span className="sr-only">, </span>
+    </span>
+  )
+}
+
+function Reasons({ title, items, empty, outline = false }: { title: string; items: string[]; empty: string; outline?: boolean }) {
+  return (
+    <div data-reveal>
       <h3 className="text-sm text-muted-foreground">{title}</h3>
       {items.length ? (
-        <ul className="mt-1 space-y-1 text-sm text-ink-2">{items.map((t) => <li key={t}>{t}</li>)}</ul>
+        <ul className="mt-2 flex flex-wrap gap-2">
+          {items.map((t) => (
+            <li key={t}>
+              <span className={cn('inline-flex rounded-lg px-3 py-1.5 text-sm text-ink-2', outline ? 'border border-input' : 'bg-muted')}>{t}</span>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <p className="mt-1 text-sm text-ink-2">{empty}</p>
+        <p className="mt-2 text-sm text-ink-2">{empty}</p>
       )}
     </div>
   )
@@ -250,7 +300,8 @@ function Reasons({ title, items, empty }: { title: string; items: string[]; empt
 
 function Contributions({ result, query }: { result: SimilarResult; query: string }) {
   return (
-    <div className="overflow-x-auto">
+    // Focusable so keyboard users can scroll it on narrow screens; it holds no links or buttons.
+    <div tabIndex={0} role="region" aria-label="Where the distance comes from" className="relative overflow-x-auto rounded-sm">
     <table className="w-full max-w-3xl min-w-[34rem] border-collapse text-left text-sm">
       <caption className="mb-2 text-left text-muted-foreground">
         Where the distance comes from: each statistic&apos;s share of the difference, with both players&apos; per-90 values
