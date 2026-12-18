@@ -104,10 +104,10 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
 |---|---|
 | **Top bar** (56px, sticky) | Wordmark `PL-Dashboard` (links home), nav `Players`, `Compare`, `Shortlist` with counts as words (`Shortlist, 3`), global search on the right (`/` focuses it). The current section is ink on paper-3, never a lime fill. |
 | **Data line** | Under the top bar, right-aligned, muted: `Data to gameweek 15 of 2026/27, updated 17 Dec 2026`, from any response's `meta` (no new endpoint). |
-| **Stat value** | One renderer for every `StatValue`: recorded figures in tabular numerals with their unit; otherwise an em dash with the reason in text for screen readers and a tooltip (`Missing`, `Not recorded this season`, `No minutes played`). A recorded 0 shows `0`. |
+| **Stat value** | One renderer for every `StatValue`: recorded figures in tabular numerals with their unit; otherwise a short drawn rule (no figure) with the reason in text for screen readers and a tooltip (`Missing`, `Not recorded this season`, `No minutes played`). A recorded 0 shows `0`. |
 | **Notice** | A ruled line with an info icon and one sentence; never a coloured box. Limitation notices sit directly above the thing they qualify. |
-| **Flag** | Comparability and status words (`Left the league`, `Under 900 minutes`, `Different positions`) as quiet text tags on paper-3; never a coloured dot. |
-| **Player cell** | Display name (ink, links to the profile), club short name and position (muted) on the same line; an inactive player adds the `Left the league` flag. |
+| **Flag** | Comparability and status words (`No longer listed`, `Under 900 minutes`, `Different positions`) as quiet text tags on paper-3; never a coloured dot. |
+| **Player cell** | Display name (ink, links to the profile), club short name and position (muted) on the same line; an inactive player adds the `No longer listed` flag. |
 | **Row actions** | `Add to compare` and `Shortlist` as icon-and-label buttons, visible on row hover and on keyboard focus, always visible on touch. |
 | **Compare tray** | Docked to the bottom when 1 to 4 players are chosen: their names as removable chips and one primary `Compare` button (disabled with a reason until 2). Kept in the URL and session storage. |
 | **States** | Every data region draws four states: loading (skeleton rows in the table's shape), empty (what belongs here and the one action that fills it), error (`ApiError` message plus `Try again`; a network error says to start the API), full. |
@@ -125,7 +125,7 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
 
 ### Player directory (`/players`)
 - **Filter bar** above the table: name search, position as four toggle chips, club as a searchable multi-select
-  (from `/reference`), and a `Show players who left the league` switch. Active filters repeat as removable chips
+  (from `/reference`), and a `Include players no longer listed` switch. Active filters repeat as removable chips
   with `Clear all` (FR-71). All filters are URL parameters.
 - **Table:** player (name, club, position), age, minutes (right-aligned, tabular), status flag, row actions.
   Order is by name, as the API returns it; no sort controls until the API supports sorting.
@@ -136,7 +136,7 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
 - **Header:** name as the page title, full name, club, position, age, minutes, appearances; actions
   `Add to compare` (secondary) and `Shortlist` (secondary). The page's one primary is none: the tabs are the task.
 - **Tabs:** `Season statistics` and `Similar players` (`/players/:id/similar`).
-- **Notices** above the statistics: low minutes, no minutes, missing values, not recorded, left the league,
+- **Notices** above the statistics: low minutes, no minutes, missing values, not recorded, no longer listed,
   percentiles not yet available.
 - **Statistics:** grouped tables (playing time; attacking; defending; goalkeeping; discipline; FPL scoring
   indices, last, with the note that these are game-scoring measures, not match statistics). Columns:
@@ -148,7 +148,7 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
   in one sentence (`Compared with 54 midfielders with at least 900 minutes, on 7 statistics`).
 - **Permanent notice:** statistical resemblance only, not role, tactical fit or quality; the score is a
   distance, lower is closer.
-- **Ledger rows:** rank, player cell, minutes, flags (`Under 900 minutes`, `Left the league`), and the distance:
+- **Ledger rows:** rank, player cell, minutes, flags (`Under 900 minutes`, `No longer listed`), and the distance:
   the figure plus a neutral bar from zero, scaled to the largest distance in the list, labelled
   `Distance, lower is closer`. Lime marks only the row being inspected.
 - **Expanded row:** the `Matches on` and `Differs on` sentences, then one horizontal bar per feature showing its
@@ -161,7 +161,7 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
 ### Compare (`/compare?ids=a,b,c`)
 - **Players row:** up to four player cells as column heads, each removable, plus `Add player` (search popover)
   while fewer than four.
-- **Flags** above the table as plain sentences (different positions, low or no minutes, left the league).
+- **Flags** above the table as plain sentences (different positions, low or no minutes, no longer listed).
 - **Toggle:** `Per 90` or `Season total` (segmented control, in the URL).
 - **Table:** statistic rows grouped as on the profile, one column per player, the statistic column pinned.
   Each cell shows its value and, optionally, a thin neutral bar for its size relative to the largest value in

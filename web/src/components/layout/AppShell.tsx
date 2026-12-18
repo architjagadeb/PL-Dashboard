@@ -1,7 +1,9 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Search } from 'lucide-react'
 import { DataLine } from '@/components/layout/DataLine'
+import { CompareTray } from '@/components/scout/CompareTray'
+import { useShortlist } from '@/state/shortlist'
 import { cn } from '@/lib/utils'
 
 const NAV = [
@@ -16,6 +18,8 @@ function isTyping(target: EventTarget | null) {
 
 export function AppShell() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const saved = useShortlist().length
   const [q, setQ] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -62,6 +66,13 @@ export function AppShell() {
                       )}
                   >
                     {item.label}
+                    {item.to === '/shortlist' && saved > 0 && (
+                      <span className="ml-1.5 tabular-nums text-muted-foreground">
+                        <span className="sr-only">, </span>
+                        {saved}
+                        <span className="sr-only"> saved</span>
+                      </span>
+                    )}
                   </NavLink>
                 </li>
               ))}
@@ -97,6 +108,7 @@ export function AppShell() {
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-8 py-8 outline-none max-[60rem]:px-6">
         <Outlet />
       </main>
+      {!pathname.startsWith('/compare') && <CompareTray />}
       <footer className="border-t">
         <p className="mx-auto max-w-7xl px-8 py-4 text-sm text-muted-foreground max-[60rem]:px-6">
           Private, local use only. Statistics show resemblance in data, not tactical role or quality.

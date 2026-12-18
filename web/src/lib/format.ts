@@ -1,7 +1,36 @@
+import type { StatValue } from '@/api/types'
+
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 /** "17 Dec 2026" from an ISO time; the date the dataset was committed, in UTC. */
 export function formatDate(iso: string): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? iso : DATE.format(date)
+}
+
+const formats = new Map<number, Intl.NumberFormat>()
+
+/** A figure with a fixed number of decimals (integers keep none unless asked), grouped in thousands. */
+export function formatNumber(value: number, decimals?: number): string {
+  const places = decimals ?? (Number.isInteger(value) ? 0 : 2)
+  let format = formats.get(places)
+  if (!format) {
+    format = new Intl.NumberFormat('en-GB', { minimumFractionDigits: places, maximumFractionDigits: places })
+    formats.set(places, format)
+  }
+  return format.format(value)
+}
+
+/** Unit suffixes worth showing. "count" and the FPL indices need none: the statistic's label names them. */
+const UNIT_SUFFIX: Record<string, string> = { minutes: 'min', 'FPL points': 'pts' }
+
+export function unitSuffix(unit: string | undefined): string | null {
+  return unit ? (UNIT_SUFFIX[unit] ?? null) : null
+}
+
+/** Why a value has no figure, in words (API_DESIGN A-2). */
+export const STATE_REASON: Record<Exclude<StatValue['state'], 'recorded'>, string> = {
+  missing: 'Missing from the data',
+  not_recorded: 'Not recorded by the data provider this season',
+  undefined: 'Not defined: no minutes played',
 }

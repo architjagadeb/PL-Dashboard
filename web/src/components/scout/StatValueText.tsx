@@ -1,0 +1,35 @@
+import type { StatValue } from '@/api/types'
+import { formatNumber, STATE_REASON, unitSuffix } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+interface Props {
+  stat: StatValue
+  /** Decimal places for the figure; integers keep none by default. */
+  decimals?: number
+  /** The statistic's unit, as the API gives it; only some units print a suffix. */
+  unit?: string
+  className?: string
+}
+
+/**
+ * The one renderer for every API value. A recorded figure (including 0) prints in tabular numerals;
+ * anything else draws a short rule (no figure), with the reason as text for screen readers and as a hover title.
+ */
+export function StatValueText({ stat, decimals, unit, className }: Props) {
+  if (stat.state !== 'recorded' || stat.value === null) {
+    const reason = stat.state === 'recorded' ? STATE_REASON.missing : STATE_REASON[stat.state]
+    return (
+      <span className={cn('text-muted-foreground', className)} title={reason} data-state={stat.state}>
+        <span aria-hidden data-mark="no-value" className="inline-block h-px w-3 align-middle bg-current" />
+        <span className="sr-only">{reason}</span>
+      </span>
+    )
+  }
+  const suffix = unitSuffix(unit)
+  return (
+    <span className={cn('tabular-nums', className)} data-state="recorded">
+      {formatNumber(stat.value, decimals)}
+      {suffix && <span className="text-[0.8em] text-muted-foreground">{' '}{suffix}</span>}
+    </span>
+  )
+}
