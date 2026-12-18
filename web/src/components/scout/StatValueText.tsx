@@ -9,15 +9,17 @@ interface Props {
   /** The statistic's unit, as the API gives it; only some units print a suffix. */
   unit?: string
   className?: string
+  /** Overrides the reason given for a value with no figure (e.g. "Not applicable"). */
+  reason?: string
 }
 
 /**
  * The one renderer for every API value. A recorded figure (including 0) prints in tabular numerals;
  * anything else draws a short rule (no figure), with the reason as text for screen readers and as a hover title.
  */
-export function StatValueText({ stat, decimals, unit, className }: Props) {
+export function StatValueText({ stat, decimals, unit, className, reason: override }: Props) {
   if (stat.state !== 'recorded' || stat.value === null) {
-    const reason = stat.state === 'recorded' ? STATE_REASON.missing : STATE_REASON[stat.state]
+    const reason = override ?? (stat.state === 'recorded' ? STATE_REASON.missing : STATE_REASON[stat.state])
     return (
       <span className={cn('text-muted-foreground', className)} title={reason} data-state={stat.state}>
         <span aria-hidden data-mark="no-value" className="inline-block h-px w-3 align-middle bg-current" />

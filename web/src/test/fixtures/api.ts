@@ -1,4 +1,4 @@
-import type { DirectoryResponse, PlayerSummary, ReferenceResponse } from '@/api/types'
+import type { DirectoryResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat } from '@/api/types'
 import { makePlayer } from '@/test/fixtures/players'
 
 // A fake local API over synthetic players, filtering like backend/api/directory.py. Test-only.
@@ -30,12 +30,20 @@ export function makeSquad(n: number): PlayerSummary[] {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
-export function fakeApi(players: PlayerSummary[]) {
+export function fakeApi(players: PlayerSummary[], profiles: Record<string, ProfileResponse> = {}) {
   const calls: URL[] = []
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(String(input), 'http://localhost')
     calls.push(url)
     if (url.pathname === '/api/v1/reference') return json(REFERENCE)
+    const profile = url.pathname.match(/^\/api\/v1\/players\/([^/]+)$/)
+    if (profile) {
+      const found = profiles[decodeURIComponent(profile[1])]
+      return found ? json(found) : json({
+        type: 'about:blank', title: 'Player not found', status: 404,
+        detail: `No player with ID ${decodeURIComponent(profile[1])}.`, code: 'player_not_found',
+      }, 404)
+    }
     if (url.pathname === '/api/v1/players') {
       const q = url.searchParams.get('q')?.toLowerCase() ?? ''
       const pos = url.searchParams.getAll('position')
@@ -60,4 +68,35 @@ export function fakeApi(players: PlayerSummary[]) {
     return json({ type: 'about:blank', title: 'Not found', status: 404, detail: 'Not found', code: 'not_found' }, 404)
   })
   return { fetch, calls, playerCalls: () => calls.filter((u) => u.pathname === '/api/v1/players') }
+}
+
+// The 26 catalogue codes, labels and units (statistic table), with synthetic values.
+const CATALOGUE: [string, string, string][] = [
+  ['minutes', 'Minutes played', 'minutes'], ['goals_scored', 'Goals scored', 'count'], ['assists', 'Assists', 'count'],
+  ['clean_sheets', 'Clean sheets', 'count'], ['goals_conceded', 'Goals conceded', 'count'], ['own_goals', 'Own goals', 'count'],
+  ['penalties_saved', 'Penalties saved', 'count'], ['penalties_missed', 'Penalties missed', 'count'],
+  ['yellow_cards', 'Yellow cards', 'count'], ['red_cards', 'Red cards', 'count'], ['saves', 'Saves', 'count'],
+  ['bonus', 'Bonus', 'FPL points'], ['bps', 'Bonus Points System', 'FPL index'], ['influence', 'Influence', 'FPL index'],
+  ['creativity', 'Creativity', 'FPL index'], ['threat', 'Threat', 'FPL index'], ['ict_index', 'ICT Index', 'FPL index'],
+  ['clearances_blocks_interceptions', 'Clearances, blocks and interceptions', 'count'], ['recoveries', 'Recoveries', 'count'],
+  ['tackles', 'Tackles', 'count'], ['defensive_contribution', 'Defensive Contribution', 'count'],
+  ['starts', 'Game(s) Started', 'count'], ['expected_goals', 'Expected Goals', 'xG'],
+  ['expected_assists', 'Expected Assists', 'xG'], ['expected_goal_involvements', 'Expected Goal Involvements', 'xG'],
+  ['expected_goals_conceded', 'Expected Goals Conceded', 'xG'],
+]
+
+export function makeProfile(player: PlayerSummary, over: Partial<ProfileResponse> = {}): ProfileResponse {
+  const season_stats: SeasonStat[] = CATALOGUE.map(([metric_id, label, unit], i) => ({
+    metric_id, label, unit,
+    total: metric_id === 'minutes' ? player.minutes : { value: unit === 'xG' ? 1.234 : unit === 'FPL index' ? 45.6 : i, state: 'recorded' },
+    per_90: metric_id === 'minutes' ? { value: null, state: 'undefined' } : { value: 0.5, state: 'recorded' },
+  }))
+  return {
+    meta: META, player,
+    period: { kind: 'current_season', season: '2026/27', from_gameweek: 1, to_gameweek: 2 },
+    appearances: { value: 2, state: 'recorded' },
+    season_stats, percentiles: [],
+    notices: [{ code: 'percentiles_not_available', message: 'Position-relative percentiles are not available yet.' }],
+    ...over,
+  }
 }

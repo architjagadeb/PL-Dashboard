@@ -4,6 +4,9 @@ import { Home } from '@/pages/Home'
 import { NotFound } from '@/pages/NotFound'
 import { Placeholder } from '@/pages/Placeholder'
 import { Players } from '@/pages/Players'
+import { PlayerLayout } from '@/pages/player/PlayerLayout'
+import { SeasonStats } from '@/pages/player/SeasonStats'
+import { SimilarPending } from '@/pages/player/SimilarPending'
 
 export default function App() {
   return (
@@ -11,8 +14,10 @@ export default function App() {
       <Route element={<AppShell />}>
         <Route index element={<Home />} />
         <Route path="players" element={<Players />} />
-        <Route path="players/:id" element={<Placeholder title="Player profile" step="3" />} />
-        <Route path="players/:id/similar" element={<Placeholder title="Similar players" step="4" />} />
+        <Route path="players/:id" element={<PlayerLayout />}>
+          <Route index element={<SeasonStats />} />
+          <Route path="similar" element={<SimilarPending />} />
+        </Route>
         <Route path="compare" element={<Placeholder title="Compare" step="5" />} />
         <Route path="shortlist" element={<Placeholder title="Shortlist" step="6" />} />
         <Route path="*" element={<NotFound />} />
