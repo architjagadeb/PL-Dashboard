@@ -52,6 +52,11 @@ export function fakeApi(
       return json(makeComparison(ids.map((id) => profiles[id])))
     }
     if (url.pathname === '/api/v1/reference') return json(REFERENCE)
+    if (url.pathname === '/api/v1/lookup/players') {
+      const ids = [...new Set(url.searchParams.getAll('player_id'))]
+      const byId = new Map(players.map((p) => [p.player_id, p]))
+      return json({ meta: META, found: ids.filter((id) => byId.has(id)).map((id) => byId.get(id)), not_found: ids.filter((id) => !byId.has(id)) })
+    }
     const sim = url.pathname.match(/^\/api\/v1\/players\/([^/]+)\/similar$/)
     if (sim) {
       const make = similar[decodeURIComponent(sim[1])]

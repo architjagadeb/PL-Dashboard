@@ -1,5 +1,5 @@
 import type {
-  ComparisonResponse, DirectoryQuery, DirectoryResponse, Problem, ProfileResponse, ReferenceResponse,
+  ComparisonResponse, DirectoryQuery, DirectoryResponse, LookupResponse, Problem, ProfileResponse, ReferenceResponse,
   SimilarResponse,
 } from './types'
 
@@ -53,7 +53,20 @@ export function directoryParams(query: DirectoryQuery): URLSearchParams {
   return params
 }
 
+/** The API accepts at most this many IDs per lookup (backend LOOKUP_MAX). */
+export const LOOKUP_MAX = 100
+
 export const api = {
+  /** Players by ID; longer lists are split into several requests and merged in order. */
+  lookup: async (ids: string[]): Promise<LookupResponse> => {
+    const chunks: string[][] = []
+    for (let i = 0; i < ids.length; i += LOOKUP_MAX) chunks.push(ids.slice(i, i + LOOKUP_MAX))
+    const parts = await Promise.all(chunks.map((chunk) => {
+      const params = new URLSearchParams(chunk.map((id) => ['player_id', id]))
+      return request<LookupResponse>(`/lookup/players?${params}`)
+    }))
+    return { meta: parts[0].meta, found: parts.flatMap((p) => p.found), not_found: parts.flatMap((p) => p.not_found) }
+  },
   reference: () => request<ReferenceResponse>('/reference'),
   players: (query: DirectoryQuery = {}) => {
     const qs = directoryParams(query).toString()

@@ -16,3 +16,12 @@ export const useSimilar = (id: string, limit?: number) =>
 
 export const useComparison = (ids: string[]) =>
   useQuery({ queryKey: ['comparison', ids], queryFn: () => api.compare(ids), enabled: ids.length >= 2 })
+
+/** The shortlist's players. Keyed by the sorted IDs, so reordering does not refetch. */
+export const useLookup = (ids: string[]) =>
+  useQuery({
+    queryKey: ['lookup', [...ids].sort()],
+    queryFn: () => api.lookup(ids),
+    enabled: ids.length > 0,
+    placeholderData: keepPreviousData,
+  })

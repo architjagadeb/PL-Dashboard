@@ -204,3 +204,10 @@ class ReferenceResponse(BaseModel):
     meta: Meta
     clubs: list[Club]
     positions: list[PositionOption]
+
+
+class LookupResponse(BaseModel):
+    """API_DESIGN 5.5: several players by ID, for browser-local shortlists. Unknown IDs are not an error."""
+    meta: Meta
+    found: list[PlayerSummary]
+    not_found: list[str]

@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from fastapi import FastAPI, Path as P, Query as Q, Request
+from pydantic import StringConstraints
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -21,7 +22,7 @@ from backend.api import comparison as comparison_view
 from backend.api import reference as reference_view
 from backend.api import similar as similar_view
 from backend.api.data import DataSource, NoDataset, StoreUnavailable
-from backend.api.schemas import (Abstention, Club, ComparisonRequest, ComparisonResponse, Confidence, Contribution,
+from backend.api.schemas import (Abstention, LookupResponse, Club, ComparisonRequest, ComparisonResponse, Confidence, Contribution,
                                  DirectoryResponse, EmptyReason, Explanation, Meta, Period, PlayerSummary, Pool,
                                  ProfileResponse, ReferenceResponse, SimilarResponse, SimilarResult, SimilarityMeta,
                                  StatValue)
@@ -35,6 +36,7 @@ DEFAULT_PORT = 8000
 DEFAULT_FRONTEND_ORIGIN = "http://localhost:5173"       # Vite's default dev server (ADR-0004)
 LIMIT_DEFAULT, LIMIT_MAX = 50, 200                      # API_DESIGN 3: set in Phase 6
 SIMILAR_LIMIT_MAX = 50
+LOOKUP_MAX = 100                                        # API_DESIGN 5.5: maximum IDs per lookup
 PROBLEM = "application/problem+json"
 
 
@@ -239,6 +241,24 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
                                   players=[summary(pid, ds.model.players.loc[pid], as_of) for pid in order],
                                   period=Period(**profile.period(ds.model)), metrics=built["metrics"],
                                   comparability=built["comparability"], notices=notices)
+
+    @app.get("/api/v1/lookup/players", response_model=LookupResponse)
+    def lookup_players(
+        player_id: Annotated[list[Annotated[str, StringConstraints(max_length=64)]],
+                             Q(min_length=1, max_length=LOOKUP_MAX,
+                               description="player_id; repeat for several (shortlists)")],
+    ) -> LookupResponse:
+        """Players by ID in request order, duplicates once; unknown IDs are listed, not an error (5.5)."""
+        ds = source.current()
+        as_of = date.fromisoformat(ds.meta["data_as_of"][:10])
+        found, not_found = [], []
+        for raw in dict.fromkeys(player_id):
+            pid = resolve_id(raw, ds)
+            if pid is None:
+                not_found.append(raw)
+            else:
+                found.append(summary(pid, ds.model.players.loc[pid], as_of))
+        return LookupResponse(meta=Meta(**ds.meta), found=found, not_found=not_found)
 
     @app.get("/api/v1/reference", response_model=ReferenceResponse)
     def reference():

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/ui/text-morph'
 import { usePrefersReducedMotion } from '@/lib/motion'
 import type { Position } from '@/api/types'
+import { ShortlistPreview } from '@/pages/home/ShortlistPreview'
 
 const PHRASES = ['alternatives', 'profiles', 'comparisons']
 
@@ -71,6 +72,8 @@ export function Home() {
           ))}
         </ul>
       </nav>
+
+      <ShortlistPreview />
     </section>
   )
 }

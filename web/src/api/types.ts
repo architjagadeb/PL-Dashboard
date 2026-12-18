@@ -144,6 +144,13 @@ export interface ReferenceResponse {
   positions: { code: Position; label: string }[]
 }
 
+/** GET /lookup/players (API_DESIGN 5.5): unknown IDs are listed, not an error. */
+export interface LookupResponse {
+  meta: Meta
+  found: PlayerSummary[]
+  not_found: string[]
+}
+
 /** RFC 9457 problem details (API_DESIGN 7). */
 export interface Problem {
   type: string

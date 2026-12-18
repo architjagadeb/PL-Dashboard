@@ -239,7 +239,8 @@ Filters combine with AND (FR-07, AC-020). Removing or resetting filters is done 
 
 **Serves:** shortlist display (FR-53, AC-085, AC-090) and safe handling of stale IDs (AC-091).
 
-- Up to a configured maximum number of IDs per request.
+- Up to a configured maximum number of IDs per request: **100 in V1** (`LOOKUP_MAX`). IDs are sent as repeated `player_id` parameters, each at most 64 characters; none, or more than 100, is a 422 `validation_error`.
+- `found` keeps the request order; a repeated ID is returned once. Inactive players are returned normally, marked as inactive.
 - The path is outside `/players/` so it cannot be confused with a `player_id` [Design].
 - **Response:** `meta`, `found` (a list of `PlayerSummary`), and `not_found` (IDs that don't exist in this dataset).
 - **Unknown IDs are not an error.** C9 decides how to show them.
@@ -476,7 +477,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | — | Similarity algorithm, features, confidence categories and abstention thresholds | Carried as C6 results only (5.7) |
 | — | Feature weighting method (FR-27, AC-046) | A-6 |
 | — | Metric formulas, percentile populations, trend windows | C5 metric design |
-| — | Default and maximum `limit`, maximum lookup size, default comparison metrics | Configuration, set in Phase 6 |
+| — | Default and maximum `limit`, maximum lookup size (100 in V1, 5.5), default comparison metrics | Configuration, set in Phase 6 |
 
 ---
 
@@ -511,6 +512,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | 0.1 | 2026-12-17 | Cross-reference update: OQ-02 resolved (launchd daily update); no endpoint change |
 | 0.1 | 2026-12-18 | 5.2: A-13 (minimal `/reference` in V1: clubs and positions only); section 12.1 |
 | 0.1 | 2026-12-18 | 5.7: A-11 (approved deviation from AC-127: inactive players kept in V1 similarity, marked, with a notice) and A-12 (discovery filters and the 450-minute option deferred); sections 4.3, 12.1, 13 |
+| 0.1 | 2026-12-18 | 5.5: `/lookup/players` implemented for browser-local shortlists; maximum 100 IDs per request in V1 |
 
 ---
 
