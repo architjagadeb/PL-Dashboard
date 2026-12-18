@@ -139,6 +139,8 @@ def score_position(method: Method, a: pd.DataFrame, b: pd.DataFrame, usable: lis
     n = len(players)
     if getattr(method, "shrinks", False):
         return _score_shrunk(method, a, b, players, used, dropped, position, rng)
+    if getattr(method, "tunes_distance", False):
+        return _score_tuned(method, xa, xb, used, dropped, position, rng)
     if not method.learned:
         ea, eb = method.embed(xa), method.embed(xb)
         ranks = np.vstack([ranks_of_self(_cross(ea, eb, method.metric)),
@@ -194,6 +196,29 @@ def _score_shrunk(method, a: pd.DataFrame, b: pd.DataFrame, players: pd.Index, u
             k = min(k, n - 1)
             if k > 0:
                 store[test] = engine.jaccard_rows(_within_top(ea, metric, k), _within_top(eb, metric, k))[test]
+    return np.vstack([r_ab, r_ba]), overlap, float(np.nanmean(stability)), used, dropped
+
+
+def _score_tuned(method, xa: np.ndarray, xb: np.ndarray, used: list[str], dropped: list[str], position: str,
+                 rng: np.random.Generator):
+    """A method that tunes its own distance (ml.experiments.step2.HybridMethod), under the leakage rule:
+    per fold it is tuned on the other folds' players only, and only the held-out players are scored."""
+    from ml.experiments.step2 import top_k
+    n = len(xa)
+    fold = rng.permutation(n) % FOLDS
+    r_ab, r_ba = np.zeros(n, int), np.zeros(n, int)
+    overlap, stability = np.full(n, np.nan), np.full(n, np.nan)
+    for f in range(FOLDS):
+        test = fold == f
+        method.chosen.append({"position": position, "fold": f, "setting": method.tune_halves(xa[~test], xb[~test])})
+        d = method.cross(xa, xb)
+        r_ab[test] = ranks_of_self(d)[test]
+        r_ba[test] = ranks_of_self(d.T)[test]
+        daa, dbb = method.cross(xa, xa), method.cross(xb, xb)
+        for k, store in ((OVERLAP_K, overlap), (PRODUCT_K[position], stability)):
+            k = min(k, n - 1)
+            if k > 0:
+                store[test] = engine.jaccard_rows(top_k(daa, k), top_k(dbb, k))[test]
     return np.vstack([r_ab, r_ba]), overlap, float(np.nanmean(stability)), used, dropped
 
 

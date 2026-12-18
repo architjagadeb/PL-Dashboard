@@ -94,6 +94,8 @@ def score(method: Method, past: pd.DataFrame, this: pd.DataFrame, queries: pd.In
     metric = "euclidean" if method.learned and not getattr(method, "shrinks", False) else method.metric
     if getattr(method, "shrinks", False):
         return _score_shrunk(method, past, this, queries, candidates, used, position, rng, halves)
+    if getattr(method, "tunes_distance", False):
+        return _score_tuned(method, xq, xc, queries, candidates, truth, used, position, rng)
     if not method.learned:
         eq, ec = method.embed(xq), method.embed(xc)
         ranks = ranks_of_truth(harness._cross_rect(eq, ec, metric), truth)
@@ -155,6 +157,31 @@ def _score_shrunk(method, past: pd.DataFrame, this: pd.DataFrame, queries: pd.In
             this_q = ec[truth]
             overlap[test] = engine.jaccard_rows(engine.neighbours(eq, np.ones(eq.shape[1]), metric, k),
                                                 engine.neighbours(this_q, np.ones(this_q.shape[1]), metric, k))[test]
+    return {"queries": queries, "candidates": len(candidates), "features": used, "ranks": ranks, "overlap": overlap}
+
+
+def _score_tuned(method, xq: np.ndarray, xc: np.ndarray, queries: pd.Index, candidates: pd.Index, truth: np.ndarray,
+                 used: list[str], position: str, rng: np.random.Generator) -> dict:
+    """A method that tunes its distance (the hybrid): per fold, tuned on the other folds' queries against
+    candidates without the held-out players; only held-out queries are scored."""
+    from ml.experiments.step2 import top_k
+    fold = rng.permutation(len(queries)) % harness.FOLDS
+    ranks, overlap = np.zeros(len(queries), int), np.full(len(queries), np.nan)
+    k = min(harness.OVERLAP_K, len(queries) - 1)
+    for f in range(harness.FOLDS):
+        test = fold == f
+        if not test.any():
+            continue
+        keep = np.ones(len(candidates), bool)
+        keep[truth[test]] = False                        # held-out players leave the candidate pool too
+        new_index = np.cumsum(keep) - 1
+        setting = method.tune(xq[~test], xc[keep], new_index[truth[~test]])
+        method.chosen.append({"position": position, "fold": f, "setting": setting})
+        ranks[test] = ranks_of_truth(method.cross(xq, xc), truth)[test]
+        if k > 0:
+            this_q = xc[truth]
+            overlap[test] = engine.jaccard_rows(top_k(method.cross(xq, xq), k),
+                                                top_k(method.cross(this_q, this_q), k))[test]
     return {"queries": queries, "candidates": len(candidates), "features": used, "ranks": ranks, "overlap": overlap}
 
 
