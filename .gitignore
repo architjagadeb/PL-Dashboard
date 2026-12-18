@@ -42,3 +42,8 @@ data/logs/
 
 # Phase 5 analysis outputs (per-player FPL-derived values, BR-11)
 data/analysis/
+
+# ML work (ML_ROADMAP.md): results, models and tracking hold FPL-derived values (BR-11)
+ml/eval/results/
+ml/models/
+mlruns/
