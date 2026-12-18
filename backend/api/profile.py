@@ -72,3 +72,17 @@ def notices(model: ReadModel, player_id: int, stats: list[dict]) -> list[dict]:
     out.append({"code": "percentiles_not_available", "message": "Position-relative percentiles are not available "
                                                                 "yet: their method has not been approved."})
     return out
+
+
+def period(model: ReadModel) -> dict:
+    """The current season up to the latest final gameweek: the period of every profile and comparison."""
+    return {"kind": "current_season", "season": model.dataset["latest_final_season_id"], "from_gameweek": 1,
+            "to_gameweek": model.dataset.get("latest_final_gameweek_number")}
+
+
+def minutes_flag(model: ReadModel, player_id: int) -> str | None:
+    """'no_minutes', 'low_minutes' (provisional LOW_MINUTES) or None. Shared by profile and comparison."""
+    minutes = _number(model.totals.at[player_id, "minutes"])
+    if not minutes:
+        return "no_minutes"
+    return "low_minutes" if minutes < LOW_MINUTES else None

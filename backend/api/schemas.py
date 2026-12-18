@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 
 State = Literal["recorded", "missing", "not_recorded", "undefined"]
 
@@ -154,4 +154,41 @@ class SimilarResponse(BaseModel):
     pool: Pool | None
     results: list[SimilarResult]
     confidence: Confidence
+    notices: list[Notice]
+
+
+class ComparisonRequest(BaseModel):
+    """API_DESIGN 5.9 request. IDs are opaque strings; 2–4 distinct IDs are checked after deduplication."""
+    model_config = {"extra": "forbid"}
+    player_ids: list[Annotated[str, StringConstraints(max_length=64)]] = Field(max_length=20)
+    metric_ids: list[Annotated[str, StringConstraints(max_length=64)]] | None = Field(default=None, max_length=50)
+
+
+class PlayerValue(BaseModel):
+    player_id: str
+    total: StatValue
+    per_90: StatValue
+    percentile: StatValue      # `undefined` until a percentile method is approved (FR-41 is P1)
+
+
+class ComparedMetric(BaseModel):
+    metric_id: str
+    label: str
+    unit: str
+    values: list[PlayerValue]  # one per player, in the order of `players`
+
+
+class Flag(BaseModel):
+    code: str
+    player_ids: list[str]
+    message: str
+
+
+class ComparisonResponse(BaseModel):
+    """API_DESIGN 5.9. Descriptive only: no winner, rating, ranking or similarity score."""
+    meta: Meta
+    players: list[PlayerSummary]
+    period: Period
+    metrics: list[ComparedMetric]
+    comparability: list[Flag]
     notices: list[Notice]

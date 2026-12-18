@@ -17,9 +17,11 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.api import directory, profile
+from backend.api import comparison as comparison_view
 from backend.api import similar as similar_view
 from backend.api.data import DataSource, NoDataset, StoreUnavailable
-from backend.api.schemas import (Abstention, Club, Confidence, Contribution, DirectoryResponse, EmptyReason,
+from backend.api.schemas import (Abstention, Club, ComparisonRequest, ComparisonResponse, Confidence,
+                                 Contribution, DirectoryResponse, EmptyReason,
                                  Explanation, Meta, Period, PlayerSummary, Pool, ProfileResponse, SimilarityMeta,
                                  SimilarResponse, SimilarResult, StatValue)
 from backend.similarity.read_model import DEFAULT_DATABASE
@@ -35,11 +37,13 @@ SIMILAR_LIMIT_MAX = 50
 PROBLEM = "application/problem+json"
 
 
-def problem(status: int, code: str, title: str, detail: str, errors: list | None = None) -> JSONResponse:
+def problem(status: int, code: str, title: str, detail: str, errors: list | None = None, **extra) -> JSONResponse:
+    """RFC 9457 problem details; `extra` adds extension members (for example `unknown_ids`)."""
     body = {"type": f"https://pl-dashboard.local/problems/{code.replace('_', '-')}", "title": title,
             "status": status, "detail": detail, "code": code}
     if errors is not None:
         body["errors"] = errors
+    body.update(extra)
     return JSONResponse(body, status_code=status, media_type=PROBLEM)
 
 
@@ -92,6 +96,8 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
 
     @app.exception_handler(RequestValidationError)
     async def validation(_: Request, exc: RequestValidationError):
+        if any(e.get("type") == "json_invalid" for e in exc.errors()):           # malformed JSON: 400 (section 7)
+            return problem(400, "bad_request", "Bad request", "The request body is not valid JSON.")
         errors = [{"location": str(e["loc"][0]), "field": str(e["loc"][1]) if len(e["loc"]) > 1 else "",
                    "message": e["msg"]} for e in exc.errors()]
         return problem(422, "validation_error", "Invalid request", "One or more parameters are invalid.", errors)
@@ -147,8 +153,7 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
         return ProfileResponse(
             meta=Meta(**meta),
             player=summary(pid, ds.model.players.loc[pid], date.fromisoformat(meta["data_as_of"][:10])),
-            period=Period(kind="current_season", season=ds.model.dataset["latest_final_season_id"],
-                          from_gameweek=1, to_gameweek=meta["latest_final_gameweek"]),
+            period=Period(**profile.period(ds.model)),
             appearances=StatValue.of(ds.model.totals.at[pid, "appearances"]),
             season_stats=stats, percentiles=[], notices=profile.notices(ds.model, pid, stats))
 
@@ -197,5 +202,41 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
             confidence=Confidence(category=None if abstained else result.confidence,
                                   reasons=[] if abstained else result.reasons),
             notices=similar_view.notices(model, result))
+
+    @app.post("/api/v1/comparison", response_model=ComparisonResponse,
+              responses={404: {"description": "Unknown player IDs (problem details, code player_not_found)"}})
+    def comparison(body: ComparisonRequest):
+        ids, had_duplicates = comparison_view.dedupe(body.player_ids)            # 1. deduplicate (AC-065)
+        if not comparison_view.MIN_PLAYERS <= len(ids) <= comparison_view.MAX_PLAYERS:   # 2. count (A-7)
+            return problem(422, "validation_error", "Invalid request", "One or more parameters are invalid.",
+                           [{"location": "body", "field": "player_ids",
+                             "message": f"Compare 2 to 4 different players (got {len(ids)})"}])
+        ds = source.current()                                                    # one dataset for the response
+        if body.metric_ids is not None:
+            metric_ids = list(dict.fromkeys(body.metric_ids))
+            known = set(ds.model.statistics["statistic_code"])
+            bad = [m for m in metric_ids if m not in known]
+            if bad or not metric_ids:
+                return problem(422, "validation_error", "Invalid request", "One or more parameters are invalid.",
+                               [{"location": "body", "field": "metric_ids",
+                                 "message": "Unknown metric_id: " + ", ".join(bad) if bad else "No metrics given"}])
+        else:
+            metric_ids = None
+        pids = {i: resolve_id(i, ds) for i in ids}                               # 3. existence
+        unknown = [i for i, pid in pids.items() if pid is None]
+        if unknown:
+            return problem(404, "player_not_found", "Player not found", "Some players were not found.",
+                           unknown_ids=unknown)
+        order = [pids[i] for i in ids]
+        built = comparison_view.compare(ds.model, order, metric_ids)
+        notices = built["notices"]
+        if had_duplicates:
+            notices.insert(1, {"code": "duplicates_removed",
+                               "message": "A player was listed more than once; each player is shown once."})
+        as_of = date.fromisoformat(ds.meta["data_as_of"][:10])
+        return ComparisonResponse(meta=Meta(**ds.meta),
+                                  players=[summary(pid, ds.model.players.loc[pid], as_of) for pid in order],
+                                  period=Period(**profile.period(ds.model)), metrics=built["metrics"],
+                                  comparability=built["comparability"], notices=notices)
 
     return app
