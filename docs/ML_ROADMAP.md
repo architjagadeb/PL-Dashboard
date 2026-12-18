@@ -322,6 +322,10 @@ The hypothesis stands until the re-runs at gameweeks 20, 25 and 38.
   - Ranges cover 74% to 84%, but only about 71% for players who play.
 - **Details:** analytics/ML_FORECAST_BASELINES.md.
 - **Next (now done):** LightGBM was approved; scikit-learn's equivalent is used (decision 2). The learned results are in analytics/ML_FORECAST_BASELINES.md section 7.
+- **Range calibration and the two-part minutes model (2026-12-19):** analytics/ML_FORECAST_BASELINES.md sections 8 and 9.
+  - Conformal calibration fixes the per-90 ranges that were too narrow.
+  - The two-part model's "plays" probability is well calibrated, but its combined minutes forecast does not beat the quantile model, which stays.
+  - The owner's decisions are recorded in section 9, decisions 6–8.
 
 **Done when** the backtest is reproducible, the chosen model beats the naive baselines on pinball loss with coverage within ±5 points of nominal, and the model card states where it fails: new signings, players back from injury, and managers who rotate heavily.
 
@@ -375,13 +379,16 @@ The hypothesis stands until the re-runs at gameweeks 20, 25 and 38.
 
 # 9. Decisions reserved for the owner
 
-| # | Decision | Status (2026-12-18) |
+| # | Decision | Status (2026-12-19) |
 |---|---|---|
 | 1 | Stage 1: extend S1 and the ingestion pipeline, or build a standalone collector with new tables | **Decided: extend.** Built in Phase B (data/ML_DATA.md). |
 | 2 | New Python dependencies: scikit-learn, LightGBM, PyTorch, MLflow | **Decided, 2026-12-19:**<br>• LightGBM was approved for Stage 4. It needs the OpenMP runtime installed system-wide on macOS, which this machine lacks (no Homebrew).<br>• The owner then approved **scikit-learn** instead. Its `HistGradientBoostingRegressor` is the same histogram boosting algorithm, quantile loss included, and ships its own OpenMP.<br>• It is installed in a separate `ml` dependency group (`pyproject.toml`), and only `ml/` imports it.<br>• PyTorch and MLflow: not yet. |
 | 3 | Self-retrieval threshold | Open. Recommended: 270 minutes per half, with 450 as a sensitivity check. |
 | 4 | Whether profiles, percentiles or forecasts reach the UI | Open. Recommended: not until asked; the frontend is frozen. |
 | 5 | Collector and retraining schedule | Open. Proposal in data/ML_DATA.md section 3.2. A separate proposal fixes the 06:00 network failure (section 3.1). |
+| 6 | Stage 4 minutes forecast | **Decided, 2026-12-19:** the **quantile model** (analytics/ML_FORECAST_BASELINES.md section 7). The two-part model's combined forecast did not beat it (section 9). |
+| 7 | Stage 4 range calibration | **Decided, 2026-12-19:** **one conformal margin per target** (section 8). Separate margins for regulars and others are not used. |
+| 8 | Stage 4 "plays" probability | **Decided, 2026-12-19:**<br>• Part 1 of the two-part model is kept as its own forecast: **"chance he plays in gameweek N+k"**, for k = 1, 2, 3.<br>• It is well calibrated (section 9.3).<br>• Availability data (status, chance of playing; data/ML_DATA.md section 1.3) will be added to this model once about **8 gameweeks have pre-deadline snapshots, around gameweek 24**. |
 
 **Agreed leakage rule (2026-12-18).** Every learned method is scored only on held-out players or gameweeks, and the harness enforces it.
 

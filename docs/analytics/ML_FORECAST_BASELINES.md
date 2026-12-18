@@ -173,7 +173,135 @@ Permutation importance means shuffling one feature's values across players and s
 
 ## 7.5 Next steps (for the owner)
 
-1. **Range calibration** (NumPy, no new library). Each target's range is scaled on earlier finished windows to cover 80%, and tested by the same backtest.
-2. **A two-part minutes model** (whether he plays, then how long), as ML_ROADMAP Stage 4 plans. Most of the minutes error is about whether he plays at all.
+1. **Range calibration:** done, section 8.
+2. **A two-part minutes model:** done, section 9.
 3. **Availability as a feature** once about 8 gameweeks have pre-deadline snapshots, around gameweek 24.
 4. **Re-run at gameweeks 20, 25 and 38** with the similarity exams. Every re-run uses the same code.
+
+# 8. Range calibration (2026-12-19)
+
+**Run:** `uv run python -m ml.forecast.followups` (about 45 seconds; it also runs section 9). **Code:** `ml/forecast/calibration.py`. **Tests:** `tests/ml_forecast/test_followups.py`. NumPy only.
+
+## 8.1 Method: conformal calibration
+
+For each target, one number (the margin) moves both ends of every player's range: wider if earlier ranges covered too little, narrower if too much. Each player keeps his own width relative to the others.
+
+1. Take every earlier forecast whose window had **finished by the current origin N** (origin + 3 ≤ N). The window being scored, and any window still running, never enters.
+2. For each, measure how far the actual value fell outside its range: positive outside, negative inside (the distance to the nearer edge).
+3. The margin is the k-th smallest of those n distances, with k = ⌈(n + 1) × 0.8⌉. The "+1" is a small-sample correction that makes the guarantee hold exactly when past and future windows behave alike.
+4. The calibrated range at N is [lo − margin, hi + margin], never below 0. With fewer than 30 finished forecasts no calibrated range is given.
+
+To have earlier forecasts to calibrate from, the models now also forecast origins 6 and 7. Each is still trained only on windows finished by its own origin. Origin 8 has no finished earlier forecast, so the before/after table uses origins 9–12, the same rows in both columns.
+
+"Regulars and others calibrated separately" gives each group its own margin (group-wise, or Mondrian, calibration). Being a regular is known at the origin, so this is allowed.
+
+**Tests:**
+- the margin is exactly the k-th smallest distance;
+- far-too-narrow ranges widen to about 80%, and far-too-wide ones get a negative margin;
+- **leakage:** setting the outcomes of every window not finished by N to absurd values leaves the margin at N unchanged, while changing a finished window does change it;
+- each group gets its own margin.
+
+## 8.2 Results (quantile models, target 80%)
+
+| Target | Pairs | Margin added (range units) | Before: all | Before: regulars | After: all | After: regulars | Regulars and others calibrated separately: all | … regulars |
+|---|---|---|---|---|---|---|---|---|
+| Minutes (3-gameweek total) | 2691 | +0.00 | 91% | 86% | 91% | 86% | 93% | 92% |
+| xG per 90 | 629 | +0.03 | 80% | 80% | 83% | 83% | 83% | 84% |
+| xA per 90 | 709 | +0.01 | 59% | 56% | 83% | 81% | 83% | 81% |
+| CBI per 90 | 709 | +0.55 | 62% | 63% | 81% | 83% | 81% | 82% |
+| Recoveries per 90 | 709 | +0.48 | 64% | 67% | 78% | 79% | 78% | 79% |
+| Tackles per 90 | 709 | +0.02 | 83% | 83% | 83% | 83% | 85% | 83% |
+| Saves per 90 | 19 | +1.17 | 68% | 68% | 89% | 89% | 89% | 89% |
+| Assists per 90 * | 629 | +0.00 | 81% | 78% | 81% | 78% | 81% | 78% |
+| Goals per 90 * | 629 | +0.00 | 85% | 87% | 85% | 87% | 85% | 87% |
+
+**Goals and assists per 90** are kept in the table, not headline targets.
+
+## 8.3 What it means
+
+- **It fixes the ranges that were too narrow.** xA goes from 59% to 83%, CBI from 62% to 81%, recoveries from 64% to 78%, with regulars about the same. These were the main weakness in section 7.
+- **xG and tackles were already about right** (80–83%) and barely move.
+- **Minutes stay at 91%, and that is not a calibration failure.** 45% of 3-gameweek windows are players who play 0 minutes and whose range already starts at 0.
+  - An 80% range for a player who is all but certain to play 0 still has to contain 0, so those windows are always "covered".
+  - Among the other windows, coverage is 85%.
+  - Calibration can't narrow the ranges further: the 80th-percentile distance is exactly 0, because of all those exact zeros.
+  - For regulars, 86% is slightly wide, but a separate margin for regulars made it wider (92%). Their earliest windows (origins 6–8) were less well covered than later ones, and three or four windows are too few to separate a trend from noise.
+- **Separate margins for regulars and others** change nothing elsewhere. **Recommendation:** one margin per target.
+- **Saves:** only 19 pairs, so no conclusion.
+- **Calibration changes no point forecast,** so every MAE in section 7 stands.
+
+# 9. Two-part minutes model (2026-12-19)
+
+**Code:** `ml/forecast/twopart.py`. **Tests:** `tests/ml_forecast/test_followups.py`. **Library:** scikit-learn's `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` (approved, decision 2).
+
+## 9.1 Method
+
+For each gameweek of the window (1, 2 and 3 ahead):
+- **Part 1** gives the probability that he plays at all.
+- **Part 2** gives his minutes if he plays. It is trained **only on appearances**, and the tests check this.
+
+Both use the section 7 features at N, plus how far ahead the gameweek is and his club's fixtures in it. A gameweek without a fixture gets probability 0.
+
+**Combining the parts:**
+- **Expected minutes** = the sum over the three gameweeks of probability × minutes if he plays.
+- **A simulated distribution** (2,000 draws per player): in each gameweek he plays with probability p, for the part 2 minutes plus an error drawn from part 2's training errors, kept between 1 and 90 per fixture.
+  - Its **median** is a second point forecast. Absolute error is minimised by a median, and a total that is often 0 has a median well below its mean.
+  - Its 10th to 90th percentiles are the range.
+
+**Stated assumptions:**
+- The three gameweeks are simulated independently. An injured player is likelier to miss all three, so the ranges come out too narrow.
+- The errors are in-sample, which also makes the ranges too narrow.
+
+Calibration (section 8) corrects the width. The judging rule and the player bootstrap are the same as in section 7.
+
+## 9.2 Results (origins 8–12, the same 3,360 pairs for every method)
+
+| Forecast | Pairs | MAE | Better baseline (MAE) | Diff vs it (95% CI) | Better? | Quantile model MAE | Diff vs it (95% CI) | Better? |
+|---|---|---|---|---|---|---|---|---|
+| Quantile model (current) | 3360 | 33.84 | last5 (35.67) | -1.83 (-3.13 to -0.61) | yes | – | – | – |
+| two-part, expected | 3360 | 37.80 | last5 (35.67) | +2.13 (+0.55 to +3.59) | no | 33.84 | +3.96 (+3.07 to +4.88) | no |
+| two-part, median | 3360 | 35.85 | last5 (35.67) | +0.18 (-1.35 to +1.62) | no | 33.84 | +2.01 (+1.14 to +2.93) | no |
+
+**Ranges, origins 9–12:**
+- before calibration: 73% for all players, 54% for regulars;
+- after calibration with separate margins for regulars and others: 86% / 89%.
+
+## 9.3 Is the "plays" probability calibrated? Yes, closely
+
+10,080 player-gameweeks.
+
+**Brier score** (the mean squared gap between the probability and what happened; 0 is perfect): **model 0.107**. The reference, the share of his last 5 gameweeks in which he played, scores 0.116.
+
+**The average gap** between forecast and observed share is **1.8 points**.
+
+| Forecast probability | Player-gameweeks | Mean forecast | Actually played |
+|---|---|---|---|
+| 0%–10% | 3227 | 5% | 2% |
+| 10%–20% | 702 | 13% | 13% |
+| 20%–30% | 356 | 25% | 28% |
+| 30%–40% | 336 | 35% | 35% |
+| 40%–50% | 411 | 45% | 42% |
+| 50%–60% | 466 | 55% | 56% |
+| 60%–70% | 625 | 65% | 68% |
+| 70%–80% | 920 | 75% | 76% |
+| 80%–90% | 1410 | 85% | 86% |
+| 90%–100% | 1627 | 94% | 93% |
+
+| Step | Brier, model | Brier, reference |
+|---|---|---|
+| 1 gameweek ahead | 0.096 | 0.106 |
+| 2 gameweeks ahead | 0.107 | 0.116 |
+| 3 gameweeks ahead | 0.119 | 0.126 |
+
+## 9.4 What it means
+
+- **Part 1 works.** When it says 85%, players played 86% of the time; at 25%, 28%. It beats the "share of recent games played" reference at every distance ahead, and, as it should, gets less sure further ahead.
+  - The one soft spot is the lowest bin: 5% forecast against 2% observed. It's slightly pessimistic about long-absent players, which barely matters.
+- **The combined forecast is not better.**
+  - **Expected minutes** is clearly worse than the baseline (+2.1, interval wholly above 0) and than the quantile model (+4.0). That was predictable: MAE rewards a median, and the mean of an often-zero total is pulled away from both the zeros and the full matches.
+  - **The simulated median** ties the baseline (+0.2, crossing 0) and is still clearly worse than the quantile model (+2.0, interval wholly above 0).
+- **Why the quantile model still wins:** it predicts the 3-gameweek median directly. The two-part model has to rebuild it from per-gameweek pieces under an independence assumption that doesn't hold: absences come in runs.
+- **Recommendation:**
+  - Keep the **quantile model** as the minutes forecast, with calibrated ranges.
+  - Keep **part 1** as a separate, well-calibrated **"chance he plays in gameweek N+k"**. That is a forecast with its own uncertainty, not a rating, and it is the natural place to add availability (status and chance of playing) once about 8 gameweeks have pre-deadline snapshots.
+  - Revisit the combination at gameweek 20, either by simulating absences in runs or by feeding part 1's probabilities into the quantile model as features.
