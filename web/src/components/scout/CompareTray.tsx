@@ -18,11 +18,11 @@ export function CompareTray() {
       aria-label="Players chosen for comparison"
       className="sticky bottom-0 z-30 border-t bg-card motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in motion-safe:duration-220"
     >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-8 py-3 max-[60rem]:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-8 py-3 max-[60rem]:px-6 max-[60rem]:py-2">
         <p className="text-sm text-muted-foreground">
           Compare <span className="tabular-nums">{items.length}</span> of {COMPARE_MAX}
         </p>
-        <ul className="flex flex-wrap gap-2">
+        <ul className="flex flex-wrap gap-2 max-[60rem]:hidden">
           {items.map((item) => (
             <li key={item.player_id} className="flex h-8 items-center gap-1 rounded-full bg-muted pl-3 pr-1 text-sm">
               {item.display_name}

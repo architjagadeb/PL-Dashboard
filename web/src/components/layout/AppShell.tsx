@@ -1,8 +1,10 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { Search } from 'lucide-react'
+import { Popover } from 'radix-ui'
+import { Menu, Search } from 'lucide-react'
 import { DataLine } from '@/components/layout/DataLine'
 import { CompareTray } from '@/components/scout/CompareTray'
+import { Button } from '@/components/ui/button'
 import { useShortlist } from '@/state/shortlist'
 import { cn } from '@/lib/utils'
 
@@ -22,6 +24,17 @@ export function AppShell() {
   const saved = useShortlist().length
   const [q, setQ] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
+
+  // A new page (not a filter or tab change) starts at the top, with focus on the main region so screen
+  // readers announce it. Profile tabs count as the same page.
+  const page = pathname.replace(/\/similar$/, '')
+  const firstPage = useRef(page)
+  useEffect(() => {
+    if (page === firstPage.current) return
+    firstPage.current = page
+    window.scrollTo(0, 0)
+    document.getElementById('main')?.focus({ preventScroll: true })
+  }, [page])
 
   // "/" focuses the search field from anywhere, unless the user is already typing.
   useEffect(() => {
@@ -49,11 +62,11 @@ export function AppShell() {
         Skip to content
       </a>
       <header className="sticky top-0 z-40 border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-8 px-8 max-[60rem]:px-6">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-8 px-8 max-[60rem]:gap-3 max-[60rem]:px-6">
           <Link to="/" aria-label="PL-Dashboard home" className="rounded-sm text-base font-semibold">
             PL-Dashboard
           </Link>
-          <nav aria-label="Main">
+          <nav aria-label="Main" className="max-[60rem]:hidden">
             <ul className="flex items-center gap-1">
               {NAV.map((item) => (
                 <li key={item.to}>
@@ -75,7 +88,8 @@ export function AppShell() {
               ))}
             </ul>
           </nav>
-          <form role="search" onSubmit={submit} className="ml-auto w-full max-w-xs">
+          <NarrowMenu saved={saved} />
+          <form role="search" onSubmit={submit} className="ml-auto w-full max-w-xs min-w-0">
             <label className="relative block">
               <span className="sr-only">Search players</span>
               <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -91,7 +105,7 @@ export function AppShell() {
               />
               <kbd
                 aria-hidden
-                className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-sm border border-input px-1.5 text-xs text-muted-foreground"
+                className="pointer-events-none max-[60rem]:hidden absolute right-2 top-1/2 -translate-y-1/2 rounded-sm border border-input px-1.5 text-xs text-muted-foreground"
               >
                 /
               </kbd>
@@ -112,5 +126,42 @@ export function AppShell() {
         </p>
       </footer>
     </div>
+  )
+}
+
+/** Under 60rem the three section links move into a menu. */
+function NarrowMenu({ saved }: { saved: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <Button variant="ghost" size="sm" className="min-[60rem]:hidden">
+          <Menu aria-hidden />Menu
+        </Button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="start" sideOffset={6} className="z-50 w-56 rounded-sm border bg-popover p-1 text-popover-foreground">
+          <nav aria-label="Main">
+            <ul>
+              {NAV.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    onClick={() => setOpen(false)}
+                    className={({ isActive }) => cn(
+                      'flex h-10 items-center justify-between rounded-sm px-3 text-sm',
+                      isActive ? 'bg-muted text-foreground' : 'text-ink-2 hover:bg-muted hover:text-foreground',
+                    )}
+                  >
+                    {item.label}
+                    {item.to === '/shortlist' && saved > 0 && <span className="tabular-nums text-muted-foreground">{saved}</span>}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }

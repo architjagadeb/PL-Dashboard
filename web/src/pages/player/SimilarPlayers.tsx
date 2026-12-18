@@ -155,7 +155,7 @@ function Ledger({ data, open, onToggle }: { data: SimilarResponse; open: string 
   const max = Math.max(...data.results.map((r) => r.score), Number.EPSILON)
   return (
     <div>
-      <div aria-hidden className="grid grid-cols-[3rem_minmax(0,1fr)_7rem_minmax(10rem,14rem)_2.75rem] gap-4 border-b px-5 py-2 text-sm text-muted-foreground">
+      <div aria-hidden className="grid grid-cols-[3rem_minmax(0,1fr)_7rem_minmax(10rem,14rem)_2.75rem] gap-4 border-b px-5 py-2 text-sm text-muted-foreground max-[60rem]:hidden">
         <span>Rank</span>
         <span>Player</span>
         <span className="text-right">Minutes</span>
@@ -184,7 +184,7 @@ function LedgerRow({ result, max, query, queryId, open, onToggle }: {
   const { player } = result
   return (
     <li className={cn('border-b border-l-2 last:border-b-0', open ? 'border-l-primary bg-background/40' : 'border-l-transparent')}>
-      <div className="grid grid-cols-[3rem_minmax(0,1fr)_7rem_minmax(10rem,14rem)_2.75rem] items-center gap-4 px-5 py-3">
+      <div className="grid grid-cols-[3rem_minmax(0,1fr)_7rem_minmax(10rem,14rem)_2.75rem] items-center gap-4 px-5 py-3 max-[60rem]:grid-cols-[2rem_minmax(0,1fr)_2.75rem] max-[60rem]:gap-x-3 max-[60rem]:gap-y-1.5 max-[60rem]:px-4">
         <span className="tabular-nums text-muted-foreground">
           <span className="sr-only">Rank </span>{result.rank}
         </span>
@@ -192,8 +192,11 @@ function LedgerRow({ result, max, query, queryId, open, onToggle }: {
           <PlayerCell player={player} />
           {result.below_validated_minutes && <Flag className="mt-1">Under validated minutes</Flag>}
         </div>
-        <span className="text-right"><StatValueText stat={player.minutes} /><span className="sr-only"> minutes</span></span>
-        <div className="flex items-center gap-3">
+        <span className="text-right max-[60rem]:col-start-2 max-[60rem]:row-start-2 max-[60rem]:text-left max-[60rem]:text-sm max-[60rem]:text-muted-foreground">
+          <StatValueText stat={player.minutes} />{' '}
+          <span className="sr-only max-[60rem]:not-sr-only">minutes</span>
+        </span>
+        <div className="flex items-center gap-3 max-[60rem]:col-start-2 max-[60rem]:row-start-3">
           <span className="w-12 text-right tabular-nums">
             <span className="sr-only">Distance </span>{formatNumber(result.score, 2)}
           </span>
@@ -204,6 +207,7 @@ function LedgerRow({ result, max, query, queryId, open, onToggle }: {
         <Button
           variant="ghost"
           size="icon"
+          className="max-[60rem]:col-start-3 max-[60rem]:row-start-1"
           aria-expanded={open}
           aria-controls={panel}
           aria-label={`${open ? 'Hide' : 'Show'} why ${player.display_name} is listed`}
@@ -213,7 +217,7 @@ function LedgerRow({ result, max, query, queryId, open, onToggle }: {
         </Button>
       </div>
       {open && (
-        <div id={panel} className="space-y-5 px-5 pb-5 pl-[calc(3rem+2.25rem)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-220">
+        <div id={panel} className="space-y-5 px-5 pb-5 pl-[calc(3rem+2.25rem)] max-[60rem]:px-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-220">
           <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <Reasons title="Matches on" items={result.explanation.matches_on} empty="No single statistic is within one standard deviation." />
             <Reasons title="Differs on" items={result.explanation.differs_on} empty="No notable differences." />
@@ -234,7 +238,7 @@ function LedgerRow({ result, max, query, queryId, open, onToggle }: {
 function Reasons({ title, items, empty }: { title: string; items: string[]; empty: string }) {
   return (
     <div>
-      <h4 className="text-sm text-muted-foreground">{title}</h4>
+      <h3 className="text-sm text-muted-foreground">{title}</h3>
       {items.length ? (
         <ul className="mt-1 space-y-1 text-sm text-ink-2">{items.map((t) => <li key={t}>{t}</li>)}</ul>
       ) : (
@@ -246,7 +250,8 @@ function Reasons({ title, items, empty }: { title: string; items: string[]; empt
 
 function Contributions({ result, query }: { result: SimilarResult; query: string }) {
   return (
-    <table className="w-full max-w-3xl border-collapse text-left text-sm">
+    <div className="overflow-x-auto">
+    <table className="w-full max-w-3xl min-w-[34rem] border-collapse text-left text-sm">
       <caption className="mb-2 text-left text-muted-foreground">
         Where the distance comes from: each statistic&apos;s share of the difference, with both players&apos; per-90 values
       </caption>
@@ -276,5 +281,6 @@ function Contributions({ result, query }: { result: SimilarResult; query: string
         ))}
       </tbody>
     </table>
+    </div>
   )
 }

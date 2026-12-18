@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Search, X } from 'lucide-react'
+import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { usePlayers, useReference } from '@/api/hooks'
 import type { Position } from '@/api/types'
 import { PlayerCell } from '@/components/scout/PlayerCell'
@@ -23,6 +23,8 @@ export function Players() {
   const [params, setParams] = useSearchParams()
   const state = readParams(params)
   const players = usePlayers(toQuery(state))
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filterCount = state.positions.length + state.clubs.length + (state.includeInactive ? 1 : 0)
   const reference = useReference()
 
   /** Any filter change returns to page 1; typing replaces history, clicks push. */
@@ -59,7 +61,18 @@ export function Players() {
       <section aria-label="Filters" className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <NameSearch value={state.q} onChange={(q) => update({ q }, true)} />
-          <div role="group" aria-label="Position" className="flex gap-1">
+          <Button
+            variant="outline"
+            className="min-[60rem]:hidden"
+            aria-expanded={filtersOpen}
+            aria-controls="directory-filters"
+            onClick={() => setFiltersOpen((o) => !o)}
+          >
+            <SlidersHorizontal aria-hidden />
+            {filterCount ? `Filters, ${filterCount}` : 'Filters'}
+          </Button>
+          <div id="directory-filters" className={cn('contents', !filtersOpen && 'max-[60rem]:hidden')}>
+          <div role="group" aria-label="Position" className="flex flex-wrap gap-1">
             {POSITIONS.map((p) => {
               const on = state.positions.includes(p)
               return (
@@ -91,6 +104,7 @@ export function Players() {
             />
             Include players no longer listed
           </label>
+          </div>
         </div>
         {state.q.trim() && !state.includeInactive && (
           <p className="text-sm text-muted-foreground">Name searches also find players no longer listed.</p>
@@ -144,7 +158,7 @@ export function Players() {
               <caption className="sr-only">Players matching the filters, by name</caption>
               <thead>
                 <tr className="border-b text-sm text-muted-foreground">
-                  <th scope="col" className="py-2 pr-6 font-normal">Player</th>
+                  <th scope="col" className="sticky left-0 z-10 bg-background py-2 pr-6 font-normal">Player</th>
                   <th scope="col" className="w-24 py-2 pr-6 text-right font-normal">Age</th>
                   <th scope="col" className="w-32 py-2 pr-6 text-right font-normal">Minutes</th>
                   <th scope="col" className="w-64 py-2 font-normal"><span className="sr-only">Actions</span></th>
@@ -152,8 +166,10 @@ export function Players() {
               </thead>
               <tbody>
                 {data.items.map((player) => (
-                  <tr key={player.player_id} className="border-b transition-colors duration-120 hover:bg-card motion-reduce:transition-none">
-                    <td className="max-w-0 py-2.5 pr-6"><PlayerCell player={player} /></td>
+                  <tr key={player.player_id} className="group border-b">
+                    <td className="sticky left-0 z-10 max-w-0 bg-background py-2.5 pr-6 transition-colors duration-120 group-hover:bg-card motion-reduce:transition-none max-[60rem]:max-w-56 max-[60rem]:min-w-48">
+                      <PlayerCell player={player} />
+                    </td>
                     <td className="py-2.5 pr-6 text-right"><StatValueText stat={player.age} /></td>
                     <td className="py-2.5 pr-6 text-right"><StatValueText stat={player.minutes} /></td>
                     <td className="py-2.5"><RowActions player={player} /></td>

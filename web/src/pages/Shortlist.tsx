@@ -99,8 +99,9 @@ export function Shortlist() {
             <caption className="sr-only">Saved players, in the order they were saved</caption>
             <thead>
               <tr className="border-b text-sm text-muted-foreground">
-                <th scope="col" className="w-12 py-2 font-normal"><span className="sr-only">Choose to compare</span></th>
-                <th scope="col" className="py-2 pr-6 font-normal">Player</th>
+                <th scope="col" className="sticky left-0 z-10 bg-background py-2 pr-6 font-normal">
+                  <span className="pl-8">Player</span>
+                </th>
                 <th scope="col" className="w-20 py-2 pr-6 text-right font-normal">Age</th>
                 <th scope="col" className="w-28 py-2 pr-6 text-right font-normal">Minutes</th>
                 <th scope="col" className="w-36 py-2 pr-6 font-normal">Saved</th>
@@ -113,26 +114,28 @@ export function Shortlist() {
                 const name = player?.display_name ?? `Player ${entry.player_id}`
                 return (
                   <tr key={entry.player_id} className="border-b">
-                    <td className="py-2.5">
-                      {player && (
-                        <input
-                          type="checkbox"
-                          aria-label={`Choose ${name} to compare`}
-                          checked={chosen.includes(entry.player_id)}
-                          onChange={() => toggle(entry.player_id)}
-                          className="size-4 accent-primary"
-                        />
-                      )}
-                    </td>
-                    <td className="max-w-0 py-2.5 pr-6">
-                      {player ? (
-                        <PlayerCell player={player} />
-                      ) : (
-                        <div>
-                          <p className="font-medium">Not in the current data</p>
-                          <p className="text-sm text-muted-foreground">Saved player ID {entry.player_id} no longer matches a player.</p>
-                        </div>
-                      )}
+                    <td className="sticky left-0 z-10 max-w-0 bg-background py-2.5 pr-6 max-[60rem]:max-w-56 max-[60rem]:min-w-48">
+                      <div className="flex items-start gap-4">
+                        <span className="flex h-6 w-4 shrink-0 items-center">
+                          {player && (
+                            <input
+                              type="checkbox"
+                              aria-label={`Choose ${name} to compare`}
+                              checked={chosen.includes(entry.player_id)}
+                              onChange={() => toggle(entry.player_id)}
+                              className="size-4 accent-primary"
+                            />
+                          )}
+                        </span>
+                        {player ? (
+                          <PlayerCell player={player} className="flex-1" />
+                        ) : (
+                          <div className="min-w-0">
+                            <p className="font-medium">Not in the current data</p>
+                            <p className="text-sm text-muted-foreground">Saved player ID {entry.player_id} no longer matches a player.</p>
+                          </div>
+                        )}
+                      </div>
                     </td>
                     <td className="py-2.5 pr-6 text-right">{player && <StatValueText stat={player.age} />}</td>
                     <td className="py-2.5 pr-6 text-right">{player && <StatValueText stat={player.minutes} />}</td>

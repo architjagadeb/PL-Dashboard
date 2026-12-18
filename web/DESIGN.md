@@ -1,7 +1,7 @@
 # PL-Dashboard web: design direction
 
 **Status:** approved with the recommended decisions (2026-12-18): dark only, Geist, no GSAP, lookup endpoint
-before the shortlist, text-morph kept. Steps 0 to 6 implemented. Produced with the Hallmark skill
+before the shortlist, text-morph kept. Steps 0 to 7 implemented (2026-12-18). Produced with the Hallmark skill
 (app-screen scope, theme Vantage, dealt 2/3, seed `premium-professional-football-scouting-4e76·3a457f35·2026-12-18·r0`).
 
 A private, local scouting workspace. It should feel like an instrument: quiet, exact, fast to read, and
@@ -182,11 +182,24 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
   the player column pinned and scroll sideways; the match-ledger frame stacks above the rows; the compare tray
   becomes a `Compare (n)` button. Body text never drops under 16px.
 
+### Verification (step 7)
+
+- Narrow layouts are built with `max-[60rem]` variants: the section links move into a Menu popover, the
+  directory filters collapse behind a Filters button, the directory and shortlist pin the player column
+  while the table scrolls sideways, the match ledger stacks each row onto three lines, and the compare
+  tray drops the name chips.
+- Not yet verified in a rendered browser: Hallmark's render tier needs `puppeteer-core`, which is not
+  installed. When it is, run it only against an API serving the synthetic test database (BR-11).
+
 ## 8. Accessibility
 
 Keyboard reachable everywhere, visible `:focus-visible` rings (lime, instant), skip link to main content,
 headings in order, tables with real `<th scope>`, bars with text equivalents, no information by colour alone,
 44px hit areas, `prefers-reduced-motion` honoured by every transition and by text-morph.
+
+`src/test/a11y.test.tsx` checks every screen for one `h1`, no skipped heading levels, a name on every link,
+button and field, a caption on every table and unique IDs; it also checks focus moves to the main region
+on a new page (not on a tab or filter change).
 
 ## 9. Motion and GSAP
 
