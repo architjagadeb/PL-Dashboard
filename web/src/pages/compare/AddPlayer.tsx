@@ -9,7 +9,7 @@ import { POSITION_LABEL } from '@/lib/labels'
 const DELAY = 250
 
 /** A name search that adds one player to the comparison. */
-export function AddPlayer({ exclude, onAdd }: { exclude: string[]; onAdd: (player: PlayerSummary) => void }) {
+export function AddPlayer({ exclude, onAdd, primary = false }: { exclude: string[]; onAdd: (player: PlayerSummary) => void; primary?: boolean }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [q, setQ] = useState('')
@@ -26,7 +26,7 @@ export function AddPlayer({ exclude, onAdd }: { exclude: string[]; onAdd: (playe
   return (
     <Popover.Root open={open} onOpenChange={(next) => { setOpen(next); if (!next) { setText(''); setQ('') } }}>
       <Popover.Trigger asChild>
-        <Button variant="outline"><Plus aria-hidden />Add player</Button>
+        <Button variant={primary ? 'default' : 'outline'}><Plus aria-hidden />Add player</Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="start" sideOffset={6} className="z-50 w-80 rounded-sm border bg-popover p-2 text-popover-foreground">

@@ -83,6 +83,7 @@ function Picking({ ids, onAdd, onRemove }: { ids: string[]; onAdd: (p: PlayerSum
   const usable = ids.length === 0 && tray.length >= COMPARE_MIN
   return (
     <EmptyState
+      figure="basket"
       title={ids.length === 1 ? 'Add at least one more player' : 'Choose 2 to 4 players to compare'}
       action={
         <div className="flex flex-wrap items-center gap-2">
@@ -91,7 +92,7 @@ function Picking({ ids, onAdd, onRemove }: { ids: string[]; onAdd: (p: PlayerSum
               Compare {tray.map((x) => x.display_name).join(', ')}
             </Button>
           )}
-          <AddPlayer exclude={ids} onAdd={onAdd} />
+          <AddPlayer exclude={ids} onAdd={onAdd} primary={!usable} />
           {ids.length === 1 && (
             <Button variant="ghost" onClick={() => onRemove(ids[0])}>Start again</Button>
           )}
@@ -101,8 +102,7 @@ function Picking({ ids, onAdd, onRemove }: { ids: string[]; onAdd: (p: PlayerSum
         </div>
       }
     >
-      Pick players here, from the player list, or from a player&apos;s similar players. Values are shown side by side;
-      nothing is ranked or scored.
+      Values are shown side by side; nothing is ranked or scored.
     </EmptyState>
   )
 }
@@ -112,8 +112,9 @@ function CompareError({ error, onRemove, onRetry }: { error: unknown; onRemove: 
   if (unknown.length) {
     return (
       <EmptyState
+        figure="query"
         title={unknown.length === 1 ? 'One player was not found' : `${unknown.length} players were not found`}
-        action={<Button variant="outline" onClick={() => onRemove(unknown)}>Remove them and compare the rest</Button>}
+        action={<Button onClick={() => onRemove(unknown)}>Remove them and compare the rest</Button>}
       >
         No player has the ID {unknown.join(', ')} in the current data.
       </EmptyState>
@@ -148,7 +149,7 @@ function Result({ data, view, onAdd, onRemove }: {
         {notes.map((n) => <Notice key={n.key}>{n.text}</Notice>)}
       </section>
 
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[44rem] border-collapse text-left">
           <caption className="sr-only">
             {view === 'per90' ? 'Per-90 values' : 'Season totals'} for {players.map((p) => p.display_name).join(', ')}

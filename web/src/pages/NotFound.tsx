@@ -1,10 +1,16 @@
 import { Link } from 'react-router'
+import { EmptyState } from '@/components/scout/states'
+import { Button } from '@/components/ui/button'
 
 export function NotFound() {
   return (
-    <section className="space-y-2">
-      <h1 className="text-title font-semibold">Page not found</h1>
-      <Link to="/" className="rounded-sm text-sm underline decoration-input underline-offset-4 hover:decoration-foreground">Back to search</Link>
-    </section>
+    <EmptyState
+      as="h1"
+      figure="query"
+      title="Page not found"
+      action={<Button asChild><Link to="/">Back to search</Link></Button>}
+    >
+      This address is not a page in PL-Dashboard.
+    </EmptyState>
   )
 }

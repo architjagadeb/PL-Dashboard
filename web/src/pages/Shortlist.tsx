@@ -84,17 +84,18 @@ export function Shortlist() {
 
       {entries.length === 0 ? (
         <EmptyState
+          figure="drawer"
           title="No players saved yet"
-          action={<Button asChild variant="outline"><Link to="/players">Browse players</Link></Button>}
+          action={<Button asChild><Link to="/players">Browse players</Link></Button>}
         >
-          Use Shortlist on a player in the list, on a profile or in a similar-players list to keep them here.
+          Add players from the list, a profile or a similar-players list to keep them here.
         </EmptyState>
       ) : lookup.isPending ? (
         <LoadingRows label="Loading saved players" rows={Math.min(entries.length, 8)} columns={5} />
       ) : lookup.isError ? (
         <ErrorState error={lookup.error} onRetry={() => lookup.refetch()} />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[46rem] border-collapse text-left">
             <caption className="sr-only">Saved players, in the order they were saved</caption>
             <thead>

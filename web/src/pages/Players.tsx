@@ -50,7 +50,7 @@ export function Players() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-title font-semibold">Players</h1>
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {data && data.total > 0 && (
+          {data && data.items.length > 0 && (
             <>Showing <span className="tabular-nums">{formatNumber(first)}</span> to{' '}
               <span className="tabular-nums">{formatNumber(last)}</span> of{' '}
               <span className="tabular-nums">{formatNumber(data.total)}</span> players</>
@@ -137,13 +137,14 @@ export function Players() {
         <ErrorState error={players.error} onRetry={() => players.refetch()} />
       ) : data && data.items.length === 0 ? (
         data.empty_reason?.code === 'offset_beyond_results' ? (
-          <EmptyState title="This page is past the end of the results" action={<Button variant="outline" onClick={() => update({})}>Go to the first page</Button>}>
+          <EmptyState figure="loupe" title="This page is past the end of the results" action={<Button onClick={() => update({})}>Go to the first page</Button>}>
             {data.empty_reason.message}
           </EmptyState>
         ) : (
           <EmptyState
+            figure="loupe"
             title="No players match"
-            action={hasFilters(state) ? <Button variant="outline" onClick={() => setParams(new URLSearchParams())}>Clear all filters</Button> : undefined}
+            action={hasFilters(state) ? <Button onClick={() => setParams(new URLSearchParams())}>Clear all filters</Button> : undefined}
           >
             {hasFilters(state) ? 'Try a shorter name or fewer filters.' : 'There are no players in the current dataset.'}
           </EmptyState>
@@ -152,7 +153,7 @@ export function Players() {
         <>
           <div
             aria-busy={players.isFetching}
-            className={cn('overflow-x-auto transition-opacity duration-220 motion-reduce:transition-none', players.isPlaceholderData && 'opacity-60')}
+            className={cn('relative overflow-x-auto transition-opacity duration-220 motion-reduce:transition-none', players.isPlaceholderData && 'opacity-60')}
           >
             <table className="w-full min-w-[44rem] border-collapse text-left">
               <caption className="sr-only">Players matching the filters, by name</caption>
