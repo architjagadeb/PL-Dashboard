@@ -1,5 +1,6 @@
 import type {
-  ComparisonResponse, DirectoryQuery, DirectoryResponse, Problem, ProfileResponse, SimilarResponse,
+  ComparisonResponse, DirectoryQuery, DirectoryResponse, Problem, ProfileResponse, ReferenceResponse,
+  SimilarResponse,
 } from './types'
 
 /** An API error with its problem details, or a network failure (status 0). */
@@ -53,6 +54,7 @@ export function directoryParams(query: DirectoryQuery): URLSearchParams {
 }
 
 export const api = {
+  reference: () => request<ReferenceResponse>('/reference'),
   players: (query: DirectoryQuery = {}) => {
     const qs = directoryParams(query).toString()
     return request<DirectoryResponse>(`/players${qs ? `?${qs}` : ''}`)

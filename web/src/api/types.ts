@@ -138,6 +138,12 @@ export interface ComparisonResponse {
   notices: Notice[]
 }
 
+export interface ReferenceResponse {
+  meta: Meta
+  clubs: Club[]
+  positions: { code: Position; label: string }[]
+}
+
 /** RFC 9457 problem details (API_DESIGN 7). */
 export interface Problem {
   type: string

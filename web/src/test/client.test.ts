@@ -44,3 +44,11 @@ describe('api client', () => {
     expect(error.message).toMatch(/could not be reached/)
   })
 })
+
+describe('reference', () => {
+  it('reads /api/v1/reference', async () => {
+    const fetch = mockFetch(200, { clubs: [], positions: [] })
+    await api.reference()
+    expect(fetch).toHaveBeenCalledWith('/api/v1/reference', expect.anything())
+  })
+})

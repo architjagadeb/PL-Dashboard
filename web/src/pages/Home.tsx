@@ -1,6 +1,12 @@
-import { Link } from 'react-router'
+import { type FormEvent, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { Search } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { TextMorph } from '@/components/ui/text-morph'
+import { usePrefersReducedMotion } from '@/lib/motion'
 import type { Position } from '@/api/types'
+
+const PHRASES = ['alternatives', 'profiles', 'comparisons']
 
 const POSITIONS: { code: Position; label: string }[] = [
   { code: 'GKP', label: 'Goalkeepers' },
@@ -10,28 +16,60 @@ const POSITIONS: { code: Position; label: string }[] = [
 ]
 
 export function Home() {
+  const navigate = useNavigate()
+  const reducedMotion = usePrefersReducedMotion()
+  const [q, setQ] = useState('')
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    navigate(q.trim() ? `/players?q=${encodeURIComponent(q.trim())}` : '/players')
+  }
+
   return (
-    <section aria-labelledby="home-title" className="space-y-10 py-10">
+    <section aria-labelledby="home-title" className="max-w-3xl space-y-8 py-12">
       <div className="space-y-3">
-        <h1 id="home-title" className="font-heading text-4xl font-semibold tracking-tight">
+        <h1 id="home-title" className="text-display font-normal">
           Find statistical{' '}
-          <TextMorph words={['alternatives', 'profiles', 'comparisons']} className="text-primary" />
+          {reducedMotion ? (
+            <span className="text-primary">{PHRASES[0]}</span>
+          ) : (
+            <TextMorph words={PHRASES} className="text-primary" />
+          )}
         </h1>
-        <p className="max-w-xl text-muted-foreground">
-          Search Premier League players, see who resembles them in this season&apos;s data, and compare them side by
-          side. Every result shows its limits.
+        <p className="max-w-xl text-ink-2">
+          Search this season&apos;s Premier League players, see who resembles them in the data, and compare them side
+          by side.
         </p>
       </div>
-      <nav aria-label="Browse by position" className="flex flex-wrap gap-2">
-        {POSITIONS.map((p) => (
-          <Link
-            key={p.code}
-            to={`/players?position=${p.code}`}
-            className="rounded-md border px-4 py-2 text-sm transition-colors hover:bg-muted"
-          >
-            {p.label}
-          </Link>
-        ))}
+
+      <form role="search" onSubmit={submit} className="flex max-w-xl gap-2">
+        <label className="relative block flex-1">
+          <span className="sr-only">Player name</span>
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            name="q"
+            autoComplete="off"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Player name"
+            className="h-9 w-full rounded-sm border border-input bg-card pl-9 pr-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+          />
+        </label>
+        <Button type="submit">Search</Button>
+      </form>
+
+      <nav aria-label="Browse by position">
+        <p className="mb-2 text-sm text-muted-foreground">Or browse by position</p>
+        <ul className="flex flex-wrap gap-2">
+          {POSITIONS.map((p) => (
+            <li key={p.code}>
+              <Button asChild variant="outline">
+                <Link to={`/players?position=${p.code}`}>{p.label}</Link>
+              </Button>
+            </li>
+          ))}
+        </ul>
       </nav>
     </section>
   )

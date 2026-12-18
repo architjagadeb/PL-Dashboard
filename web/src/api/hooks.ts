@@ -2,6 +2,10 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from './client'
 import type { DirectoryQuery } from './types'
 
+// Clubs, positions and the dataset's meta change at most once a day (the 06:00 update).
+export const useReference = () =>
+  useQuery({ queryKey: ['reference'], queryFn: api.reference, staleTime: 30 * 60_000 })
+
 export const usePlayers = (query: DirectoryQuery) =>
   useQuery({ queryKey: ['players', query], queryFn: () => api.players(query), placeholderData: keepPreviousData })
 
