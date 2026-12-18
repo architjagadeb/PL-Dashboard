@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { AlertTriangle, RotateCw, Unplug } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ApiError } from '@/api/client'
@@ -28,6 +29,25 @@ export function LoadingRows({ rows = 8, columns = 4, label = 'Loading' }: { rows
           ))}
         </div>
       ))}
+    </div>
+  )
+}
+
+/**
+ * A page while its code loads (route-level lazy loading): a title bar and a few rows, announced
+ * once. The main region pads every page but the full-bleed landing page, so only there does this
+ * add the page container itself.
+ */
+export function PageLoading() {
+  const bleed = useLocation().pathname === '/'
+  return (
+    <div role="status" aria-live="polite" className={cn('space-y-6', bleed && 'mx-auto w-full max-w-7xl px-8 py-10 max-[60rem]:px-6')}>
+      <span className="sr-only">Loading page</span>
+      <Skeleton className="h-9 w-48" />
+      <div aria-hidden className="space-y-3">
+        <Skeleton className="h-4 w-full max-w-xl" />
+        <Skeleton className="h-4 w-2/3 max-w-md" />
+      </div>
     </div>
   )
 }

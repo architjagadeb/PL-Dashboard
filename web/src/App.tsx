@@ -1,27 +1,36 @@
+import { Suspense, useEffect, type ReactNode } from 'react'
 import { Route, Routes } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
-import { Home } from '@/pages/Home'
-import { NotFound } from '@/pages/NotFound'
-import { Players } from '@/pages/Players'
-import { Compare } from '@/pages/Compare'
-import { Shortlist } from '@/pages/Shortlist'
-import { PlayerLayout } from '@/pages/player/PlayerLayout'
-import { SeasonStats } from '@/pages/player/SeasonStats'
-import { SimilarPlayers } from '@/pages/player/SimilarPlayers'
+import { PageLoading } from '@/components/scout/states'
+import {
+  Compare, Home, NotFound, PlayerLayout, Players, preloadPages, SeasonStats, Shortlist, SimilarPlayers,
+} from '@/pages/lazy'
+
+/** A page while its code loads: announced once, drawn as a quiet skeleton. */
+function Page({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<PageLoading />}>{children}</Suspense>
+}
 
 export default function App() {
+  // After the first page has drawn, fetch the other pages' code in the background, so moving
+  // between pages does not wait on the network.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500))
+    idle(() => void preloadPages())
+  }, [])
+
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route index element={<Home />} />
-        <Route path="players" element={<Players />} />
-        <Route path="players/:id" element={<PlayerLayout />}>
-          <Route index element={<SeasonStats />} />
-          <Route path="similar" element={<SimilarPlayers />} />
+        <Route index element={<Page><Home /></Page>} />
+        <Route path="players" element={<Page><Players /></Page>} />
+        <Route path="players/:id" element={<Page><PlayerLayout /></Page>}>
+          <Route index element={<Page><SeasonStats /></Page>} />
+          <Route path="similar" element={<Page><SimilarPlayers /></Page>} />
         </Route>
-        <Route path="compare" element={<Compare />} />
-        <Route path="shortlist" element={<Shortlist />} />
-        <Route path="*" element={<NotFound />} />
+        <Route path="compare" element={<Page><Compare /></Page>} />
+        <Route path="shortlist" element={<Page><Shortlist /></Page>} />
+        <Route path="*" element={<Page><NotFound /></Page>} />
       </Route>
     </Routes>
   )

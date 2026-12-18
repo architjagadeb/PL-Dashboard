@@ -243,11 +243,6 @@ export function TextMorph({
     [],
   );
 
-  useEffect(() => {
-    if (currentIndex < values.length) return;
-    setCurrentIndex(0);
-  }, [currentIndex, values.length]);
-
   return (
     <span
       className={cn(

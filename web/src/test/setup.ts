@@ -11,3 +11,9 @@ window.matchMedia ??= ((query: string) => ({
   matches: false, media: query, onchange: null,
   addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
 })) as unknown as typeof window.matchMedia
+
+// Pages are split into chunks (src/App.tsx); load them all first so tests render each page at once.
+beforeAll(async () => {
+  const { preloadPages } = await import('@/pages/lazy')
+  await preloadPages()
+})

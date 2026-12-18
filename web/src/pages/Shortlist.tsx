@@ -68,7 +68,13 @@ export function Shortlist() {
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {chosen.length > COMPARE_MAX ? `Choose at most ${COMPARE_MAX} to compare` : `${chosen.length} chosen to compare`}
             </p>
-            <Button disabled={!canCompare} onClick={() => navigate(compareHref(chosen))}>Compare chosen</Button>
+            <Button
+              variant={canCompare ? 'default' : 'secondary'}
+              disabled={!canCompare}
+              onClick={() => navigate(compareHref(chosen))}
+            >
+              Compare chosen
+            </Button>
           </div>
         )}
       </header>

@@ -1,0 +1,20 @@
+import { lazyPage } from '@/lib/lazy-page'
+
+// Each page is its own chunk, loaded when its route is first opened. The shell (navbar, search,
+// footer) stays in the main bundle so it draws at once.
+export const Home = lazyPage(() => import('@/pages/Home').then((m) => m.Home))
+export const Players = lazyPage(() => import('@/pages/Players').then((m) => m.Players))
+export const PlayerLayout = lazyPage(() => import('@/pages/player/PlayerLayout').then((m) => m.PlayerLayout))
+export const SeasonStats = lazyPage(() => import('@/pages/player/SeasonStats').then((m) => m.SeasonStats))
+export const SimilarPlayers = lazyPage(() => import('@/pages/player/SimilarPlayers').then((m) => m.SimilarPlayers))
+export const Compare = lazyPage(() => import('@/pages/Compare').then((m) => m.Compare))
+export const Shortlist = lazyPage(() => import('@/pages/Shortlist').then((m) => m.Shortlist))
+export const NotFound = lazyPage(() => import('@/pages/NotFound').then((m) => m.NotFound))
+
+const PAGES = [Home, Players, PlayerLayout, SeasonStats, SimilarPlayers, Compare, Shortlist, NotFound]
+
+/** Loads every page's code (tests, and the browser once it is idle). */
+export function preloadPages() {
+  return Promise.all(PAGES.map((page) => page.preload()))
+}
+
