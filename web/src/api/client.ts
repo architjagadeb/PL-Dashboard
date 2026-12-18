@@ -27,7 +27,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
     response = await fetch(BASE + path, { headers: { Accept: 'application/json' }, ...init })
-  } catch {
+  } catch (error) {
+    if (init?.signal?.aborted) throw error // a superseded request, dropped on purpose
     throw new ApiError(0, null, 'The local API could not be reached. Is it running?')
   }
   if (!response.ok) {
@@ -68,9 +69,9 @@ export const api = {
     return { meta: parts[0].meta, found: parts.flatMap((p) => p.found), not_found: parts.flatMap((p) => p.not_found) }
   },
   reference: () => request<ReferenceResponse>('/reference'),
-  players: (query: DirectoryQuery = {}) => {
+  players: (query: DirectoryQuery = {}, signal?: AbortSignal) => {
     const qs = directoryParams(query).toString()
-    return request<DirectoryResponse>(`/players${qs ? `?${qs}` : ''}`)
+    return request<DirectoryResponse>(`/players${qs ? `?${qs}` : ''}`, signal ? { signal } : undefined)
   },
   player: (id: string) => request<ProfileResponse>(`/players/${encodeURIComponent(id)}`),
   similar: (id: string, limit?: number) =>

@@ -1,0 +1,33 @@
+import { test } from '@playwright/test'
+
+// Full-page screenshots of each route at desktop width and as a phone (390px, touch). Needs
+// SCREENS_BASE (a dev server on the synthetic database, never the real one: BR-11) and
+// SCREENS_OUT (a folder outside the repo); ROUTES limits the run, as comma-separated paths.
+const ROUTES = (process.env.ROUTES ?? '/,/players,/players/9,/players/9/similar,/compare?ids=9,111,/shortlist')
+  .split(/,(?=\/)/)
+const SIZES = [
+  { name: '1440', viewport: { width: 1440, height: 900 }, touch: false },
+  { name: '390', viewport: { width: 390, height: 844 }, touch: true },
+]
+
+test.skip(!process.env.SCREENS_BASE || !process.env.SCREENS_OUT, 'set SCREENS_BASE and SCREENS_OUT')
+
+for (const route of ROUTES) {
+  for (const size of SIZES) {
+    test(`${route} at ${size.name}`, async ({ browser }) => {
+      const context = await browser.newContext({
+        baseURL: process.env.SCREENS_BASE, colorScheme: 'dark', viewport: size.viewport,
+        isMobile: size.touch, hasTouch: size.touch, deviceScaleFactor: size.touch ? 2 : 1,
+      })
+      const page = await context.newPage()
+      await page.goto(route)
+      await page.waitForLoadState('networkidle')
+      await page.waitForTimeout(800)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      if (overflow > 0) throw new Error(`${route} scrolls sideways by ${overflow}px at ${size.name}`)
+      const slug = route.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home'
+      await page.screenshot({ path: `${process.env.SCREENS_OUT}/${slug}-${size.name}.png`, fullPage: true })
+      await context.close()
+    })
+  }
+}

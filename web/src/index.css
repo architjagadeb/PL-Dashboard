@@ -3,6 +3,8 @@
  * axes: dark/grotesk-sans/chromatic-lime · posture: restrained · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 · weakest: H, the shell alone has little hierarchy to judge; the directory and ledger steps carry it, and the data line stays muted so the page title leads */
 /* answered: Geist kept instead of Vantage's Geologica (owner decision: no new font dependency); Vantage's point cloud and corner ticks left out of the shell (app screen; ticks reserved for the match ledger) */
+/* Hallmark · waive 80 · one line drawing, the hero pitch, aria-hidden behind the landing text · the owner asked for a faint football pitch as the landing background; it is the scouting subject, drawn to scale, not decoration */
+/* Hallmark · waive 39b · the 271px control is a whole feature card on the landing page (Similar players) that is a button because it opens the player search · it is a tappable card, not a control */
 
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -74,6 +76,9 @@
 
 @theme {
     /* Type roles (DESIGN.md section 4), as text-display, text-title and text-section utilities. */
+    --text-hero: clamp(2.75rem, 1.6rem + 4.2vw, 5.5rem);
+    --text-hero--line-height: 1;
+    --text-hero--letter-spacing: -0.035em;
     --text-display: 2.5rem;
     --text-display--line-height: 1.05;
     --text-display--letter-spacing: -0.03em;
@@ -110,6 +115,16 @@
 }
 
 @layer components {
+    /* Empty-state line drawings (Hairline): its six colours mapped onto ours, never its own. */
+    .empty-figure {
+        --hairline-plate: var(--card);
+        --hairline-hi: var(--ink-2);
+        --hairline-edge: var(--muted-foreground);
+        --hairline-mid: var(--input);
+        --hairline-lo: var(--border);
+        --hairline-stroke: 1;
+    }
+
     /* The signature frame (match ledger only): a hairline box with brighter corner ticks. */
     .ledger-frame {
         position: relative;
