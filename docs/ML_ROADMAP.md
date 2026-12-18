@@ -192,7 +192,13 @@ The harness enforces this. Otherwise a model can memorise identities and score f
   It is still judged by the decision rule like everything else.
 - **Steps 3 and 4** (learned weights with XGBoost; Gaussian Mixture profiles and percentiles) wait for the re-run and for library approval.
 
-**Proposal for V1.1 (not a decision).** V1's method, unchanged, with the automatic 30% threshold (0.3 × 90 × gameweeks played) in place of 900 minutes. Lists for players under 900 minutes would be marked "low confidence".
+**V1.1 decision (owner, 2026-12-19).**
+- 900 minutes stays the default.
+- Lists below 900 are to be offered only through an opt-in "Include players with fewer minutes" switch on the Similar tab, always low confidence, with their reasons.
+- The switch is proposed, not built: docs/engineering/PROPOSAL_FEWER_MINUTES_TOGGLE.md. It needs separate approval.
+- At gameweek 15 the 30% rule (405) is below the owner's 450-minute floor, so the switch would use 450 until gameweek 17.
+
+**Proposal for V1.1, as evaluated (superseded by the decision above).** V1's method, unchanged, with the automatic 30% threshold (0.3 × 90 × gameweeks played) in place of 900 minutes. Lists for players under 900 minutes would be marked "low confidence".
 
 Figures are from 2026-12-19, gameweek 15, where the automatic threshold is 405 minutes. They are aggregates from ML_EVAL_BASELINES.md sections 7 and 13.
 
@@ -337,6 +343,14 @@ The hypothesis stands until the re-runs at gameweeks 20, 25 and 38.
   - MAE and pinball loss per quantile;
   - interval coverage: the 10th to 90th percentile range should contain the truth about 80% of the time;
   - calibration plots, kept local.
+
+**Groundwork done (2026-12-19), NumPy only.**
+- **Built:** two naive baselines (last 5 gameweeks, season to date), a rolling-origin backtest that uses only gameweeks ≤ N, and simple empirical 80% ranges. A leakage test changes every future gameweek and checks that nothing at gameweek N moves.
+- **Results:**
+  - Season to date is the better per-90 baseline; the last 5 are slightly better for minutes.
+  - Ranges cover 74% to 84%, but only about 71% for players who play.
+- **Details:** analytics/ML_FORECAST_BASELINES.md.
+- **Next:** LightGBM waits for the owner's approval.
 
 **Done when** the backtest is reproducible, the chosen model beats the naive baselines on pinball loss with coverage within ±5 points of nominal, and the model card states where it fails: new signings, players back from injury, and managers who rotate heavily.
 
