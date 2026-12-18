@@ -82,7 +82,7 @@ describe('player directory', () => {
     await vi.waitFor(() => expect(rows()).toHaveLength(11)) // 001 and 010 to 019; searches include players no longer listed
     expect(api.playerCalls().some((u) => u.searchParams.get('q') === '0')).toBe(false)
 
-    const header = screen.getByRole('searchbox', { name: 'Search players' })
+    const header = screen.getByRole('combobox', { name: 'Search players' })
     await userEvent.type(header, '02{Enter}')
     expect(location()).toBe('/players?q=02')
     expect(screen.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('02')
@@ -149,15 +149,15 @@ describe('player directory', () => {
     fakeApi(makeSquad(4))
     renderApp('/players')
     await screen.findByRole('table')
-    await userEvent.click(screen.getByRole('button', { name: 'Add Player 001 to comparison' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add Player 002 to comparison' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Compare Player 001' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Compare Player 002' }))
     const tray = screen.getByRole('complementary', { name: /chosen for comparison/i })
     await userEvent.click(within(tray).getByRole('button', { name: /^compare$/i }))
     expect(location()).toBe('/compare?ids=1,2')
 
     await userEvent.click(screen.getByRole('link', { name: 'Players' }))
     await screen.findByRole('table')
-    await userEvent.click(screen.getByRole('button', { name: 'Add Player 003 to shortlist' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Shortlist Player 003' }))
     expect(shortlist.entries().map((e) => e.player_id)).toEqual(['3'])
     expect(screen.getByRole('link', { name: 'Shortlist, 1 saved' })).toBeInTheDocument()
   })

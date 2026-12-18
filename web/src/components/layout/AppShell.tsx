@@ -1,10 +1,15 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { Popover } from 'radix-ui'
-import { Menu, Search } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Dialog } from 'radix-ui'
+import gsap from 'gsap'
+import { Menu, X } from 'lucide-react'
+import { CommandSearch } from '@/components/layout/CommandSearch'
 import { DataLine } from '@/components/layout/DataLine'
+import { useReference } from '@/api/hooks'
+import { formatDate } from '@/lib/format'
 import { CompareTray } from '@/components/scout/CompareTray'
 import { Button } from '@/components/ui/button'
+import { motionAllowed } from '@/lib/motion'
 import { useShortlist } from '@/state/shortlist'
 import { cn } from '@/lib/utils'
 
@@ -14,16 +19,31 @@ const NAV = [
   { to: '/shortlist', label: 'Shortlist' },
 ]
 
-function isTyping(target: EventTarget | null) {
-  return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+// The footer's links say a little more, so each link name on the page stays unique.
+const FOOTER_NAV = [
+  { to: '/players', label: 'Player directory' },
+  { to: '/compare', label: 'Compare players' },
+  { to: '/shortlist', label: 'Your shortlist' },
+]
+
+const shortlistLabel = (saved: number) => (saved > 0 ? `Shortlist, ${saved} saved` : undefined)
+
+/** True once the page has scrolled; the navbar's bottom rule shows only then. */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  return scrolled
 }
 
 export function AppShell() {
-  const navigate = useNavigate()
   const { pathname } = useLocation()
   const saved = useShortlist().length
-  const [q, setQ] = useState('')
-  const searchRef = useRef<HTMLInputElement>(null)
+  const scrolled = useScrolled()
 
   // A new page (not a filter or tab change) starts at the top, with focus on the main region so screen
   // readers announce it. Profile tabs count as the same page.
@@ -36,23 +56,6 @@ export function AppShell() {
     document.getElementById('main')?.focus({ preventScroll: true })
   }, [page])
 
-  // "/" focuses the search field from anywhere, unless the user is already typing.
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !isTyping(event.target)) {
-        event.preventDefault()
-        searchRef.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    navigate(q.trim() ? `/players?q=${encodeURIComponent(q.trim())}` : '/players')
-  }
-
   return (
     <div className="flex min-h-svh flex-col">
       <a
@@ -61,107 +64,205 @@ export function AppShell() {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-8 px-8 max-[60rem]:gap-3 max-[60rem]:px-6">
-          <Link to="/" aria-label="PL-Dashboard home" className="rounded-sm text-base font-semibold">
-            PL-Dashboard
-          </Link>
-          <nav aria-label="Main" className="max-[60rem]:hidden">
-            <ul className="flex items-center gap-1">
-              {NAV.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    aria-label={item.to === '/shortlist' && saved > 0 ? `${item.label}, ${saved} saved` : undefined}
-                    className={({ isActive }) =>
-                      cn(
-                        'block rounded-sm px-3 py-1.5 text-sm transition-colors duration-120 ease-out motion-reduce:transition-none',
-                        isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
-                      )}
-                  >
-                    {item.label}
-                    {item.to === '/shortlist' && saved > 0 && (
-                      <span aria-hidden className="ml-1.5 tabular-nums text-muted-foreground">{saved}</span>
-                    )}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <NarrowMenu saved={saved} />
-          <form role="search" onSubmit={submit} className="ml-auto w-full max-w-xs min-w-0">
-            <label className="relative block">
-              <span className="sr-only">Search players</span>
-              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                ref={searchRef}
-                type="search"
-                name="q"
-                autoComplete="off"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search players"
-                className="h-9 w-full rounded-sm border border-input bg-card pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
-              />
-              <kbd
-                aria-hidden
-                className="pointer-events-none max-[60rem]:hidden absolute right-2 top-1/2 -translate-y-1/2 rounded-sm border border-input px-1.5 text-xs text-muted-foreground"
-              >
-                /
-              </kbd>
-            </label>
-          </form>
+      <header
+        data-scrolled={scrolled || undefined}
+        className="sticky top-0 z-40 border-b border-transparent bg-background/80 backdrop-blur-md transition-colors duration-200 motion-reduce:transition-none data-scrolled:border-border"
+      >
+        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-6 px-8 max-[60rem]:flex max-[60rem]:gap-2 max-[60rem]:px-4">
+          <Wordmark />
+          <MainNav saved={saved} pathname={pathname} />
+          <div className="flex min-w-0 items-center justify-end gap-3 max-[60rem]:flex-1">
+            <div className="w-full max-w-72 min-w-0 max-[60rem]:max-w-none">
+              <CommandSearch />
+            </div>
+            <DataLine className="max-[60rem]:hidden" />
+          </div>
+          <SheetMenu saved={saved} />
         </div>
       </header>
-      <div className="mx-auto w-full max-w-7xl px-8 pt-3 max-[60rem]:px-6">
-        <DataLine />
-      </div>
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-8 py-8 outline-none max-[60rem]:px-6">
+      <main
+        id="main"
+        tabIndex={-1}
+        className={cn(
+          'w-full flex-1 outline-none',
+          // The landing page lays out its own full-width sections; every other page sits in the container.
+          pathname !== '/' && 'mx-auto max-w-7xl px-8 py-10 max-[60rem]:px-6',
+        )}
+      >
         <Outlet />
       </main>
       {!pathname.startsWith('/compare') && <CompareTray />}
-      <footer className="border-t">
-        <p className="mx-auto max-w-7xl px-8 py-4 text-sm text-muted-foreground max-[60rem]:px-6">
-          Private, local use only. Statistics show resemblance in data, not tactical role or quality.
-        </p>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }
 
-/** Under 60rem the three section links move into a menu. */
-function NarrowMenu({ saved }: { saved: number }) {
-  const [open, setOpen] = useState(false)
+/** Data status, the sections again, and what the app is. */
+function SiteFooter() {
+  const { data } = useReference()
+  const gw = data?.meta.latest_final_gameweek
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <Button variant="ghost" size="sm" className="min-[60rem]:hidden">
-          <Menu aria-hidden />Menu
+    <footer className="border-t">
+      <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] gap-x-8 gap-y-4 px-8 py-10 text-sm max-[60rem]:grid-cols-1 max-[60rem]:px-6">
+        <div className="space-y-1 text-muted-foreground">
+          <p>Runs on this computer only, from public Fantasy Premier League match data.</p>
+          <p>Private, local use only. Statistics show resemblance in data, not tactical role or quality.</p>
+          {data && (
+            <p className="tabular-nums">
+              {gw ? `Gameweek ${gw} data` : 'Data'}, updated {formatDate(data.meta.data_as_of)}
+            </p>
+          )}
+        </div>
+        <nav aria-label="Footer" className="row-span-3 max-[60rem]:row-span-1 max-[60rem]:-ml-3">
+          <ul className="flex flex-wrap gap-x-1">
+            {FOOTER_NAV.map((item) => (
+              <li key={item.to}>
+                <Link to={item.to} className="flex h-11 items-center rounded-sm px-3 whitespace-nowrap text-ink-2 hover:text-foreground">
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </footer>
+  )
+}
+
+/** The app's name; a short form under 480px keeps it on one line. */
+function Wordmark() {
+  return (
+    <Link
+      to="/"
+      aria-label="PL-Dashboard home"
+      className="flex h-11 shrink-0 items-center justify-self-start rounded-sm text-lg font-semibold tracking-tight whitespace-nowrap"
+    >
+      <span className="max-[30rem]:hidden">PL-Dashboard</span>
+      <span className="min-[30rem]:hidden">PL</span>
+    </Link>
+  )
+}
+
+/** The three sections, centred, with a lime rule that slides to the current one. */
+function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
+  const listRef = useRef<HTMLUListElement>(null)
+  const barRef = useRef<HTMLSpanElement>(null)
+  const placed = useRef(false)
+
+  useLayoutEffect(() => {
+    const list = listRef.current
+    const bar = barRef.current
+    if (!list || !bar) return
+    function place(animate: boolean) {
+      const current = list!.querySelector<HTMLElement>('a[aria-current="page"]')
+      if (!current) {
+        gsap.set(bar, { autoAlpha: 0 })
+        placed.current = false
+        return
+      }
+      const to = { x: current.offsetLeft + 12, scaleX: Math.max(current.offsetWidth - 24, 0), autoAlpha: 1 }
+      if (animate && placed.current && motionAllowed()) gsap.to(bar, { ...to, duration: 0.32, ease: 'power3.out' })
+      else gsap.set(bar, to)
+      placed.current = true
+    }
+    place(true)
+    const onResize = () => place(false)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [pathname, saved])
+
+  return (
+    <nav aria-label="Main" className="justify-self-center max-[60rem]:hidden">
+      <ul ref={listRef} className="relative flex items-center gap-1">
+        {NAV.map((item) => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              aria-label={item.to === '/shortlist' ? shortlistLabel(saved) : undefined}
+              className={({ isActive }) =>
+                cn(
+                  'flex h-11 items-center gap-2 rounded-sm px-3 text-sm transition-colors duration-120 ease-out motion-reduce:transition-none',
+                  isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+            >
+              {item.label}
+              {/* The space keeps "Shortlist 2" two words, so the visible text is part of the name. */}
+              {item.to === '/shortlist' && saved > 0 && ' '}
+              {item.to === '/shortlist' && saved > 0 && (
+                <span aria-hidden className="min-w-5 rounded-full bg-muted px-1.5 text-center text-xs leading-5 tabular-nums text-ink-2">
+                  {saved}
+                </span>
+              )}
+            </NavLink>
+          </li>
+        ))}
+        <span
+          ref={barRef}
+          aria-hidden
+          className="pointer-events-none invisible absolute bottom-1 left-0 h-0.5 w-px origin-left rounded-full bg-primary"
+        />
+      </ul>
+    </nav>
+  )
+}
+
+/** Under 60rem the sections move into a sheet that slides in from the right, with big rows. */
+function SheetMenu({ saved }: { saved: number }) {
+  const [open, setOpen] = useState(false)
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  function onOpenAutoFocus() {
+    if (panelRef.current && motionAllowed()) {
+      gsap.from(panelRef.current, { xPercent: 100, duration: 0.32, ease: 'power3.out', clearProps: 'transform' })
+    }
+  }
+
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger asChild>
+        <Button variant="ghost" size="icon" className="min-[60rem]:hidden" aria-label="Menu">
+          <Menu aria-hidden className="size-5" />
         </Button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} className="z-50 w-56 rounded-sm border bg-popover p-1 text-popover-foreground">
-          <nav aria-label="Main">
-            <ul>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-background/80" />
+        <Dialog.Content
+          ref={panelRef}
+          onOpenAutoFocus={onOpenAutoFocus}
+          aria-describedby={undefined}
+          className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,88vw)] flex-col border-l bg-background p-4 outline-none"
+        >
+          <div className="flex items-center justify-between">
+            <Dialog.Title className="pl-2 text-lg font-semibold tracking-tight">Menu</Dialog.Title>
+            <Dialog.Close asChild>
+              <Button variant="ghost" size="icon" aria-label="Close menu"><X aria-hidden className="size-5" /></Button>
+            </Dialog.Close>
+          </div>
+          <nav aria-label="Main" className="mt-6">
+            <ul className="flex flex-col gap-1">
               {NAV.map((item) => (
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
                     onClick={() => setOpen(false)}
+                    aria-label={item.to === '/shortlist' ? shortlistLabel(saved) : undefined}
                     className={({ isActive }) => cn(
-                      'flex h-10 items-center justify-between rounded-sm px-3 text-sm',
-                      isActive ? 'bg-muted text-foreground' : 'text-ink-2 hover:bg-muted hover:text-foreground',
+                      'flex h-14 items-center justify-between rounded-md border-l-2 px-4 text-lg',
+                      isActive ? 'border-primary bg-muted text-foreground' : 'border-transparent text-ink-2 hover:bg-muted hover:text-foreground',
                     )}
                   >
                     {item.label}
-                    {item.to === '/shortlist' && saved > 0 && <span className="tabular-nums text-muted-foreground">{saved}</span>}
+                    {item.to === '/shortlist' && saved > 0 && (
+                      <span className="min-w-6 rounded-full bg-muted px-2 text-center text-sm leading-6 tabular-nums text-ink-2">{saved}</span>
+                    )}
                   </NavLink>
                 </li>
               ))}
             </ul>
           </nav>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+          <DataLine className="mt-auto self-start" />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

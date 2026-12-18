@@ -79,7 +79,7 @@ describe('app shell', () => {
 
   it('sends the header search to the directory', async () => {
     renderAt('/')
-    await userEvent.type(screen.getByRole('searchbox', { name: /search players/i }), '  rice {Enter}')
+    await userEvent.type(screen.getByRole('combobox', { name: /search players/i }), '  rice {Enter}')
     expect(screen.getByTestId('location')).toHaveTextContent('/players?q=rice')
   })
 
@@ -92,7 +92,7 @@ describe('app shell', () => {
 
   it('focuses the header search with the / key, but not while typing elsewhere', async () => {
     renderAt('/')
-    const header = screen.getByRole('searchbox', { name: /search players/i })
+    const header = screen.getByRole('combobox', { name: /search players/i })
     await userEvent.keyboard('/')
     expect(header).toHaveFocus()
     const home = screen.getByRole('searchbox', { name: /player name/i })
