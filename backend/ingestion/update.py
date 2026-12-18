@@ -7,6 +7,12 @@
    rejects the run (G-6, `incomplete_run`); the last valid dataset stays live.
 3. Log each step to S4.
 
+Network at wake (approved 2026-12-18, ML_DATA.md 3.1): launchd may start the job before the Mac's
+network is back. Before S1 runs, the update waits until the FPL host resolves (every 15 s, up to
+10 minutes); if it never does, it logs `network_unavailable` and stops without running S1. If S1 then
+fails having captured nothing (every manifest it wrote is `aborted` with no files), the update waits
+5 minutes and runs S1 once more. A partial capture is never retried.
+
 A lock file stops two updates overlapping (for example a manual update during the scheduled one).
 """
 
@@ -14,6 +20,8 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import json
+import socket
 import subprocess
 import sys
 import time
@@ -28,6 +36,30 @@ DEFAULT_DATABASE = REPO / "data/pl_dashboard.sqlite"
 DEFAULT_LOG = REPO / "data/logs/ingestion.log"
 LOCK = REPO / "data/logs/update.lock"
 CAPTURE_TIMEOUT_SECONDS = 3 * 60 * 60
+FPL_HOST = "fantasy.premierleague.com"
+NETWORK_WAIT_SECONDS = 10 * 60
+NETWORK_CHECK_INTERVAL_SECONDS = 15
+RETRY_DELAY_SECONDS = 5 * 60
+
+
+def resolves(host: str = FPL_HOST) -> bool:
+    try:
+        socket.getaddrinfo(host, 443)
+        return True
+    except OSError:
+        return False
+
+
+def wait_for_network(resolve=resolves, sleep=time.sleep, clock=time.monotonic,
+                     timeout: float = NETWORK_WAIT_SECONDS, interval: float = NETWORK_CHECK_INTERVAL_SECONDS) -> bool:
+    """True as soon as the FPL host resolves; False if it still does not after ``timeout`` seconds."""
+    deadline = clock() + timeout
+    while True:
+        if resolve():
+            return True
+        if clock() >= deadline:
+            return False
+        sleep(interval)
 
 
 def capture_command(archive: Path) -> list[str]:
@@ -39,7 +71,8 @@ def _manifests(archive: Path) -> set[Path]:
 
 
 def update(archive: Path = DEFAULT_ARCHIVE, database: Path = DEFAULT_DATABASE, log: Path = DEFAULT_LOG,
-           *, capture: list[str] | None = None, lock: Path = LOCK) -> int:
+           *, capture: list[str] | None = None, lock: Path = LOCK, resolve=resolves, sleep=time.sleep,
+           clock=time.monotonic) -> int:
     run_log.configure(log)
     lock.parent.mkdir(parents=True, exist_ok=True)
     with open(lock, "w") as handle:
@@ -48,17 +81,45 @@ def update(archive: Path = DEFAULT_ARCHIVE, database: Path = DEFAULT_DATABASE, l
         except BlockingIOError:
             run_log.record(event="update", step="lock", outcome="refused", message="another update is running")
             return 1
-        return _update(archive, database, capture or capture_command(archive))
+        if not wait_for_network(resolve, sleep, clock):
+            run_log.record(event="update", step="network", outcome="failed",
+                           message=f"network_unavailable: {FPL_HOST} did not resolve within "
+                                   f"{NETWORK_WAIT_SECONDS // 60} minutes; S1 not run, nothing ingested")
+            return 1
+        return _update(archive, database, capture or capture_command(archive), sleep)
 
 
-def _update(archive: Path, database: Path, capture: list[str]) -> int:
-    before, started = _manifests(archive), time.monotonic()
+def _run_capture(capture: list[str]) -> int | None:
     try:
-        completed = subprocess.run(capture, cwd=REPO, timeout=CAPTURE_TIMEOUT_SECONDS)
-        code = completed.returncode
+        return subprocess.run(capture, cwd=REPO, timeout=CAPTURE_TIMEOUT_SECONDS).returncode
     except subprocess.TimeoutExpired:
-        code = None
+        return None
+
+
+def _captured_nothing(manifests: list[Path]) -> bool:
+    """Every manifest S1 wrote says it aborted with no files (or it wrote none)."""
+    for path in manifests:
+        try:
+            m = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        if m.get("status") != "aborted" or m.get("files"):
+            return False
+    return True
+
+
+def _update(archive: Path, database: Path, capture: list[str], sleep=time.sleep) -> int:
+    before, started = _manifests(archive), time.monotonic()
+    code = _run_capture(capture)
     new = sorted(_manifests(archive) - before)
+    if code != 0 and _captured_nothing(new):
+        run_log.record(event="update", step="capture", outcome="retrying", exit_code=code,
+                       new_runs=[p.stem for p in new],
+                       message=f"capture got nothing; retrying once in {RETRY_DELAY_SECONDS // 60} minutes")
+        sleep(RETRY_DELAY_SECONDS)
+        before = _manifests(archive)
+        code = _run_capture(capture)
+        new = sorted(_manifests(archive) - before)
     seconds = round(time.monotonic() - started, 1)
     if code != 0:
         run_log.record(event="update", step="capture", outcome="failed", exit_code=code, seconds=seconds,
