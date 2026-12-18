@@ -1,16 +1,17 @@
+import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet, useParams } from 'react-router'
-import { ChevronLeft } from 'lucide-react'
+import { Bookmark, BookmarkCheck, Check, ChevronLeft, Plus } from 'lucide-react'
 import { usePlayer } from '@/api/hooks'
-import type { ProfileResponse } from '@/api/types'
-import { Flag } from '@/components/scout/Flag'
-import { RowActions } from '@/components/scout/RowActions'
+import type { PlayerSummary, ProfileResponse } from '@/api/types'
 import { StatValueText } from '@/components/scout/StatValueText'
-import { ErrorState, LoadingRows } from '@/components/scout/states'
+import { ErrorState, LoadingProfile } from '@/components/scout/states'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/api/client'
 import { INACTIVE_LABEL, POSITION_LABEL } from '@/lib/labels'
 import { useDocumentTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
+import { COMPARE_MAX, compareSelection, useCompareSelection } from '@/state/compare'
+import { shortlist, useShortlist } from '@/state/shortlist'
 
 const LOW_MINUTES = 900
 
@@ -26,7 +27,7 @@ export function PlayerLayout() {
         <Link to="/players"><ChevronLeft aria-hidden />Players</Link>
       </Button>
       {profile.isPending ? (
-        <LoadingRows label="Loading player" rows={6} columns={3} />
+        <LoadingProfile label="Loading player" />
       ) : profile.isError ? (
         <>
           <ErrorState error={profile.error} onRetry={() => profile.refetch()} />
@@ -37,12 +38,7 @@ export function PlayerLayout() {
       ) : (
         <>
           <PlayerHeader profile={profile.data} />
-          <nav aria-label="Player sections" className="border-b">
-            <ul className="flex gap-6">
-              <li><Tab to={`/players/${encodeURIComponent(id)}`} end>Season statistics</Tab></li>
-              <li><Tab to={`/players/${encodeURIComponent(id)}/similar`}>Similar players</Tab></li>
-            </ul>
-          </nav>
+          <ActionBar id={id} player={profile.data.player} />
           <Outlet context={profile.data} />
         </>
       )}
@@ -50,13 +46,31 @@ export function PlayerLayout() {
   )
 }
 
-function Tab({ to, end, children }: { to: string; end?: boolean; children: React.ReactNode }) {
+/**
+ * Sticky under the navbar: the two sections (statistics, similar players) as URL tabs on the left,
+ * the two actions on the right. The Similar players tab is the bar's "Similar players" action.
+ */
+function ActionBar({ id, player }: { id: string; player: PlayerSummary }) {
+  return (
+    <div className="sticky top-16 z-30 flex items-center justify-between gap-3 border-b bg-background">
+      <nav aria-label="Player sections" className="min-w-0">
+        <ul className="flex gap-6 max-[30rem]:gap-4">
+          <li><Tab to={`/players/${encodeURIComponent(id)}`} end>Season statistics</Tab></li>
+          <li><Tab to={`/players/${encodeURIComponent(id)}/similar`}>Similar players</Tab></li>
+        </ul>
+      </nav>
+      <ProfileActions player={player} />
+    </div>
+  )
+}
+
+function Tab({ to, end, children }: { to: string; end?: boolean; children: ReactNode }) {
   return (
     <NavLink
       to={to}
       end={end}
       className={({ isActive }) => cn(
-        '-mb-px block rounded-t-sm border-b-2 py-2.5 text-sm transition-colors duration-120 motion-reduce:transition-none',
+        '-mb-px flex h-14 items-center border-b-2 text-sm whitespace-nowrap transition-colors duration-120 motion-reduce:transition-none',
         isActive ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
       )}
     >
@@ -65,42 +79,96 @@ function Tab({ to, end, children }: { to: string; end?: boolean; children: React
   )
 }
 
+/**
+ * Compare and Shortlist, as pressed toggles named like the directory rows ("Compare Tester"): the
+ * visible word plus the player, so the name never changes and aria-pressed says whether it is on.
+ * Under 48rem the buttons show their icons only.
+ */
+function ProfileActions({ player }: { player: PlayerSummary }) {
+  const selection = useCompareSelection()
+  const saved = useShortlist().some((e) => e.player_id === player.player_id)
+  const chosen = selection.some((x) => x.player_id === player.player_id)
+  const full = !chosen && selection.length >= COMPARE_MAX
+
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <Button
+        variant={chosen ? 'secondary' : 'outline'}
+        aria-pressed={chosen}
+        aria-label={`Compare ${player.display_name}`}
+        disabled={full}
+        title={full ? `Up to ${COMPARE_MAX} players can be compared` : undefined}
+        onClick={() => (chosen ? compareSelection.remove(player.player_id) : compareSelection.add(player))}
+        className="max-[48rem]:size-11 max-[48rem]:px-0"
+      >
+        {chosen ? <Check aria-hidden /> : <Plus aria-hidden />}
+        <ActionWords text="Compare" />
+      </Button>
+      <Button
+        variant={saved ? 'secondary' : 'outline'}
+        aria-pressed={saved}
+        aria-label={`Shortlist ${player.display_name}`}
+        onClick={() => (saved ? shortlist.remove(player.player_id) : shortlist.add(player.player_id))}
+        className="max-[48rem]:size-11 max-[48rem]:px-0"
+      >
+        {saved ? <BookmarkCheck aria-hidden /> : <Bookmark aria-hidden />}
+        <ActionWords text="Shortlist" />
+      </Button>
+    </div>
+  )
+}
+
+/** The visible word; the button's name (aria-label) adds the player's name. Hidden under 48rem. */
+function ActionWords({ text }: { text: string }) {
+  return <span className="max-[48rem]:hidden">{text}</span>
+}
+
 function PlayerHeader({ profile }: { profile: ProfileResponse }) {
   const { player, appearances, period } = profile
   const fullName = [player.first_name, player.last_name].filter(Boolean).join(' ')
   const minutes = player.minutes.state === 'recorded' ? player.minutes.value ?? 0 : null
   const season = period.to_gameweek ? `${period.season}, to gameweek ${period.to_gameweek}` : period.season
+  const lowMinutes = minutes !== null && minutes > 0 && minutes < LOW_MINUTES
+  const inactive = player.lifecycle_status === 'inactive'
 
   return (
-    <header className="flex flex-wrap items-start justify-between gap-6">
-      <div className="min-w-0 space-y-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-title font-semibold">{player.display_name}</h1>
-            {player.lifecycle_status === 'inactive' && <Flag>{INACTIVE_LABEL}</Flag>}
-            {minutes !== null && minutes > 0 && minutes < LOW_MINUTES && <Flag>Under {LOW_MINUTES} minutes</Flag>}
-          </div>
-          {fullName && fullName !== player.display_name && <p className="text-ink-2">{fullName}</p>}
+    <header className="rounded-xl border bg-card p-8 max-[60rem]:p-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div className="min-w-0">
+          <h1 className="min-w-0 text-[clamp(2.25rem,1.5rem+2.6vw,3.75rem)] leading-none font-medium tracking-[-0.03em] [overflow-wrap:break-word]">
+            {player.display_name}
+          </h1>
+          {fullName && fullName !== player.display_name && <p className="mt-2 text-lg text-ink-2">{fullName}</p>}
         </div>
-        <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-          <Fact label="Club">{player.club.name}</Fact>
-          <Fact label="Position">{POSITION_LABEL[player.position]}</Fact>
-          <Fact label="Age"><StatValueText stat={player.age} /></Fact>
-          <Fact label="Minutes"><StatValueText stat={player.minutes} /></Fact>
-          <Fact label="Appearances"><StatValueText stat={appearances} /></Fact>
-          <Fact label="Season">{season}</Fact>
-        </dl>
+        {(inactive || lowMinutes) && (
+          <ul aria-label="Flags" className="flex flex-wrap gap-2">
+            {lowMinutes && <li><WordChip>Under {LOW_MINUTES} minutes</WordChip></li>}
+            {inactive && <li><WordChip>{INACTIVE_LABEL}</WordChip></li>}
+          </ul>
+        )}
       </div>
-      <RowActions player={player} />
+      <dl className="mt-8 grid grid-cols-[repeat(3,minmax(0,1.4fr))_repeat(3,minmax(0,1fr))] gap-3 max-[75rem]:grid-cols-3 max-[30rem]:grid-cols-2">
+        <Chip label="Club" large>{player.club.name}</Chip>
+        <Chip label="Minutes" large><StatValueText stat={player.minutes} /></Chip>
+        <Chip label="Appearances" large><StatValueText stat={appearances} /></Chip>
+        <Chip label="Position">{POSITION_LABEL[player.position]}</Chip>
+        <Chip label="Age"><StatValueText stat={player.age} /></Chip>
+        <Chip label="Season">{season}</Chip>
+      </dl>
     </header>
   )
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+function Chip({ label, large = false, children }: { label: string; large?: boolean; children: ReactNode }) {
   return (
-    <div>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-base text-foreground">{children}</dd>
+    <div className={cn('flex min-w-0 flex-col gap-2 rounded-lg bg-muted px-5 py-4')}>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className={cn('min-w-0 tabular-nums', large ? 'text-2xl font-medium' : 'text-base')}>{children}</dd>
     </div>
   )
+}
+
+/** A status word as a chip: quiet, never a coloured dot. */
+function WordChip({ children }: { children: ReactNode }) {
+  return <span className="inline-flex h-8 items-center rounded-full border border-input px-3 text-sm text-ink-2">{children}</span>
 }

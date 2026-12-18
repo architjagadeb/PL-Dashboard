@@ -107,8 +107,8 @@ describe('player profile', () => {
   it('adds the player to the comparison and the shortlist from the header', async () => {
     fakeApi([player], { 7: makeProfile(player) })
     renderApp('/players/7')
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Tester to comparison' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add Tester to shortlist' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Compare Tester' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Shortlist Tester' }))
     expect(compareSelection.items().map((x) => x.player_id)).toEqual(['7'])
     expect(shortlist.entries().map((e) => e.player_id)).toEqual(['7'])
   })
@@ -125,5 +125,49 @@ describe('player profile', () => {
     renderApp('/players')
     await userEvent.click(await screen.findByRole('link', { name: 'Tester' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Tester' })).toBeInTheDocument()
+  })
+})
+
+describe('player profile as cards', () => {
+  it('puts club, minutes and appearances in the header card as the large chips', async () => {
+    fakeApi([player], { 7: makeProfile(player) })
+    renderApp('/players/7')
+    const header = (await screen.findByRole('heading', { level: 1, name: 'Tester' })).closest('header')!
+    const chips = within(header).getAllByRole('definition').map((dd) => [dd.previousElementSibling?.textContent, dd.className.includes('text-2xl')])
+    expect(chips).toEqual([['Club', true], ['Minutes', true], ['Appearances', true], ['Position', false], ['Age', false], ['Season', false]])
+  })
+
+  it('shows each group as a card with its own labelled table, real zeros as 0', async () => {
+    const profile = makeProfile(player)
+    const i = profile.season_stats.findIndex((x) => x.metric_id === 'goals_scored')
+    profile.season_stats[i] = { ...profile.season_stats[i], total: { value: 0, state: 'recorded' }, per_90: { value: 0, state: 'recorded' } }
+    fakeApi([player], { 7: profile })
+    renderApp('/players/7')
+    const card = await screen.findByRole('region', { name: 'Attacking' })
+    expect(within(card).getByRole('table', { name: /attacking: season total and per 90/i })).toBeInTheDocument()
+    const goals = within(card).getByRole('rowheader', { name: 'Goals scored' }).closest('tr')!
+    expect(within(goals).getAllByRole('cell').map((c) => c.textContent)).toEqual(['0', '0.00'])
+    expect(goals.querySelector('[data-mark="no-value"]')).toBeNull()
+  })
+
+  it('keeps the tabs and both actions together in the sticky bar', async () => {
+    fakeApi([player], { 7: makeProfile(player) })
+    renderApp('/players/7')
+    const tabs = await screen.findByRole('navigation', { name: 'Player sections' })
+    const bar = tabs.parentElement!
+    expect(bar.className).toContain('sticky')
+    expect(within(bar).getByRole('link', { name: 'Similar players' })).toHaveAttribute('href', '/players/7/similar')
+    await userEvent.click(within(bar).getByRole('button', { name: 'Compare Tester' }))
+    expect(within(bar).getByRole('button', { name: 'Compare Tester' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(bar).getByRole('button', { name: 'Shortlist Tester' }))
+    expect(within(bar).getByRole('button', { name: 'Shortlist Tester' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('puts the API notices in one callout under the header', async () => {
+    fakeApi([player], { 7: makeProfile(player) })
+    renderApp('/players/7')
+    const notes = await screen.findByRole('region', { name: /notes on this data/i })
+    expect(notes).toHaveTextContent('Position-relative percentiles are not available yet.')
+    expect(notes.className).toContain('rounded-lg')
   })
 })

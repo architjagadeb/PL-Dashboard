@@ -6,8 +6,9 @@ import { shortlist, useShortlist } from '@/state/shortlist'
 import { cn } from '@/lib/utils'
 
 /**
- * "Compare" and "Shortlist" toggles for one player. Pressed state is announced (aria-pressed);
- * compare is disabled, with the reason, once four players are chosen.
+ * "Compare" and "Shortlist" toggles for one player. Each name is its visible word plus the player
+ * ("Compare Abbot"), so it never changes; whether it is on is announced by aria-pressed (WCAG 2.5.3:
+ * the visible word is part of the name). Compare is disabled, with the reason, once four are chosen.
  */
 export function RowActions({ player, className }: { player: PlayerSummary; className?: string }) {
   const selection = useCompareSelection()
@@ -22,7 +23,7 @@ export function RowActions({ player, className }: { player: PlayerSummary; class
         size="sm"
         variant={chosen ? 'secondary' : 'ghost'}
         aria-pressed={chosen}
-        aria-label={chosen ? `Remove ${name} from comparison` : `Add ${name} to comparison`}
+        aria-label={`Compare ${name}`}
         disabled={full}
         title={full ? `Up to ${COMPARE_MAX} players can be compared` : undefined}
         onClick={() => (chosen ? compareSelection.remove(player.player_id) : compareSelection.add(player))}
@@ -34,11 +35,11 @@ export function RowActions({ player, className }: { player: PlayerSummary; class
         size="sm"
         variant={saved ? 'secondary' : 'ghost'}
         aria-pressed={saved}
-        aria-label={saved ? `Remove ${name} from shortlist` : `Add ${name} to shortlist`}
+        aria-label={`Shortlist ${name}`}
         onClick={() => (saved ? shortlist.remove(player.player_id) : shortlist.add(player.player_id))}
       >
         {saved ? <BookmarkCheck aria-hidden /> : <Bookmark aria-hidden />}
-        {saved ? 'Shortlisted' : 'Shortlist'}
+        Shortlist
       </Button>
     </div>
   )

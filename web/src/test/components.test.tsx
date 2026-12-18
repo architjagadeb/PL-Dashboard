@@ -77,11 +77,11 @@ describe('PlayerCell', () => {
 describe('RowActions and CompareTray', () => {
   it('adds to and removes from the shortlist, without duplicates', async () => {
     wrap(<RowActions player={makePlayer()} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Add Test Player to shortlist' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Shortlist Test Player' }))
     expect(shortlist.entries().map((e) => e.player_id)).toEqual(['1'])
     shortlist.add('1')
     expect(shortlist.entries()).toHaveLength(1)
-    const remove = screen.getByRole('button', { name: 'Remove Test Player from shortlist' })
+    const remove = screen.getByRole('button', { name: 'Shortlist Test Player' })
     expect(remove).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(remove)
     expect(shortlist.entries()).toEqual([])
@@ -92,18 +92,18 @@ describe('RowActions and CompareTray', () => {
     wrap(<>{players.map((p) => <RowActions key={p.player_id} player={p} />)}<CompareTray /></>)
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add Player 1 to comparison' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Compare Player 1' }))
     const tray = screen.getByRole('complementary', { name: /chosen for comparison/i })
     expect(tray).toHaveTextContent('Choose one more player')
     expect(screen.getByRole('button', { name: /^compare$/i })).toBeDisabled()
 
-    for (const id of ['2', '3', '4']) await userEvent.click(screen.getByRole('button', { name: `Add Player ${id} to comparison` }))
-    expect(screen.getByRole('button', { name: 'Add Player 5 to comparison' })).toBeDisabled()
+    for (const id of ['2', '3', '4']) await userEvent.click(screen.getByRole('button', { name: `Compare Player ${id}` }))
+    expect(screen.getByRole('button', { name: 'Compare Player 5' })).toBeDisabled()
     expect(screen.getByRole('button', { name: /^compare$/i })).toBeEnabled()
 
     await userEvent.click(within(tray).getByRole('button', { name: 'Remove Player 2 from comparison' }))
     expect(compareSelection.items().map((x) => x.player_id)).toEqual(['1', '3', '4'])
-    expect(screen.getByRole('button', { name: 'Add Player 5 to comparison' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Compare Player 5' })).toBeEnabled()
   })
 })
 
