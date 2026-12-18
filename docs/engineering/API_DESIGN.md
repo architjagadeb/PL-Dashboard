@@ -117,7 +117,7 @@ A `null` value never appears with `recorded`. A `0` never stands in for any othe
 - In V1, `availability` is therefore either `"unavailable_to_league"` or `null`. `null` means "no approved provider-neutral state applies"; it does **not** mean the player is available.
 - Further values (for example, for injury or suspension) may be added only when a provider-neutral mapping is approved and documented in C1. This is an additive change within `v1` (section 8).
 - Clients must accept unknown values and treat them like `null`.
-- `lifecycle_status` (`active` or `inactive`) remains the field that decides inclusion and exclusion (AC-125, AC-127). `availability` is informational.
+- `lifecycle_status` (`active` or `inactive`) remains the field that decides inclusion and exclusion (AC-125, AC-127; V1 similarity deviation: A-11). `availability` is informational.
 
 ## 4.4 `Period`
 
@@ -257,18 +257,18 @@ Current-season and historical data are kept separate (FR-49). **Unknown `player_
 
 ## 5.7 `GET /api/v1/players/{player_id}/similar`: Similar Player Search
 
-**Serves:** FR-20–FR-30, BR-03–BR-05, BR-08, AC-035–AC-053, AC-127.
+**Serves:** FR-20–FR-30, BR-03–BR-05, BR-08, AC-035–AC-053. AC-127 is **not met in V1** (deviation A-11).
 
 | Parameter | Notes |
 |---|---|
 | `limit` | Number of results. The default for each position group comes from configuration (see `/reference`). |
-| `club`, `age_min`, `age_max`, `minutes_min`, `filter` | Discovery filters applied **before** ranking (BR-04, AC-050), using the same syntax and A-3 rules as the directory |
+| `club`, `age_min`, `age_max`, `minutes_min`, `filter` | Discovery filters applied **before** ranking (BR-04, AC-050), using the same syntax and A-3 rules as the directory. **[Deferred in V1: A-12]** Not implemented; the response reports `pool.filters_applied: []`. |
 
 **Fixed rules, not parameters:**
 - Candidates come only from the query player's position group (FR-22, BR-05, AC-040).
 - The query player is excluded (AC-038).
-- Inactive players are excluded (AC-127).
-- Candidates below the configured minimum minutes are excluded (FR-28, AC-048). The threshold is shown in `/reference` and in this response.
+- **[Deviation from AC-127, approved: A-11]** Inactive players are **not** excluded in V1. The frozen V1 similarity configuration (`experimental-b0-v1`, `include_inactive=True`) keeps them in the pool, as in the Phase 5.4 review; excluding them would change the 153 reviewed lists. Each inactive candidate is marked with `lifecycle_status: "inactive"`, and the response carries the `inactive_candidates` notice.
+- Candidates below the configured minimum minutes are excluded (FR-28, AC-048). The threshold is shown in `/reference` and in this response. V1 uses 900 minutes; the experimental 450-minute option is not offered by the API **[Deferred: A-12]**.
 - **Adjustable feature weights (FR-27, AC-045–AC-047) are not offered in v1 [Approved: A-6].** They wait for an approved weighting method.
 
 **Response:**
@@ -458,6 +458,8 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | A-8 | `player_id` is opaque; its stability is provided by D5 (SYSTEM_ARCHITECTURE 11) |
 | A-9 | GET with query parameters for the directory; read-only POST with a JSON body for discovery and comparison |
 | A-10 | Trend metrics are computed by C5. The trend window is a C5 metric-design decision. |
+| A-11 | **Approved 2026-12-18. Deviation from AC-127 (V1 only).** Similar Player Search keeps inactive players in the candidate pool, because the frozen V1 configuration includes them and excluding them would change the 153 reviewed lists. They are marked inactive and announced by the `inactive_candidates` notice. Revisit with the V2 model. Discovery (5.8) is unaffected. |
+| A-12 | **Approved 2026-12-18.** Deferred from V1 similarity (5.7): discovery filters before ranking (`club`, `age_min`, `age_max`, `minutes_min`, `filter`) and the experimental 450-minute threshold. Both would change the pool, and so the rankings, of the frozen configuration. |
 
 ## 12.2 Open questions carried forward
 
@@ -481,7 +483,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 |---|---|
 | FR-01–FR-10, FR-29, FR-69–FR-71; AC-001–AC-022, AC-049, AC-128 | 5.3, 5.1, 5.2 |
 | FR-11–FR-19; AC-023–AC-034 | 5.4 |
-| FR-20–FR-30; AC-035–AC-053 (AC-045–AC-047 deferred, A-6); AC-127 | 5.7 |
+| FR-20–FR-30; AC-035–AC-053 (AC-045–AC-047 deferred, A-6; AC-050 deferred, A-12); AC-127 (V1 deviation, A-11) | 5.7 |
 | FR-31–FR-37; AC-054–AC-062; AC-127 | 5.8 |
 | FR-38–FR-44; AC-063–AC-074 | 5.9 |
 | FR-45–FR-49; AC-075–AC-080 | 5.6 |
@@ -504,6 +506,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | 0.1 | 2026-12-17 | Review corrections: `meta` scope (4.1); `/status` before any run and `latest_failure` null (5.1); comparison dedupe before the 2–4 check (5.9); `excluded_missing_count` definition (4.6); default directory sort and `rank_by` rules (5.3, 5.8); `availability` contract (4.3); loopback binding, Host validation and exact-origin CORS (10) |
 | 0.1 | 2026-12-17 | Cross-reference update: OQ-06 resolved by SYSTEM_ARCHITECTURE D5 (sections 3, 12.1, 12.2) |
 | 0.1 | 2026-12-17 | Cross-reference update: OQ-02 resolved (launchd daily update); no endpoint change |
+| 0.1 | 2026-12-18 | 5.7: A-11 (approved deviation from AC-127: inactive players kept in V1 similarity, marked, with a notice) and A-12 (discovery filters and the 450-minute option deferred); sections 4.3, 12.1, 13 |
 
 ---
 

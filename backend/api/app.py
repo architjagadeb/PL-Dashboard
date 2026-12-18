@@ -17,16 +17,21 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.api import directory, profile
+from backend.api import similar as similar_view
 from backend.api.data import DataSource, NoDataset, StoreUnavailable
-from backend.api.schemas import (Club, DirectoryResponse, EmptyReason, Meta, Period, PlayerSummary, ProfileResponse,
-                                 StatValue)
+from backend.api.schemas import (Abstention, Club, Confidence, Contribution, DirectoryResponse, EmptyReason,
+                                 Explanation, Meta, Period, PlayerSummary, Pool, ProfileResponse, SimilarityMeta,
+                                 SimilarResponse, SimilarResult, StatValue)
 from backend.similarity.read_model import DEFAULT_DATABASE
+from backend.similarity.service import EXCLUDED, similar_players
+from backend.similarity.settings import SimilaritySettings
 
 log = logging.getLogger("backend.api")
 
 DEFAULT_PORT = 8000
 DEFAULT_FRONTEND_ORIGIN = "http://localhost:5173"       # Vite's default dev server (ADR-0004)
 LIMIT_DEFAULT, LIMIT_MAX = 50, 200                      # API_DESIGN 3: set in Phase 6
+SIMILAR_LIMIT_MAX = 50
 PROBLEM = "application/problem+json"
 
 
@@ -42,6 +47,18 @@ def loopback_hosts(port: int) -> set[str]:
     return {f"{h}:{port}" for h in ("localhost", "127.0.0.1", "[::1]")}
 
 
+def NOT_FOUND():
+    return problem(404, "player_not_found", "Player not found", "There is no player with this ID.")
+
+
+def resolve_id(player_id: str, ds) -> int | None:
+    """Opaque IDs (A-8): only the exact canonical string of a known player matches ("0012" is not 12)."""
+    if not (player_id.isascii() and player_id.isdigit() and len(player_id) < 19):
+        return None
+    pid = int(player_id)
+    return pid if str(pid) == player_id and pid in ds.model.players.index else None
+
+
 def summary(pid, r, as_of: date) -> PlayerSummary:
     """API_DESIGN 4.3, from a read-model player row."""
     age = directory.ages(pd.Series([r["birth_date"]]), as_of).iloc[0]
@@ -54,9 +71,13 @@ def summary(pid, r, as_of: date) -> PlayerSummary:
 
 
 def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | None = None,
-               frontend_origin: str = DEFAULT_FRONTEND_ORIGIN) -> FastAPI:
+               frontend_origin: str = DEFAULT_FRONTEND_ORIGIN,
+               similarity_settings: SimilaritySettings | None = None) -> FastAPI:
+    """similarity_settings exists for tests on small synthetic data; the server always uses the frozen
+    V1 default (SimilaritySettings()), and no request parameter can change it."""
     app = FastAPI(title="PL-Dashboard API", version="v1", docs_url="/api/v1/docs", openapi_url="/api/v1/openapi.json")
     source = DataSource(database)
+    frozen_settings = similarity_settings or SimilaritySettings()
     hosts = allowed_hosts if allowed_hosts is not None else loopback_hosts(DEFAULT_PORT)
 
     # Middleware order: the Host check runs first, before CORS and routing (DNS-rebinding protection).
@@ -118,12 +139,9 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
              responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
     def player_profile(player_id: Annotated[str, P(max_length=64)]):
         ds = source.current()
-        # Opaque IDs (A-8): only the exact canonical string matches ("0012" or "+12" is not player 12).
-        pid = int(player_id) if player_id.isascii() and player_id.isdigit() and len(player_id) < 19 else None
-        if pid is not None and str(pid) != player_id:
-            pid = None
-        if pid is None or pid not in ds.model.players.index:    # opaque IDs: anything unknown is not found
-            return problem(404, "player_not_found", "Player not found", "There is no player with this ID.")
+        pid = resolve_id(player_id, ds)
+        if pid is None:
+            return NOT_FOUND()
         meta = ds.meta
         stats = profile.season_stats(ds.model, pid)
         return ProfileResponse(
@@ -133,5 +151,51 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
                           from_gameweek=1, to_gameweek=meta["latest_final_gameweek"]),
             appearances=StatValue.of(ds.model.totals.at[pid, "appearances"]),
             season_stats=stats, percentiles=[], notices=profile.notices(ds.model, pid, stats))
+
+    @app.get("/api/v1/players/{player_id}/similar", response_model=SimilarResponse,
+             responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
+    def similar(player_id: Annotated[str, P(max_length=64)],
+                limit: Annotated[int | None, Q(ge=1, le=SIMILAR_LIMIT_MAX,
+                                               description="Results; default per position group")] = None):
+        ds = source.current()
+        pid = resolve_id(player_id, ds)
+        if pid is None:
+            return NOT_FOUND()
+        model, settings = ds.model, frozen_settings                # the frozen V1 configuration, unchanged
+        result = similar_players(model, pid, settings, k=limit)
+        meta = ds.meta
+        as_of = date.fromisoformat(meta["data_as_of"][:10])
+        code_of = {label: code for code, label in model.labels.items()}
+        abstained = result.outcome == EXCLUDED
+        pool = None
+        if result.pool:
+            pool = Pool(position=result.pool["position"],
+                        eligible_candidates=None if abstained else result.pool["eligible"] - 1,
+                        min_minutes=settings.min_minutes, validated_min_minutes=settings.validated_min_minutes,
+                        features=[code_of.get(f, f) for f in result.pool.get("features", [])],
+                        features_dropped=[code_of.get(f, f) for f in result.pool.get("features_dropped", [])],
+                        excluded_missing_data=len(result.pool.get("excluded_missing_data", [])), filters_applied=[])
+        players = model.players
+        results = [SimilarResult(
+            rank=c.rank, player=summary(c.player_id, players.loc[c.player_id], as_of), score=round(c.distance, 4),
+            below_validated_minutes=c.below_validated_minutes,
+            explanation=Explanation(matches_on=c.matches_on, differs_on=c.differs_on),
+            contributions=[Contribution(metric_id=f, label=model.labels.get(f, f),
+                                        query_value=StatValue.of(round(players.at[pid, f], 4)),
+                                        candidate_value=StatValue.of(round(players.at[c.player_id, f], 4)),
+                                        contribution=round(share, 4))
+                           for f, share in sorted(c.contributions.items(), key=lambda kv: -kv[1])])
+            for c in result.candidates]
+        return SimilarResponse(
+            meta=SimilarityMeta(**meta, similarity_configuration_version=settings.name),
+            configuration_status=result.configuration_status,
+            query_player=summary(pid, players.loc[pid], as_of),
+            status="abstained" if abstained else "ok",
+            abstention_reason=Abstention(code=similar_view.abstention_code(result), message=result.reasons[-1])
+            if abstained else None,
+            pool=pool, results=results,
+            confidence=Confidence(category=None if abstained else result.confidence,
+                                  reasons=[] if abstained else result.reasons),
+            notices=similar_view.notices(model, result))
 
     return app

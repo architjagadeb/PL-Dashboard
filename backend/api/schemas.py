@@ -92,3 +92,66 @@ class ProfileResponse(BaseModel):
     season_stats: list[SeasonStat]
     percentiles: list[dict]   # empty until the percentile methodology is approved (FR-17 is P1)
     notices: list[Notice]
+
+
+class SimilarityMeta(Meta):
+    similarity_configuration_version: str
+
+
+class Contribution(BaseModel):
+    """One feature's part in a match (FR-26, AC-042–AC-044). Values are per 90; `contribution` is the
+    feature's share of the squared distance (all shares of a result sum to 1)."""
+    metric_id: str
+    label: str
+    query_value: StatValue
+    candidate_value: StatValue
+    contribution: float
+
+
+class Explanation(BaseModel):
+    matches_on: list[str]
+    differs_on: list[str]
+
+
+class SimilarResult(BaseModel):
+    rank: int
+    player: PlayerSummary
+    score: float                       # Euclidean distance in pool-standardised per-90 units: lower = closer
+    below_validated_minutes: bool
+    explanation: Explanation
+    contributions: list[Contribution]
+
+
+class Confidence(BaseModel):
+    category: Literal["normal", "low"] | None   # None when the search abstained
+    reasons: list[str]
+
+
+class Abstention(BaseModel):
+    code: Literal["unsupported_position_group", "insufficient_reference_minutes", "insufficient_features",
+                  "no_eligible_candidates"]
+    message: str
+
+
+class Pool(BaseModel):
+    position: str
+    eligible_candidates: int | None
+    min_minutes: int
+    validated_min_minutes: int
+    features: list[str]               # metric_ids compared
+    features_dropped: list[str]
+    excluded_missing_data: int        # eligible players left out because a feature is missing (AC-052)
+    filters_applied: list[str]        # discovery filters are not offered yet: always empty
+
+
+class SimilarResponse(BaseModel):
+    """API_DESIGN 5.7."""
+    meta: SimilarityMeta
+    configuration_status: str
+    query_player: PlayerSummary
+    status: Literal["ok", "abstained"]
+    abstention_reason: Abstention | None
+    pool: Pool | None
+    results: list[SimilarResult]
+    confidence: Confidence
+    notices: list[Notice]
