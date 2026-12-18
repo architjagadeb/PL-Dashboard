@@ -9,7 +9,10 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e": "node scripts/e2e-synthetic.mjs",
+    "e2e:axe": "node scripts/e2e-synthetic.mjs e2e/axe.e2e.ts",
+    "e2e:screens": "node scripts/e2e-synthetic.mjs e2e/screens.e2e.ts e2e/touch.e2e.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

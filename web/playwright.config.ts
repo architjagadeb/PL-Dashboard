@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
-// Screenshots and accessibility scans. BR-11: point SCREENS_BASE only at a dev server whose API
-// serves the synthetic test database, never the real one.
+// Screenshots and accessibility scans. Run them with `npm run e2e` (scripts/e2e-synthetic.mjs), which
+// starts an API on the synthetic test database and sets SCREENS_BASE and SCREENS_OUT. BR-11: never point
+// SCREENS_BASE at a server whose API serves the real database.
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.e2e.ts',

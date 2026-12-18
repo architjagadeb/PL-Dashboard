@@ -217,7 +217,11 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
 - Verified in a rendered browser at 1440 and 390 (touch, DPR 2) with Playwright (`e2e/screens.e2e.ts`, which
   fails if any page scrolls sideways; `e2e/touch.e2e.ts`, which checks every button is at least 44px on touch
   screens) and Hallmark's render tier. Both run only against an API serving the synthetic test database
-  (BR-11): `SCREENS_BASE=http://localhost:5174 SCREENS_OUT=<folder outside the repo> npx playwright test`.
+  (BR-11). One command runs them: `npm run e2e` (all specs), `npm run e2e:axe` or `npm run e2e:screens`.
+  `web/scripts/e2e-synthetic.mjs` builds the synthetic database (`web/e2e/synthetic/build_db.py`: invented
+  clubs and players, a fixed seed, no FPL data) in the system temp folder if it is missing (`-- --rebuild`
+  builds it again), starts the API on it and a dev server on free ports, runs Playwright with screenshots
+  going to the system temp folder, and stops everything it started, also when interrupted.
 - Under 30rem the wordmark shortens to `PL`; under 48rem the profile action buttons show icons only.
 
 ## 8. Accessibility
