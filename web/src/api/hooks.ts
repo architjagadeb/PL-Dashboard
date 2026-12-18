@@ -1,0 +1,14 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { api } from './client'
+import type { DirectoryQuery } from './types'
+
+export const usePlayers = (query: DirectoryQuery) =>
+  useQuery({ queryKey: ['players', query], queryFn: () => api.players(query), placeholderData: keepPreviousData })
+
+export const usePlayer = (id: string) => useQuery({ queryKey: ['player', id], queryFn: () => api.player(id) })
+
+export const useSimilar = (id: string, limit?: number) =>
+  useQuery({ queryKey: ['similar', id, limit], queryFn: () => api.similar(id, limit) })
+
+export const useComparison = (ids: string[]) =>
+  useQuery({ queryKey: ['comparison', ids], queryFn: () => api.compare(ids), enabled: ids.length >= 2 })

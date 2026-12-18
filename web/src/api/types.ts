@@ -1,0 +1,150 @@
+// Types for the local PL-Dashboard API (backend/api/schemas.py, API_DESIGN.md sections 4 and 5).
+// Hand-written: the API is small, and openapi-typescript does not support TypeScript 7 yet.
+
+export type State = 'recorded' | 'missing' | 'not_recorded' | 'undefined'
+export type Position = 'GKP' | 'DEF' | 'MID' | 'FWD'
+
+/** A value with its state: `value` is null unless `state` is `recorded` (A-2). */
+export interface StatValue {
+  value: number | null
+  state: State
+}
+
+export interface Meta {
+  dataset_version: string
+  data_as_of: string
+  latest_final_gameweek: number | null
+  metric_definitions_version: string
+}
+
+export interface Club {
+  club_id: string
+  name: string
+  short_name: string
+}
+
+export interface PlayerSummary {
+  player_id: string
+  display_name: string
+  first_name: string
+  last_name: string
+  club: Club
+  position: Position
+  age: StatValue
+  minutes: StatValue
+  lifecycle_status: 'active' | 'inactive'
+  availability: string | null
+}
+
+export interface Notice {
+  code: string
+  message: string
+}
+
+export interface Period {
+  kind: 'current_season' | 'past_season' | 'gameweek_range'
+  season: string
+  from_gameweek: number | null
+  to_gameweek: number | null
+}
+
+export interface DirectoryResponse {
+  meta: Meta
+  total: number
+  excluded_missing_count: number
+  items: PlayerSummary[]
+  empty_reason: Notice | null
+}
+
+export interface DirectoryQuery {
+  q?: string
+  position?: Position[]
+  club?: string[]
+  include_inactive?: boolean
+  limit?: number
+  offset?: number
+}
+
+export interface SeasonStat {
+  metric_id: string
+  label: string
+  unit: string
+  total: StatValue
+  per_90: StatValue
+}
+
+export interface ProfileResponse {
+  meta: Meta
+  player: PlayerSummary
+  period: Period
+  appearances: StatValue
+  season_stats: SeasonStat[]
+  percentiles: unknown[]
+  notices: Notice[]
+}
+
+export interface Contribution {
+  metric_id: string
+  label: string
+  query_value: StatValue
+  candidate_value: StatValue
+  contribution: number
+}
+
+export interface SimilarResult {
+  rank: number
+  player: PlayerSummary
+  /** Distance: lower means more similar. Not a percentage or probability. */
+  score: number
+  below_validated_minutes: boolean
+  explanation: { matches_on: string[]; differs_on: string[] }
+  contributions: Contribution[]
+}
+
+export interface SimilarResponse {
+  meta: Meta & { similarity_configuration_version: string }
+  configuration_status: string
+  query_player: PlayerSummary
+  status: 'ok' | 'abstained'
+  abstention_reason: { code: string; message: string } | null
+  pool: {
+    position: string
+    eligible_candidates: number | null
+    min_minutes: number
+    validated_min_minutes: number
+    features: string[]
+    features_dropped: string[]
+    excluded_missing_data: number
+    filters_applied: string[]
+  } | null
+  results: SimilarResult[]
+  confidence: { category: 'normal' | 'low' | null; reasons: string[] }
+  notices: Notice[]
+}
+
+export interface ComparedMetric {
+  metric_id: string
+  label: string
+  unit: string
+  values: { player_id: string; total: StatValue; per_90: StatValue; percentile: StatValue }[]
+}
+
+export interface ComparisonResponse {
+  meta: Meta
+  players: PlayerSummary[]
+  period: Period
+  metrics: ComparedMetric[]
+  comparability: { code: string; player_ids: string[]; message: string }[]
+  notices: Notice[]
+}
+
+/** RFC 9457 problem details (API_DESIGN 7). */
+export interface Problem {
+  type: string
+  title: string
+  status: number
+  detail: string
+  code: string
+  errors?: { location: string; field: string; message: string }[]
+  unknown_ids?: string[]
+}
