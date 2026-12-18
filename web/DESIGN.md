@@ -1,7 +1,7 @@
 # PL-Dashboard web: design direction
 
 **Status:** approved with the recommended decisions (2026-12-18): dark only, Geist, no GSAP, lookup endpoint
-before the shortlist, text-morph kept. Steps 0 to 2 implemented. Produced with the Hallmark skill
+before the shortlist, text-morph kept. Steps 0 to 4 implemented. Produced with the Hallmark skill
 (app-screen scope, theme Vantage, dealt 2/3, seed `premium-professional-football-scouting-4e76·3a457f35·2026-12-18·r0`).
 
 A private, local scouting workspace. It should feel like an instrument: quiet, exact, fast to read, and

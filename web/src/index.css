@@ -109,6 +109,31 @@
     p { text-wrap: pretty; }
 }
 
+@layer components {
+    /* The signature frame (match ledger only): a hairline box with brighter corner ticks. */
+    .ledger-frame {
+        position: relative;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+    }
+    .ledger-frame::before {
+        --tick: 10px;
+        content: "";
+        position: absolute;
+        inset: -1px;
+        pointer-events: none;
+        background:
+            linear-gradient(var(--input), var(--input)) top left / var(--tick) 1px no-repeat,
+            linear-gradient(var(--input), var(--input)) top left / 1px var(--tick) no-repeat,
+            linear-gradient(var(--input), var(--input)) top right / var(--tick) 1px no-repeat,
+            linear-gradient(var(--input), var(--input)) top right / 1px var(--tick) no-repeat,
+            linear-gradient(var(--input), var(--input)) bottom left / var(--tick) 1px no-repeat,
+            linear-gradient(var(--input), var(--input)) bottom left / 1px var(--tick) no-repeat,
+            linear-gradient(var(--input), var(--input)) bottom right / var(--tick) 1px no-repeat,
+            linear-gradient(var(--input), var(--input)) bottom right / 1px var(--tick) no-repeat;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after {
         animation-duration: 0.01ms !important;

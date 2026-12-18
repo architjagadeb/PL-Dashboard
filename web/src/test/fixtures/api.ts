@@ -1,4 +1,4 @@
-import type { DirectoryResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat } from '@/api/types'
+import type { DirectoryResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarResponse } from '@/api/types'
 import { makePlayer } from '@/test/fixtures/players'
 
 // A fake local API over synthetic players, filtering like backend/api/directory.py. Test-only.
@@ -30,12 +30,22 @@ export function makeSquad(n: number): PlayerSummary[] {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
-export function fakeApi(players: PlayerSummary[], profiles: Record<string, ProfileResponse> = {}) {
+export function fakeApi(
+  players: PlayerSummary[],
+  profiles: Record<string, ProfileResponse> = {},
+  similar: Record<string, (limit: number | null) => SimilarResponse> = {},
+) {
   const calls: URL[] = []
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(String(input), 'http://localhost')
     calls.push(url)
     if (url.pathname === '/api/v1/reference') return json(REFERENCE)
+    const sim = url.pathname.match(/^\/api\/v1\/players\/([^/]+)\/similar$/)
+    if (sim) {
+      const make = similar[decodeURIComponent(sim[1])]
+      const limit = url.searchParams.get('limit')
+      if (make) return json(make(limit ? Number(limit) : null))
+    }
     const profile = url.pathname.match(/^\/api\/v1\/players\/([^/]+)$/)
     if (profile) {
       const found = profiles[decodeURIComponent(profile[1])]
@@ -99,4 +109,52 @@ export function makeProfile(player: PlayerSummary, over: Partial<ProfileResponse
     notices: [{ code: 'percentiles_not_available', message: 'Position-relative percentiles are not available yet.' }],
     ...over,
   }
+}
+
+const SIM_NOTICES = [
+  { code: 'statistical_resemblance', message: 'Scores measure statistical resemblance in this season\'s per-90 output.' },
+  { code: 'no_role_information', message: 'The data has no positional or tactical role information.' },
+  { code: 'experimental_configuration', message: 'The similarity configuration is experimental and provisional.' },
+]
+
+/** A synthetic similarity list for `query`: `count` candidates with rising distances. */
+export function makeSimilar(query: PlayerSummary, count: number, over: Partial<SimilarResponse> = {}): SimilarResponse {
+  const results = Array.from({ length: count }, (_, i) => ({
+    rank: i + 1,
+    player: makePlayer({ player_id: String(100 + i), display_name: `Match ${i + 1}`, minutes: { value: 1500, state: 'recorded' } }),
+    score: 0.5 + i * 0.25,
+    below_validated_minutes: false,
+    explanation: {
+      matches_on: ['Tackles per 90: 1.00 vs 1.05 (almost identical)'],
+      differs_on: i === 0 ? [] : ['Recoveries per 90: 4.00 vs 6.00 (candidate higher; 60% of the difference)'],
+    },
+    contributions: [
+      { metric_id: 'recoveries', label: 'Recoveries', query_value: { value: 4, state: 'recorded' as const }, candidate_value: { value: 6, state: 'recorded' as const }, contribution: 0.6 },
+      { metric_id: 'tackles', label: 'Tackles', query_value: { value: 1, state: 'recorded' as const }, candidate_value: { value: 1.05, state: 'recorded' as const }, contribution: 0.4 },
+    ],
+  }))
+  return {
+    meta: { ...META, similarity_configuration_version: 'experimental-b0-v1' },
+    configuration_status: 'EXPERIMENTAL: provisional configuration, not formally approved',
+    query_player: query,
+    status: 'ok',
+    abstention_reason: null,
+    pool: { position: query.position, eligible_candidates: 54, min_minutes: 900, validated_min_minutes: 900,
+      features: ['tackles', 'recoveries'], features_dropped: [], excluded_missing_data: 0, filters_applied: [] },
+    results,
+    confidence: { category: 'normal', reasons: [] },
+    notices: [...SIM_NOTICES, { code: 'score_is_distance', message: 'The score is a distance: lower means more similar.' }],
+    ...over,
+  }
+}
+
+export function makeAbstained(query: PlayerSummary): SimilarResponse {
+  return makeSimilar(query, 0, {
+    status: 'abstained',
+    abstention_reason: { code: 'insufficient_reference_minutes', message: `${query.display_name} has played 300 minutes, below the 900-minute threshold in use; a lower threshold (down to 450) gives a low-confidence list` },
+    pool: { position: query.position, eligible_candidates: null, min_minutes: 900, validated_min_minutes: 900,
+      features: [], features_dropped: [], excluded_missing_data: 0, filters_applied: [] },
+    confidence: { category: null, reasons: [] },
+    notices: SIM_NOTICES,
+  })
 }
