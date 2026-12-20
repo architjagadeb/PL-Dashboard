@@ -47,3 +47,6 @@ data/analysis/
 ml/eval/results/
 ml/models/
 mlruns/
+
+# Stage 7 insight artifacts (per-player FPL-derived percentiles and forecasts, BR-11)
+data/insights/

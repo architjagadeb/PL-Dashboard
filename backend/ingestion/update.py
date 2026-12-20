@@ -14,6 +14,11 @@ fails having captured nothing (every manifest it wrote is `aborted` with no file
 5 minutes and runs S1 once more. A partial capture is never retried.
 
 A lock file stops two updates overlapping (for example a manual update during the scheduled one).
+
+Insights (Stage 7, owner request 2026-12-19): after an ingestion that succeeded, the batch step
+`python -m ml.serve` builds the percentile and forecast artifact the app serves (data/insights/). It runs
+as a separate process with a time limit and its own S4 line. If it fails, nothing is written, the app
+keeps serving the previous artifact, and the update's own result is unchanged: the data was ingested.
 """
 
 from __future__ import annotations
@@ -40,6 +45,7 @@ FPL_HOST = "fantasy.premierleague.com"
 NETWORK_WAIT_SECONDS = 10 * 60
 NETWORK_CHECK_INTERVAL_SECONDS = 15
 RETRY_DELAY_SECONDS = 5 * 60
+INSIGHTS_TIMEOUT_SECONDS = 30 * 60
 
 
 def resolves(host: str = FPL_HOST) -> bool:
@@ -66,13 +72,36 @@ def capture_command(archive: Path) -> list[str]:
     return [sys.executable, str(REPO / "scripts/archive_fpl_raw.py"), "--archive-dir", str(archive)]
 
 
+def insights_command(database: Path, archive: Path) -> list[str]:
+    return [sys.executable, "-m", "ml.serve", "--database", str(database), "--archive", str(archive)]
+
+
+def run_insights(command: list[str]) -> bool:
+    """The batch step; logs one S4 line and never raises."""
+    started = time.monotonic()
+    try:
+        code = subprocess.run(command, cwd=REPO, timeout=INSIGHTS_TIMEOUT_SECONDS).returncode
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        code, why = None, exc.__class__.__name__
+    else:
+        why = f"exit code {code}"
+    seconds = round(time.monotonic() - started, 1)
+    if code == 0:
+        run_log.record(event="update", step="insights", outcome="succeeded", seconds=seconds)
+        return True
+    run_log.record(event="update", step="insights", outcome="failed", seconds=seconds,
+                   message=f"insight build failed ({why}); the previous artifact stays in service")
+    return False
+
+
 def _manifests(archive: Path) -> set[Path]:
     return {p for p in archive.glob("*/runs/*.json") if not p.name.endswith(".verification.json")}
 
 
 def update(archive: Path = DEFAULT_ARCHIVE, database: Path = DEFAULT_DATABASE, log: Path = DEFAULT_LOG,
            *, capture: list[str] | None = None, lock: Path = LOCK, resolve=resolves, sleep=time.sleep,
-           clock=time.monotonic) -> int:
+           clock=time.monotonic, insights: list[str] | None = None) -> int:
+    """``insights``: the batch command to run after a successful ingestion (None: skip it)."""
     run_log.configure(log)
     lock.parent.mkdir(parents=True, exist_ok=True)
     with open(lock, "w") as handle:
@@ -86,7 +115,10 @@ def update(archive: Path = DEFAULT_ARCHIVE, database: Path = DEFAULT_DATABASE, l
                            message=f"network_unavailable: {FPL_HOST} did not resolve within "
                                    f"{NETWORK_WAIT_SECONDS // 60} minutes; S1 not run, nothing ingested")
             return 1
-        return _update(archive, database, capture or capture_command(archive), sleep)
+        code = _update(archive, database, capture or capture_command(archive), sleep)
+        if code == 0 and insights is not None:
+            run_insights(insights)
+        return code
 
 
 def _run_capture(capture: list[str]) -> int | None:
@@ -144,7 +176,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--database", type=Path, default=DEFAULT_DATABASE)
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG)
     args = parser.parse_args(argv)
-    return update(args.archive, args.database, args.log)
+    return update(args.archive, args.database, args.log,
+                  insights=insights_command(args.database.resolve(), args.archive.resolve()))
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
@@ -20,7 +21,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from backend.api import directory, profile
 from backend.api import comparison as comparison_view
 from backend.api import reference as reference_view
+from backend.api import insights as insights_view
 from backend.api import similar as similar_view
+from backend.api.insight_schemas import ForecastResponse, PercentilesResponse, SimilarOptions
+from backend.insights.store import InsightStore, default_dir
 from backend.api.data import DataSource, NoDataset, StoreUnavailable
 from backend.api.schemas import (Abstention, LookupResponse, Club, ComparisonRequest, ComparisonResponse, Confidence, Contribution,
                                  DirectoryResponse, EmptyReason, Explanation, Meta, Period, PlayerSummary, Pool,
@@ -79,11 +83,14 @@ def summary(pid, r, as_of: date) -> PlayerSummary:
 
 def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | None = None,
                frontend_origin: str = DEFAULT_FRONTEND_ORIGIN,
-               similarity_settings: SimilaritySettings | None = None) -> FastAPI:
+               similarity_settings: SimilaritySettings | None = None,
+               insights_dir: Path | None = None) -> FastAPI:
     """similarity_settings exists for tests on small synthetic data; the server always uses the frozen
-    V1 default (SimilaritySettings()), and no request parameter can change it."""
+    V1 default (SimilaritySettings()), and no request parameter can change it. insights_dir defaults to
+    insights/ next to the database (written by the batch step, ml/serve)."""
     app = FastAPI(title="PL-Dashboard API", version="v1", docs_url="/api/v1/docs", openapi_url="/api/v1/openapi.json")
     source = DataSource(database)
+    insight_store = InsightStore(insights_dir if insights_dir is not None else default_dir(database))
     frozen_settings = similarity_settings or SimilaritySettings()
     hosts = allowed_hosts if allowed_hosts is not None else loopback_hosts(DEFAULT_PORT)
 
@@ -160,16 +167,9 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
             appearances=StatValue.of(ds.model.totals.at[pid, "appearances"]),
             season_stats=stats, percentiles=[], notices=profile.notices(ds.model, pid, stats))
 
-    @app.get("/api/v1/players/{player_id}/similar", response_model=SimilarResponse,
-             responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
-    def similar(player_id: Annotated[str, P(max_length=64)],
-                limit: Annotated[int | None, Q(ge=1, le=SIMILAR_LIMIT_MAX,
-                                               description="Results; default per position group")] = None):
-        ds = source.current()
-        pid = resolve_id(player_id, ds)
-        if pid is None:
-            return NOT_FOUND()
-        model, settings = ds.model, frozen_settings                # the frozen V1 configuration, unchanged
+    def similar_response(ds, pid: int, settings: SimilaritySettings, limit: int | None) -> SimilarResponse:
+        """One Similar Player Search response for ``settings`` (the frozen default, or its V1.1 opt-in copy)."""
+        model = ds.model
         result = similar_players(model, pid, settings, k=limit)
         meta = ds.meta
         as_of = date.fromisoformat(meta["data_as_of"][:10])
@@ -205,6 +205,75 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
             confidence=Confidence(category=None if abstained else result.confidence,
                                   reasons=[] if abstained else result.reasons),
             notices=similar_view.notices(model, result))
+
+    @app.get("/api/v1/players/{player_id}/similar", response_model=SimilarResponse,
+             responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
+    def similar(player_id: Annotated[str, P(max_length=64)],
+                limit: Annotated[int | None, Q(ge=1, le=SIMILAR_LIMIT_MAX,
+                                               description="Results; default per position group")] = None):
+        ds = source.current()
+        pid = resolve_id(player_id, ds)
+        if pid is None:
+            return NOT_FOUND()
+        return similar_response(ds, pid, frozen_settings, limit)       # the frozen V1 configuration, unchanged
+
+    def opt_in(ds) -> int:
+        gws = int(ds.meta["latest_final_gameweek"] or 0)
+        return insights_view.opt_in_minutes(gws, frozen_settings.floor_min_minutes, frozen_settings.min_minutes)
+
+    @app.get("/api/v1/players/{player_id}/similar/extended", response_model=SimilarResponse,
+             responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
+    def similar_extended(player_id: Annotated[str, P(max_length=64)],
+                         limit: Annotated[int | None, Q(ge=1, le=SIMILAR_LIMIT_MAX,
+                                                        description="Results; default per position group")] = None):
+        """V1.1 opt-in (PROPOSAL_FEWER_MINUTES_TOGGLE): the same V1 method on a larger pool, every player with
+        at least the opt-in minutes (30% of the minutes possible, at least the 450 floor, at most 900).
+        The frozen settings are copied with one field changed, never edited; lists are low confidence."""
+        ds = source.current()
+        pid = resolve_id(player_id, ds)
+        if pid is None:
+            return NOT_FOUND()
+        return similar_response(ds, pid, replace(frozen_settings, min_minutes=opt_in(ds)), limit)
+
+    @app.get("/api/v1/similar/options", response_model=SimilarOptions)
+    def similar_options():
+        ds = source.current()
+        minutes = opt_in(ds)
+        available = minutes < frozen_settings.min_minutes
+        return SimilarOptions(
+            meta=Meta(**ds.meta), default_min_minutes=frozen_settings.min_minutes, opt_in_min_minutes=minutes,
+            floor_min_minutes=frozen_settings.floor_min_minutes,
+            final_gameweeks=int(ds.meta["latest_final_gameweek"] or 0), available=available,
+            description=(f"Adds players with {minutes}+ minutes. These lists were not part of the validated review "
+                         "and are shown as low confidence.") if available else
+                        "Every player with a list already has one at the default threshold.")
+
+    def player_or_404(player_id: str):
+        ds = source.current()
+        pid = resolve_id(player_id, ds)
+        return ds, pid
+
+    @app.get("/api/v1/players/{player_id}/percentiles", response_model=PercentilesResponse,
+             responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
+    def player_percentiles(player_id: Annotated[str, P(max_length=64)]):
+        ds, pid = player_or_404(player_id)
+        if pid is None:
+            return NOT_FOUND()
+        r = ds.model.players.loc[pid]
+        body = insights_view.percentiles(insight_store.current(), pid, r["position"], float(r["minutes"]),
+                                         ds.model.labels, ds.meta["dataset_version"])
+        return PercentilesResponse(meta=Meta(**ds.meta), **body)
+
+    @app.get("/api/v1/players/{player_id}/forecast", response_model=ForecastResponse,
+             responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
+    def player_forecast(player_id: Annotated[str, P(max_length=64)]):
+        ds, pid = player_or_404(player_id)
+        if pid is None:
+            return NOT_FOUND()
+        r = ds.model.players.loc[pid]
+        body = insights_view.forecast(insight_store.current(), pid, r["position"], r["lifecycle_status"] == "active",
+                                      ds.model.labels, ds.meta["dataset_version"])
+        return ForecastResponse(meta=Meta(**ds.meta), **body)
 
     @app.post("/api/v1/comparison", response_model=ComparisonResponse,
               responses={404: {"description": "Unknown player IDs (problem details, code player_not_found)"}})

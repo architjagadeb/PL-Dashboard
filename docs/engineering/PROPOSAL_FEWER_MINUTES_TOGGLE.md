@@ -2,7 +2,9 @@
 
 ## Proposal: "Include players with fewer minutes" on the Similar tab
 
-**Status:** proposal, not built. Waiting for the owner's approval (2026-12-19).
+**Status:** approved 2026-12-19 (Stage 7).
+- **Backend:** built in Phase 7A, as written in section 3. It adds one read-only helper endpoint, `GET /api/v1/similar/options`, which tells the frontend the opt-in threshold and whether the switch is available (see STAGE7_INSIGHTS.md).
+- **Frontend:** Phase 7C.
 
 **Decision it follows:** the V1.1 decision. **900 minutes stays the default.** Lists below 900 minutes are available only when the scout asks for them, and are always marked low confidence with their reasons.
 
