@@ -175,6 +175,29 @@ class SimilarResponse(BaseModel):
     notices: list[Notice]
 
 
+class NextItem(BaseModel):
+    player: PlayerSummary
+    overall_rank: int          # place among everyone compared, whatever their age
+    close: bool                # in the closest quarter
+    alike_on: list[str]        # labels, most alike first
+    differs_on: str
+    differs_higher: bool       # the young player has more of it per 90
+
+
+class NextResponse(BaseModel):
+    """Fan mode: the young players closest to a star, by the V1 method on the opt-in pool."""
+    meta: SimilarityMeta
+    star: PlayerSummary
+    status: Literal["ok", "abstained"]
+    reason: str | None
+    age_max: int
+    min_minutes: int
+    others: int                # players compared with the star
+    young: int                 # of those, young enough
+    unknown_age: int
+    items: list[NextItem]
+
+
 class ComparisonRequest(BaseModel):
     """API_DESIGN 5.9 request. IDs are opaque strings; 2–4 distinct IDs are checked after deduplication."""
     model_config = {"extra": "forbid"}

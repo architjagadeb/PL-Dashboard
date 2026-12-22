@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.api import directory, leaders, profile
+from backend.api import directory, leaders, next_star, profile
 from backend.api import metrics as metric_view
 from backend.api import comparison as comparison_view
 from backend.api import reference as reference_view
@@ -29,7 +29,7 @@ from backend.insights.store import InsightStore, default_dir
 from backend.api.data import DataSource, NoDataset, StoreUnavailable
 from backend.api.schemas import (Abstention, LookupResponse, Club, ComparisonRequest, ComparisonResponse, Confidence, Contribution,
                                  ColumnValue, DirectoryItem, DirectoryResponse, EmptyReason, Explanation, LeaderItem,
-                                 LeadersResponse, Market, Meta, MetricOption, Period, PlayerSummary, Pool,
+                                 LeadersResponse, Market, Meta, MetricOption, NextItem, NextResponse, Period, PlayerSummary, Pool,
                                  ProfileResponse, ReferenceResponse, SimilarResponse, SimilarResult, SimilarityMeta,
                                  StatValue)
 from backend.similarity.read_model import DEFAULT_DATABASE
@@ -274,6 +274,29 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
         if pid is None:
             return NOT_FOUND()
         return similar_response(ds, pid, replace(frozen_settings, min_minutes=opt_in(ds)), limit)
+
+    @app.get("/api/v1/players/{player_id}/next", response_model=NextResponse,
+             responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
+    def next_players(player_id: Annotated[str, P(max_length=64)],
+                     age_max: Annotated[int, Q(ge=16, le=30)] = 23,
+                     limit: Annotated[int, Q(ge=1, le=20)] = 5):
+        """Young players closest to a star (next_star.py): V1's ranking on the opt-in pool, filtered by age."""
+        ds = source.current()
+        pid = resolve_id(player_id, ds)
+        if pid is None:
+            return NOT_FOUND()
+        settings = replace(frozen_settings, min_minutes=opt_in(ds))
+        result = similar_players(ds.model, pid, settings, k=len(ds.model.players))
+        as_of = date.fromisoformat(ds.meta["data_as_of"][:10])
+        abstained = result.outcome == EXCLUDED
+        found = next_star.young_matches(ds.model, result, pid, age_max, limit, as_of)
+        items = [NextItem(player=summary(i["player_id"], ds.model.players.loc[i["player_id"]], as_of),
+                          **{k: v for k, v in i.items() if k != "player_id"}) for i in found.pop("items")]
+        return NextResponse(
+            meta=SimilarityMeta(**ds.meta, similarity_configuration_version=settings.name),
+            star=summary(pid, ds.model.players.loc[pid], as_of), status="abstained" if abstained else "ok",
+            reason=result.reasons[-1] if abstained else None, age_max=age_max, min_minutes=settings.min_minutes,
+            items=items, **found)
 
     @app.get("/api/v1/similar/options", response_model=SimilarOptions)
     def similar_options():

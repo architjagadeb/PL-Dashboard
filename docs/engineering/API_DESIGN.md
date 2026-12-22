@@ -384,6 +384,15 @@ Active players in order of **one** named statistic (owner decision, 2026-12-22).
 - Players without a value are left out, and so are players on zero when the highest come first.
 - **Response:** `meta`, `metric`, `basis`, `order`, `period`, `min_minutes`, `ranked` (players with a place) and `items` (`place`, `player`, `value`, `minutes` in the period).
 
+## 5.11 `GET /api/v1/players/{player_id}/next`
+
+Fan mode's "Who's the next …?" (owner decision, 2026-12-22): the active players aged `age_max` (16 to 30, default 23) or under, and younger than the star, who are closest to the star. `limit` is 1 to 20, default 5.
+
+- The ranking is V1's, unchanged, on the opt-in pool of `/similar/extended`. Only the age filter is new.
+- Each item has `overall_rank` (the place among everyone compared) and `close` (in the closest quarter). The quarter is a product choice, not calibrated. The client says "nobody yet" when no item is close.
+- Players with no birth date are left out and counted in `unknown_age`.
+- `status` is `abstained`, with a `reason`, when the star cannot be compared.
+
 ---
 
 # 6. States
@@ -549,6 +558,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | 0.1 | 2026-12-18 | 5.7: A-11 (approved deviation from AC-127: inactive players kept in V1 similarity, marked, with a notice) and A-12 (discovery filters and the 450-minute option deferred); sections 4.3, 12.1, 13 |
 | 0.1 | 2026-12-18 | 5.5: `/lookup/players` implemented for browser-local shortlists; maximum 100 IDs per request in V1 |
 | 0.1 | 2026-12-22 | 5.2 `metrics`; 5.3 sorting, filters, columns and `market`; 5.9 leaders and percentiles; 5.10 `/leaders` |
+| 0.1 | 2026-12-22 | 5.11 `/players/{id}/next` (fan mode) |
 
 ---
 
