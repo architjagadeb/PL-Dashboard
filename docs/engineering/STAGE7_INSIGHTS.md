@@ -96,9 +96,15 @@ Built 2026-12-22, after the owner unfroze the frontend. No backend change.
 - **The old profile notice** `percentiles_not_available` is no longer shown on the statistics tab. The API still sends it, and Compare still shows it, because Compare has no percentiles.
 - **Tests:** `web/src/test/Insights.test.tsx`, plus the accessibility and browser checks. The browser checks build percentiles and forecasts for the synthetic players with `ml.serve`.
 
-**Next:** Phase 7C, the "Include players with fewer minutes" switch.
+# 5. Phase 7C: the "Include players with fewer minutes" switch (frontend)
 
-# 5. Run by hand
+Built 2026-12-22, from PROPOSAL_FEWER_MINUTES_TOGGLE section 4. No backend change.
+- **Off by default,** and its state is only in the URL (`?fewer=1`). The default tab still calls `/similar`, unchanged.
+- **On:** the tab calls `/similar/extended`. The two lists have separate cache keys.
+- **Hidden** when `/similar/options` says it is not available.
+- **Tests:** `web/src/test/Similar.test.tsx`, plus the accessibility and browser checks with the switch on and off.
+
+# 6. Run by hand
 
 ```
 uv run python -m ml.serve            # build an artifact for the serving dataset (about 20 seconds)

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { compareSelection } from '@/state/compare'
 import { shortlist } from '@/state/shortlist'
-import { fakeApi, makeAbstained, makeForecast, makePercentiles, makeProfile, makeSimilar, makeSquad } from '@/test/fixtures/api'
+import { fakeApi, makeAbstained, makeExtended, makeForecast, makePercentiles, makeProfile, makeSimilar, makeSquad } from '@/test/fixtures/api'
 import { renderApp } from '@/test/render'
 
 // Structural accessibility checks on every screen, with synthetic data (no axe dependency).
@@ -15,6 +15,7 @@ beforeEach(() => {
   shortlist.reset()
   compareSelection.reset()
   fakeApi(squad, profiles, { 1: () => makeSimilar(squad[0], 3), 2: () => makeAbstained(squad[1]) }, {
+    extended: { 1: () => makeExtended(squad[0], 3) },
     percentiles: { 1: makePercentiles(squad[0]) }, forecast: { 1: makeForecast(squad[0]) },
   })
 })
@@ -25,7 +26,7 @@ function accessibleName(el: Element): string {
   if (labelledBy) return labelledBy.split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim()
   const label = el.getAttribute('aria-label') ?? (el as HTMLElement).title
   if (label) return label
-  if (el instanceof HTMLInputElement && el.labels?.length) return [...el.labels].map((l) => l.textContent).join(' ').trim()
+  if ((el instanceof HTMLInputElement || el instanceof HTMLButtonElement) && el.labels?.length) return [...el.labels].map((l) => l.textContent).join(' ').trim()
   return el.textContent?.trim() ?? ''
 }
 
@@ -58,6 +59,7 @@ describe('accessibility structure', () => {
     ['percentiles', '/players/1/percentiles', /player 001/i],
     ['forecast', '/players/1/forecast', /player 001/i],
     ['similar players', '/players/1/similar?open=100', /player 001/i],
+    ['similar players, fewer minutes', '/players/1/similar?fewer=1', /player 001/i],
     ['abstained similar players', '/players/2/similar', /player 002/i],
     ['compare', '/compare?ids=1,2', /^compare$/i],
     ['compare, picking', '/compare', /^compare$/i],

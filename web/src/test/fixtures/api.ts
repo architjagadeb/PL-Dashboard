@@ -1,4 +1,4 @@
-import type { ComparisonResponse, DirectoryResponse, ForecastResponse, PercentilesResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarResponse } from '@/api/types'
+import type { ComparisonResponse, DirectoryResponse, ForecastResponse, PercentilesResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarOptions, SimilarResponse } from '@/api/types'
 import { makePlayer } from '@/test/fixtures/players'
 
 // A fake local API over synthetic players, filtering like backend/api/directory.py. Test-only.
@@ -13,6 +13,11 @@ export const REFERENCE: ReferenceResponse = {
   meta: META,
   clubs: CLUBS,
   positions: [{ code: 'GKP', label: 'Goalkeeper' }, { code: 'DEF', label: 'Defender' }, { code: 'MID', label: 'Midfielder' }, { code: 'FWD', label: 'Forward' }],
+}
+
+export const SIMILAR_OPTIONS: SimilarOptions = {
+  meta: META, default_min_minutes: 900, opt_in_min_minutes: 450, floor_min_minutes: 450, final_gameweeks: 2, available: true,
+  description: 'Adds players with 450+ minutes. These lists are shown as low confidence.',
 }
 
 export function makeSquad(n: number): PlayerSummary[] {
@@ -34,7 +39,7 @@ export function fakeApi(
   players: PlayerSummary[],
   profiles: Record<string, ProfileResponse> = {},
   similar: Record<string, (limit: number | null) => SimilarResponse> = {},
-  insights: { percentiles?: Record<string, PercentilesResponse>; forecast?: Record<string, ForecastResponse> } = {},
+  insights: { options?: SimilarOptions; extended?: Record<string, (limit: number | null) => SimilarResponse>; percentiles?: Record<string, PercentilesResponse>; forecast?: Record<string, ForecastResponse> } = {},
 ) {
   const calls: URL[] = []
   const bodies: unknown[] = []
@@ -61,6 +66,13 @@ export function fakeApi(
     const sim = url.pathname.match(/^\/api\/v1\/players\/([^/]+)\/similar$/)
     if (sim) {
       const make = similar[decodeURIComponent(sim[1])]
+      const limit = url.searchParams.get('limit')
+      if (make) return json(make(limit ? Number(limit) : null))
+    }
+    if (url.pathname === '/api/v1/similar/options') return json(insights.options ?? SIMILAR_OPTIONS)
+    const ext = url.pathname.match(/^\/api\/v1\/players\/([^/]+)\/similar\/extended$/)
+    if (ext) {
+      const make = insights.extended?.[decodeURIComponent(ext[1])]
       const limit = url.searchParams.get('limit')
       if (make) return json(make(limit ? Number(limit) : null))
     }
@@ -202,6 +214,16 @@ export function makeSimilar(query: PlayerSummary, count: number, over: Partial<S
     confidence: { category: 'normal', reasons: [] },
     notices: [...SIM_NOTICES, { code: 'score_is_distance', message: 'The score is a distance: lower means more similar.' }],
     ...over,
+  }
+}
+
+/** The same player's list from the larger pool: always low confidence. */
+export function makeExtended(query: PlayerSummary, count: number): SimilarResponse {
+  const base = makeSimilar(query, count)
+  return {
+    ...base,
+    pool: { ...base.pool!, min_minutes: 450, eligible_candidates: 80 },
+    confidence: { category: 'low', reasons: ['minimum minutes set to 450: only 900+ was validated'] },
   }
 }
 

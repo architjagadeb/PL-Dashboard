@@ -1,6 +1,6 @@
 import type {
   ComparisonResponse, DirectoryQuery, DirectoryResponse, ForecastResponse, LookupResponse, PercentilesResponse, Problem,
-  ProfileResponse, ReferenceResponse, SimilarResponse,
+  ProfileResponse, ReferenceResponse, SimilarOptions, SimilarResponse,
 } from './types'
 
 /** An API error with its problem details, or a network failure (status 0). */
@@ -76,6 +76,10 @@ export const api = {
   player: (id: string) => request<ProfileResponse>(`/players/${encodeURIComponent(id)}`),
   similar: (id: string, limit?: number) =>
     request<SimilarResponse>(`/players/${encodeURIComponent(id)}/similar${limit ? `?limit=${limit}` : ''}`),
+  /** The same method on a larger pool (players with fewer minutes): always low confidence. */
+  similarExtended: (id: string, limit?: number) =>
+    request<SimilarResponse>(`/players/${encodeURIComponent(id)}/similar/extended${limit ? `?limit=${limit}` : ''}`),
+  similarOptions: () => request<SimilarOptions>('/similar/options'),
   percentiles: (id: string) => request<PercentilesResponse>(`/players/${encodeURIComponent(id)}/percentiles`),
   forecast: (id: string) => request<ForecastResponse>(`/players/${encodeURIComponent(id)}/forecast`),
   compare: (playerIds: string[], metricIds?: string[]) =>

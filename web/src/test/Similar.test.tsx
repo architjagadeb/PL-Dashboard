@@ -4,7 +4,7 @@ import gsap from 'gsap'
 import { setMotionInTests } from '@/lib/motion'
 import { compareSelection } from '@/state/compare'
 import { shortlist } from '@/state/shortlist'
-import { fakeApi, makeAbstained, makeProfile, makeSimilar } from '@/test/fixtures/api'
+import { fakeApi, makeAbstained, makeExtended, makeProfile, makeSimilar, SIMILAR_OPTIONS } from '@/test/fixtures/api'
 import { makePlayer } from '@/test/fixtures/players'
 import { renderApp } from '@/test/render'
 
@@ -112,7 +112,6 @@ describe('similar players (match ledger)', () => {
     setup(() => makeAbstained(query))
     expect(await screen.findByRole('heading', { name: 'No similar players are listed for Tester' })).toBeInTheDocument()
     expect(screen.getByText(/below the 900-minute threshold in use/)).toBeInTheDocument()
-    expect(screen.getByText(/the lower threshold is not available yet/i)).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: /most similar/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/confidence$/i)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Compare manually' }))
@@ -125,6 +124,65 @@ describe('similar players (match ledger)', () => {
     renderApp('/players/7/similar')
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
+  })
+})
+
+describe('include players with fewer minutes', () => {
+  const name = 'Include players with fewer minutes'
+  const open = (path = '/players/7/similar', insights = {}, make = () => makeSimilar(query, 3), who = query) => {
+    const api = fakeApi([who], { 7: makeProfile(who) }, { 7: make }, { extended: { 7: () => makeExtended(who, 5) }, ...insights })
+    renderApp(path)
+    return api
+  }
+  const asked = (api: ReturnType<typeof open>, end: string) => api.calls.filter((u) => u.pathname.endsWith(end)).length
+
+  it('is off by default and asks only for the validated list', async () => {
+    const api = open()
+    const toggle = await screen.findByRole('switch', { name })
+    expect(toggle).not.toBeChecked()
+    expect(toggle).toHaveAccessibleDescription(SIMILAR_OPTIONS.description)
+    await screen.findByRole('list', { name: /most similar/i })
+    expect(asked(api, '/similar/extended')).toBe(0)
+  })
+
+  it('turning it on lists the larger pool as low confidence, and off restores the default', async () => {
+    const api = open('/players/7/similar?open=100')
+    await userEvent.click(await screen.findByRole('switch', { name }))
+    expect(location()).toBe('/players/7/similar?fewer=1')
+    expect(await screen.findByText('Low confidence')).toBeInTheDocument()
+    expect(screen.getByText(/compared with/i)).toHaveTextContent('80 other midfielders with at least 450 minutes')
+    expect(screen.getByText('Minimum minutes set to 450: only 900+ was validated.')).toBeInTheDocument()
+    expect(asked(api, '/similar/extended')).toBe(1)
+    expect(screen.getByRole('switch', { name })).toHaveFocus()
+
+    await userEvent.click(screen.getByRole('switch', { name }))
+    expect(location()).toBe('/players/7/similar')
+    expect(await screen.findByText('Normal confidence')).toBeInTheDocument()
+    expect(within(ledger()).getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('opens from a link, without asking for the default list, and resets when the tab is reopened', async () => {
+    const api = open('/players/7/similar?fewer=1')
+    expect(await screen.findByRole('switch', { name })).toBeChecked()
+    await screen.findByText('Low confidence')
+    expect(asked(api, '/similar')).toBe(0)
+    await userEvent.click(screen.getByRole('link', { name: 'Season statistics' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Similar players' }))
+    expect(await screen.findByRole('switch', { name })).not.toBeChecked()
+  })
+
+  it('is hidden, and ignored in the URL, once it would change nothing', async () => {
+    open('/players/7/similar?fewer=1', { options: { ...SIMILAR_OPTIONS, available: false } })
+    expect(await screen.findByText('Normal confidence')).toBeInTheDocument()
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it.each([[600, true], [300, false]])('points a player with %i minutes to the switch: %s', async (minutes, helps) => {
+    const who = makePlayer({ ...query, minutes: { value: minutes, state: 'recorded' } })
+    open('/players/7/similar', {}, () => makeAbstained(who), who)
+    await screen.findByRole('heading', { name: /no similar players are listed/i })
+    await screen.findByRole('switch', { name })
+    expect(screen.queryByText(/turn on .include players with fewer minutes/i) !== null).toBe(helps)
   })
 })
 

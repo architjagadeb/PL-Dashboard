@@ -11,8 +11,15 @@ export const usePlayers = (query: DirectoryQuery) =>
 
 export const usePlayer = (id: string) => useQuery({ queryKey: ['player', id], queryFn: () => api.player(id) })
 
-export const useSimilar = (id: string, limit?: number) =>
-  useQuery({ queryKey: ['similar', id, limit], queryFn: () => api.similar(id, limit) })
+export const useSimilar = (id: string, limit?: number, enabled = true) =>
+  useQuery({ queryKey: ['similar', id, limit], queryFn: () => api.similar(id, limit), enabled })
+
+/** Keyed apart from useSimilar, so the validated list and the extended one never mix in the cache. */
+export const useSimilarExtended = (id: string, limit?: number, enabled = true) =>
+  useQuery({ queryKey: ['similar-extended', id, limit], queryFn: () => api.similarExtended(id, limit), enabled })
+
+export const useSimilarOptions = () =>
+  useQuery({ queryKey: ['similar-options'], queryFn: api.similarOptions, staleTime: 30 * 60_000 })
 
 export const usePercentiles = (id: string) =>
   useQuery({ queryKey: ['percentiles', id], queryFn: () => api.percentiles(id) })

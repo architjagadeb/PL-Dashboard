@@ -1,14 +1,15 @@
 import { useId, useRef, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ArrowLeftRight, ChevronDown } from 'lucide-react'
-import { useSimilar } from '@/api/hooks'
-import type { Position, SimilarResponse, SimilarResult } from '@/api/types'
+import { useSimilar, useSimilarExtended, useSimilarOptions } from '@/api/hooks'
+import type { Position, SimilarOptions, SimilarResponse, SimilarResult } from '@/api/types'
 import { Flag } from '@/components/scout/Flag'
 import { NoticeList } from '@/components/scout/Notice'
 import { RowActions } from '@/components/scout/RowActions'
 import { StatValueText } from '@/components/scout/StatValueText'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/scout/states'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { formatNumber } from '@/lib/format'
 import { INACTIVE_LABEL, POSITION_LABEL } from '@/lib/labels'
 import { useSlideOpen, useStagger } from '@/lib/motion'
@@ -22,7 +23,11 @@ const GROUP: Record<Position, string> = { GKP: 'goalkeepers', DEF: 'defenders', 
 
 const sentence = (text: string) => (text ? text[0].toUpperCase() + text.slice(1) : text)
 
-/** The match ledger: the frozen V1 similarity list for one player, with its limits in the same frame. */
+/**
+ * The match ledger: the frozen V1 similarity list for one player, with its limits in the same frame.
+ * `?fewer=1` asks for the same method on a larger pool instead (PROPOSAL_FEWER_MINUTES_TOGGLE); the
+ * choice lives only in the URL, so the tab always opens on the validated list.
+ */
 export function SimilarPlayers() {
   const profile = useProfile()
   const id = profile.player.player_id
@@ -30,7 +35,12 @@ export function SimilarPlayers() {
   const limitParam = Number.parseInt(params.get('limit') ?? '', 10)
   const limit = Number.isFinite(limitParam) && limitParam >= 1 ? Math.min(limitParam, LIMIT_MAX) : undefined
   const open = params.get('open')
-  const similar = useSimilar(id, limit)
+  const options = useSimilarOptions()
+  const wanted = params.get('fewer') === '1'
+  const fewer = wanted && options.data?.available !== false
+  const standard = useSimilar(id, limit, !fewer)
+  const extended = useSimilarExtended(id, limit, fewer)
+  const similar = fewer ? extended : standard
 
   const labels = Object.fromEntries(profile.season_stats.map((s) => [s.metric_id, s.label]))
 
@@ -41,36 +51,69 @@ export function SimilarPlayers() {
     setParams(next, { replace: true, preventScrollReset: true })
   }
 
-  if (similar.isPending) {
-    return <div className="ledger-frame bg-card px-5"><LoadingRows label="Finding similar players" rows={6} columns={4} /></div>
+  function setFewer(on: boolean) {
+    const next = new URLSearchParams(params)
+    next.delete('open') // the open row may not be in the other list
+    if (on) next.set('fewer', '1')
+    else next.delete('fewer')
+    setParams(next, { replace: true, preventScrollReset: true })
   }
-  if (similar.isError) return <ErrorState error={similar.error} onRetry={() => similar.refetch()} />
 
-  const data = similar.data
+  // Above the frame and always mounted, so it keeps keyboard focus while the other list loads.
   return (
     <div className="space-y-6">
-      <section aria-labelledby="ledger-title" className="ledger-frame bg-card">
-        <LedgerHeader data={data} labels={labels} />
-        {data.status === 'abstained' ? (
-          <Abstained data={data} />
-        ) : (
-          <Ledger
-            data={data}
-            open={open}
-            onToggle={(pid) => setParam('open', open === pid ? null : pid)}
-          />
-        )}
-      </section>
-      {data.status === 'ok' && data.results.length > 0 && data.results.length < LIMIT_MAX
-        && (limit === undefined || data.results.length >= limit) && (
-        <Button
-          variant="outline"
-          onClick={() => setParam('limit', String(Math.min(LIMIT_MAX, data.results.length + LIMIT_STEP)))}
-        >
-          Show more
-        </Button>
+      {(options.data ? options.data.available : wanted) && (
+        <FewerMinutes on={fewer} onChange={setFewer} description={options.data?.description} />
       )}
-      <NoticeList notices={data.notices} label="About these results" />
+      {results()}
+    </div>
+  )
+
+  function results() {
+    if (similar.isPending) {
+      return <div className="ledger-frame bg-card px-5"><LoadingRows label="Finding similar players" rows={6} columns={4} /></div>
+    }
+    if (similar.isError) return <ErrorState error={similar.error} onRetry={() => similar.refetch()} />
+
+    const data = similar.data
+    return (
+      <>
+        <section aria-labelledby="ledger-title" className="ledger-frame bg-card">
+          <LedgerHeader data={data} labels={labels} />
+          {data.status === 'abstained' ? (
+            <Abstained data={data} options={fewer ? undefined : options.data} />
+          ) : (
+            <Ledger
+              data={data}
+              open={open}
+              onToggle={(pid) => setParam('open', open === pid ? null : pid)}
+            />
+          )}
+        </section>
+        {data.status === 'ok' && data.results.length > 0 && data.results.length < LIMIT_MAX
+          && (limit === undefined || data.results.length >= limit) && (
+          <Button
+            variant="outline"
+            onClick={() => setParam('limit', String(Math.min(LIMIT_MAX, data.results.length + LIMIT_STEP)))}
+          >
+            Show more
+          </Button>
+        )}
+        <NoticeList notices={data.notices} label="About these results" />
+      </>
+    )
+  }
+}
+
+function FewerMinutes({ on, onChange, description }: { on: boolean; onChange: (on: boolean) => void; description?: string }) {
+  const id = useId()
+  return (
+    <div className="flex items-start gap-3">
+      <Switch id={id} checked={on} onCheckedChange={onChange} aria-describedby={description ? `${id}-help` : undefined} />
+      <div className="min-w-0 pt-1.5 pointer-coarse:pt-2.5">
+        <label htmlFor={id} className="cursor-pointer">Include players with fewer minutes</label>
+        {description && <p id={`${id}-help`} className="mt-0.5 max-w-prose text-sm text-muted-foreground">{description}</p>}
+      </div>
     </div>
   )
 }
@@ -119,10 +162,12 @@ function LedgerHeader({ data, labels }: { data: SimilarResponse; labels: Record<
   )
 }
 
-function Abstained({ data }: { data: SimilarResponse }) {
+/** `options` is given only on the default list, where the switch might still find a list for this player. */
+function Abstained({ data, options }: { data: SimilarResponse; options?: SimilarOptions }) {
   const navigate = useNavigate()
   const player = data.query_player
-  const minutesRule = data.abstention_reason?.code === 'insufficient_reference_minutes' && data.pool
+  const switchHelps = data.abstention_reason?.code === 'insufficient_reference_minutes' && options?.available
+    && (player.minutes.value ?? 0) >= options.opt_in_min_minutes
   return (
     <EmptyState
       as="h3"
@@ -146,10 +191,9 @@ function Abstained({ data }: { data: SimilarResponse }) {
       }
     >
       {data.abstention_reason && <p>{sentence(data.abstention_reason.message)}.</p>}
-      {minutesRule && (
-        <p className="text-sm text-muted-foreground">
-          This version lists similar players only for players with at least{' '}
-          {formatNumber(data.pool!.min_minutes)} minutes; the lower threshold is not available yet.
+      {switchHelps && (
+        <p>
+          Turn on “Include players with fewer minutes” above to see a low-confidence list.
         </p>
       )}
     </EmptyState>

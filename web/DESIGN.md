@@ -195,6 +195,10 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
   each statistic's share of the difference beside both players' per-90 values (a keyboard-focusable scroll
   region on phones), then `Compare with <player>` as the primary action beside the row's Compare and
   Shortlist toggles.
+- **Include players with fewer minutes:** a switch above the frame, off every time the tab opens; its state is only
+  in the URL (`?fewer=1`). On, it asks `/similar/extended` for the same method on a larger pool, always low
+  confidence. It stays mounted while lists load, so it keeps keyboard focus, and is hidden when the API says it
+  would change nothing. A player it would help is pointed to it from the abstained state.
 - **Abstained:** the shared empty state inside the frame (the sieve drawing), with the reason in plain words
   (for example the minutes threshold) and two actions, `View season statistics` and `Compare manually`
   (primary). No empty table.

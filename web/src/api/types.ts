@@ -122,6 +122,18 @@ export interface SimilarResponse {
   notices: Notice[]
 }
 
+/** GET /similar/options: what the "Include players with fewer minutes" switch would use. */
+export interface SimilarOptions {
+  meta: Meta
+  default_min_minutes: number
+  opt_in_min_minutes: number
+  floor_min_minutes: number
+  final_gameweeks: number
+  /** False once the opt-in threshold reaches the default: the switch would change nothing. */
+  available: boolean
+  description: string
+}
+
 export interface ComparedMetric {
   metric_id: string
   label: string

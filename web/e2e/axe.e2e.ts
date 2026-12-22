@@ -33,6 +33,7 @@ const PAGES: [string, string, Setup?][] = [
   ['forecast', `/players/${PLAYER}/forecast`],
   ['similar players', `/players/${PLAYER}/similar`],
   ['similar players, one row open', `/players/${PLAYER}/similar${OPEN ? `?open=${OPEN}` : ''}`],
+  ['similar players, fewer minutes', `/players/${PLAYER}/similar?fewer=1`],
   ['similar players, none listed', `/players/${ABSTAINED}/similar`],
   ['compare, choosing', '/compare'],
   ['compare, two players', `/compare?ids=${PLAYER},111`],
