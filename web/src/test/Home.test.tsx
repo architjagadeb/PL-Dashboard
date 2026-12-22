@@ -117,6 +117,6 @@ describe('landing page', () => {
     expect(await within(footer).findByText('Gameweek 2 data, updated 29 Aug 2026')).toBeInTheDocument()
     expect(within(footer).getByText(/public Fantasy Premier League match data/)).toBeInTheDocument()
     expect(within(within(footer).getByRole('navigation', { name: 'Footer' })).getAllByRole('link').map((a) => a.textContent))
-      .toEqual(['Leaderboards', 'Player directory', 'Compare players', 'Your shortlist'])
+      .toEqual(['The next star', 'Leaderboards', 'Player directory', 'Compare players', 'Your shortlist'])
   })
 })

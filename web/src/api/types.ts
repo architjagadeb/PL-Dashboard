@@ -148,6 +148,31 @@ export interface SimilarResponse {
   notices: Notice[]
 }
 
+export interface NextItem {
+  player: PlayerSummary
+  /** Place among everyone compared with the star, at any age. */
+  overall_rank: number
+  /** In the closest quarter. */
+  close: boolean
+  alike_on: string[]
+  differs_on: string
+  differs_higher: boolean
+}
+
+/** GET /players/{id}/next: the young players closest to a star. */
+export interface NextResponse {
+  meta: Meta & { similarity_configuration_version: string }
+  star: PlayerSummary
+  status: 'ok' | 'abstained'
+  reason: string | null
+  age_max: number
+  min_minutes: number
+  others: number
+  young: number
+  unknown_age: number
+  items: NextItem[]
+}
+
 /** GET /similar/options: what the "Include players with fewer minutes" switch would use. */
 export interface SimilarOptions {
   meta: Meta

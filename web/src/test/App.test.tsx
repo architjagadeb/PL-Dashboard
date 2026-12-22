@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router'
 import App from '@/App'
+import { mode } from '@/state/mode'
 import { fakeApi } from '@/test/fixtures/api'
 
 // Synthetic reference data only (no real player or club data in tests).
@@ -19,6 +20,7 @@ function Location() {
 }
 
 function renderAt(path: string) {
+  mode.set('scout')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>

@@ -9,6 +9,7 @@ import { RowActions } from '@/components/scout/RowActions'
 import { CompareTray } from '@/components/scout/CompareTray'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/scout/states'
 import { compareSelection } from '@/state/compare'
+import { mode } from '@/state/mode'
 import { shortlist } from '@/state/shortlist'
 import { makePlayer } from '@/test/fixtures/players'
 
@@ -18,6 +19,7 @@ beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
   shortlist.reset()
+  mode.set('scout') // the shortlist belongs to scout mode
   compareSelection.reset()
 })
 

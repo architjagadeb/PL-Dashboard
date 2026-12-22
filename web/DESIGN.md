@@ -341,3 +341,20 @@ API serving the synthetic test database, never the real one, and the screenshots
 - **21st.dev** was used for layout patterns only (a hero and a feature grid), adapted to our tokens, Geist and
   shadcn; no colours, fonts or gradients were taken. No player data was sent to it.
 
+
+# 14. Fan and scout modes (owner decision, 2026-12-22)
+
+One app with a switch in the navbar (`state/mode.ts`). The mode only decides which cards and filters a page shows. Every address works in both, and a first visit is in fan mode.
+
+| | Fan | Scout |
+|---|---|---|
+| Home | "Who's the next …?", "Settle it", leaderboards | Search, data strip, leaderboards, shortlist |
+| Player | Overview: plain sentences, main numbers, player card | Season statistics, Percentiles, Forecast |
+| Players, Leaders | Search, position, club, sorting | Also ranges, column picker, order, minimum minutes |
+| Compare | "X or Y?" on the main statistics | Every statistic |
+| Only here | Who's next | Shortlist |
+
+- New analysis goes into scout mode first. Fan mode words it more simply and never replaces it.
+- Fan sentences (`lib/summary.ts`) state recorded facts. A missing figure drops the sentence.
+- The finder says "Nobody yet" when no young player is in the closest quarter. Do not soften that for a better headline.
+- The player card has no crest, photo or overall rating. It is drawn in the browser and sent nowhere.

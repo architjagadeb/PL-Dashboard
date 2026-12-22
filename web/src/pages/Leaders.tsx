@@ -12,6 +12,7 @@ import { formatNumber, formatRanked } from '@/lib/format'
 import { NOT_PER_90 } from '@/lib/stat-groups'
 import { useDocumentTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
+import { useMode } from '@/state/mode'
 import { leadersQuery, type LeadersState, readLeaders, writeLeaders } from '@/pages/leaders/params'
 
 const LIMIT = 50
@@ -25,6 +26,7 @@ export function Leaders() {
   useDocumentTitle('Leaders')
   const [params, setParams] = useSearchParams()
   const state = readLeaders(params)
+  const scout = useMode() === 'scout'
   const reference = useReference()
   const board = useLeaders(leadersQuery(state, LIMIT))
   const update = (change: Partial<LeadersState>) => setParams(writeLeaders({ ...state, ...change }))
@@ -57,20 +59,20 @@ export function Leaders() {
           onChange={(v) => update({ recent: v === 'recent', minMinutes: null })}
           options={[{ value: 'season', label: 'Season' }, { value: 'recent', label: 'Last 5 gameweeks' }]}
         />
-        <Segments
+        {scout && <Segments
           label="Order"
           value={state.order}
           onChange={(order) => update({ order })}
           options={[{ value: 'desc', label: 'Highest first' }, { value: 'asc', label: 'Lowest first' }]}
-        />
-        <NumberField
+        />}
+        {scout && <NumberField
           label="Minimum minutes"
           value={state.minMinutes}
           onChange={(minMinutes) => update({ minMinutes })}
           max={9999}
           step={90}
           placeholder={data ? String(data.min_minutes) : ''}
-        />
+        />}
         <div role="group" aria-label="Position" className="flex flex-wrap gap-1">
           {POSITIONS.map(({ code, label }) => {
             const on = state.positions.includes(code)

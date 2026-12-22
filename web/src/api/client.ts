@@ -1,5 +1,5 @@
 import type {
-  ComparisonResponse, DirectoryQuery, DirectoryResponse, ForecastResponse, LeadersQuery, LeadersResponse, LookupResponse, PercentilesResponse, Problem,
+  ComparisonResponse, DirectoryQuery, DirectoryResponse, ForecastResponse, LeadersQuery, LeadersResponse, LookupResponse, NextResponse, PercentilesResponse, Problem,
   ProfileResponse, ReferenceResponse, SimilarOptions, SimilarResponse,
 } from './types'
 
@@ -99,6 +99,7 @@ export const api = {
   /** The same method on a larger pool (players with fewer minutes): always low confidence. */
   similarExtended: (id: string, limit?: number) =>
     request<SimilarResponse>(`/players/${encodeURIComponent(id)}/similar/extended${limit ? `?limit=${limit}` : ''}`),
+  next: (id: string, ageMax: number) => request<NextResponse>(`/players/${encodeURIComponent(id)}/next?age_max=${ageMax}`),
   similarOptions: () => request<SimilarOptions>('/similar/options'),
   percentiles: (id: string) => request<PercentilesResponse>(`/players/${encodeURIComponent(id)}/percentiles`),
   forecast: (id: string) => request<ForecastResponse>(`/players/${encodeURIComponent(id)}/forecast`),

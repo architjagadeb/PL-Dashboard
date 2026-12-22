@@ -14,6 +14,7 @@ import { formatNumber, formatPrice, GOALS_MINUS_XG } from '@/lib/format'
 import { PER_90_DECIMALS, totalDecimals } from '@/lib/stat-groups'
 import { useDocumentTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
+import { useMode } from '@/state/mode'
 import { ClubPicker } from '@/pages/players/ClubPicker'
 import { defaultOrder, type DirectoryState, hasFilters, PAGE_SIZE, readParams, toQuery, withoutFilters, writeParams } from '@/pages/players/params'
 import { ColumnPicker, RangeFilters } from '@/pages/players/Popovers'
@@ -26,6 +27,7 @@ export function Players() {
   useDocumentTitle('Players')
   const [params, setParams] = useSearchParams()
   const state = readParams(params)
+  const scout = useMode() === 'scout'
   const players = usePlayers(toQuery(state))
   const [filtersOpen, setFiltersOpen] = useState(false)
   const reference = useReference()
@@ -115,8 +117,8 @@ export function Players() {
             disabled={reference.isPending}
             unavailable={reference.isError}
           />
-          <RangeFilters state={state} metrics={metrics} onChange={update} />
-          <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-ink-2">
+          {scout && <RangeFilters state={state} metrics={metrics} onChange={update} />}
+          {scout && <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-ink-2">
             <input
               type="checkbox"
               checked={state.includeInactive}
@@ -124,7 +126,7 @@ export function Players() {
               className="size-4 accent-primary"
             />
             Include players no longer listed
-          </label>
+          </label>}
           </div>
         </div>
         {state.q.trim() && !state.includeInactive && (
@@ -150,7 +152,7 @@ export function Players() {
             </li>
           </ul>
         )}
-        <div className="flex flex-wrap items-center gap-3">
+        {scout && <div className="flex flex-wrap items-center gap-3">
           <ColumnPicker state={state} metrics={metrics} onChange={update} />
           <Segments
             label="Statistics as"
@@ -158,7 +160,7 @@ export function Players() {
             onChange={(basis) => update({ basis })}
             options={[{ value: 'total', label: 'Season total' }, { value: 'per_90', label: 'Per 90' }]}
           />
-        </div>
+        </div>}
       </section>
 
       {players.isPending ? (

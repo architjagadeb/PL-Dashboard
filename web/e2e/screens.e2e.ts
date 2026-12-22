@@ -2,9 +2,9 @@ import { test } from '@playwright/test'
 
 // Full-page screenshots of each route at desktop width and as a phone (390px, touch). Needs
 // SCREENS_BASE (a dev server on the synthetic database, never the real one: BR-11) and
-// SCREENS_OUT (a folder outside the repo); ROUTES limits the run, as comma-separated paths.
-const ROUTES = (process.env.ROUTES ?? '/,/leaders,/leaders?metric=goals_minus_expected&order=asc&window=5,/players,/players?basis=per90&sort=tackles&minutes=900&price=9&min=tackles:1,/players/9,/players/9/percentiles,/players/9/forecast,/players/9/similar,/players/9/similar?fewer=1,/compare?ids=9,111,/shortlist')
-  .split(/,(?=\/)/)
+// SCREENS_OUT (a folder outside the repo); ROUTES limits the run, as comma-separated paths. `fan:` before a path shows it in fan mode, otherwise it is in scout mode.
+const ROUTES = (process.env.ROUTES ?? 'fan:/,fan:/next,fan:/next?star=9,fan:/players/9,fan:/players,fan:/compare?ids=9,111,/,/leaders,/leaders?metric=goals_minus_expected&order=asc&window=5,/players,/players?basis=per90&sort=tackles&minutes=900&price=9&min=tackles:1,/players/9,/players/9/percentiles,/players/9/forecast,/players/9/similar,/players/9/similar?fewer=1,/compare?ids=9,111,/shortlist')
+  .split(/,(?=\/|fan:)/)
 const SIZES = [
   { name: '1440', viewport: { width: 1440, height: 900 }, touch: false },
   { name: '390', viewport: { width: 390, height: 844 }, touch: true },
@@ -20,7 +20,8 @@ for (const route of ROUTES) {
         isMobile: size.touch, hasTouch: size.touch, deviceScaleFactor: size.touch ? 2 : 1,
       })
       const page = await context.newPage()
-      await page.goto(route)
+      if (!route.startsWith('fan:')) await page.addInitScript(() => localStorage.setItem('pl-dashboard.mode', '{"version":1,"mode":"scout"}'))
+      await page.goto(route.replace('fan:', ''))
       await page.waitForLoadState('networkidle')
       await page.waitForTimeout(800)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

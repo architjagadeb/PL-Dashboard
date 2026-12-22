@@ -4,29 +4,39 @@ import { Dialog } from 'radix-ui'
 import gsap from 'gsap'
 import { Menu, X } from 'lucide-react'
 import { CommandSearch } from '@/components/layout/CommandSearch'
+import { ModeSwitch } from '@/components/layout/ModeSwitch'
 import { DataLine } from '@/components/layout/DataLine'
 import { useReference } from '@/api/hooks'
 import { formatDate } from '@/lib/format'
 import { CompareTray } from '@/components/scout/CompareTray'
 import { Button } from '@/components/ui/button'
 import { motionAllowed } from '@/lib/motion'
+import { type Mode, useMode } from '@/state/mode'
 import { useShortlist } from '@/state/shortlist'
 import { cn } from '@/lib/utils'
 
-const NAV = [
+const NAV: { to: string; label: string; only?: Mode }[] = [
+  { to: '/next', label: 'Who’s next', only: 'fan' },
   { to: '/leaders', label: 'Leaders' },
   { to: '/players', label: 'Players' },
   { to: '/compare', label: 'Compare' },
-  { to: '/shortlist', label: 'Shortlist' },
+  { to: '/shortlist', label: 'Shortlist', only: 'scout' },
 ]
 
 // The footer's links say a little more, so each link name on the page stays unique.
 const FOOTER_NAV = [
+  { to: '/next', label: 'The next star' },
   { to: '/leaders', label: 'Leaderboards' },
   { to: '/players', label: 'Player directory' },
   { to: '/compare', label: 'Compare players' },
   { to: '/shortlist', label: 'Your shortlist' },
 ]
+
+/** The sections of the current mode. */
+function useNav() {
+  const current = useMode()
+  return { current, items: NAV.filter((n) => !n.only || n.only === current) }
+}
 
 const shortlistLabel = (saved: number) => (saved > 0 ? `Shortlist, ${saved} saved` : undefined)
 
@@ -71,7 +81,11 @@ export function AppShell() {
         className="sticky top-0 z-40 border-b border-transparent bg-background/80 backdrop-blur-md transition-colors duration-200 motion-reduce:transition-none data-scrolled:border-border"
       >
         <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-6 px-8 max-[60rem]:flex max-[60rem]:gap-2 max-[60rem]:px-4">
-          <Wordmark />
+          <div className="flex shrink-0 items-center gap-4 justify-self-start max-[60rem]:gap-2">
+            <Wordmark />
+            {/* One tap away on phones too; the narrowest have it in the menu only. */}
+            <ModeSwitch className="max-[23rem]:hidden" />
+          </div>
           <MainNav saved={saved} pathname={pathname} />
           <div className="flex min-w-0 items-center justify-end gap-3 max-[60rem]:flex-1">
             <div className="w-full max-w-72 min-w-0 max-[60rem]:max-w-none">
@@ -147,6 +161,7 @@ function Wordmark() {
 
 /** The sections, centred, with a lime rule that slides to the current one. */
 function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
+  const { current, items } = useNav()
   const listRef = useRef<HTMLUListElement>(null)
   const barRef = useRef<HTMLSpanElement>(null)
   const placed = useRef(false)
@@ -171,12 +186,12 @@ function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
     const onResize = () => place(false)
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
-  }, [pathname, saved])
+  }, [pathname, saved, current])
 
   return (
     <nav aria-label="Main" className="justify-self-center max-[60rem]:hidden">
       <ul ref={listRef} className="relative flex items-center gap-1">
-        {NAV.map((item) => (
+        {items.map((item) => (
           <li key={item.to}>
             <NavLink
               to={item.to}
@@ -211,6 +226,7 @@ function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
 /** Under 60rem the sections move into a sheet that slides in from the right, with big rows. */
 function SheetMenu({ saved }: { saved: number }) {
   const [open, setOpen] = useState(false)
+  const { items } = useNav()
   const panelRef = useRef<HTMLDivElement>(null)
 
   function onOpenAutoFocus() {
@@ -242,7 +258,7 @@ function SheetMenu({ saved }: { saved: number }) {
           </div>
           <nav aria-label="Main" className="mt-6">
             <ul className="flex flex-col gap-1">
-              {NAV.map((item) => (
+              {items.map((item) => (
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
@@ -262,7 +278,10 @@ function SheetMenu({ saved }: { saved: number }) {
               ))}
             </ul>
           </nav>
-          <DataLine className="mt-auto self-start" />
+          <div className="mt-auto flex flex-col items-start gap-4">
+            <ModeSwitch />
+            <DataLine />
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -21,6 +21,17 @@ const saved: Setup = (page) =>
     localStorage.setItem('pl-dashboard.shortlist', JSON.stringify({ version: 1, entries: [{ player_id: id, added_at: '2026-12-01T00:00:00Z' }] }))
   }, PLAYER)
 
+/** Fan mode is the default for a first visit; every other page here is scanned in scout mode. */
+const FAN_PAGES: [string, string, Setup?][] = [
+  ['fan home', '/'],
+  ['fan finder, choosing', '/next'],
+  ['fan finder, a star', `/next?star=${PLAYER}`],
+  ['fan finder, not comparable', `/next?star=${ABSTAINED}`],
+  ['fan profile', `/players/${PLAYER}`],
+  ['fan directory', '/players'],
+  ['fan compare', `/compare?ids=${PLAYER},111`],
+]
+
 const PAGES: [string, string, Setup?][] = [
   ['home', '/'],
   ['home, one saved player', '/', saved],
@@ -54,7 +65,7 @@ const SIZES = [
 
 test.skip(!process.env.SCREENS_BASE, 'set SCREENS_BASE')
 
-for (const [name, path, setup] of PAGES) {
+for (const [name, path, setup] of [...FAN_PAGES, ...PAGES]) {
   for (const size of SIZES) {
     test(`axe: ${name} at ${size.name}`, async ({ browser }) => {
       const context = await browser.newContext({
@@ -62,6 +73,7 @@ for (const [name, path, setup] of PAGES) {
         isMobile: size.touch, hasTouch: size.touch, reducedMotion: 'reduce',
       })
       const page = await context.newPage()
+      if (!name.startsWith('fan ')) await page.addInitScript(() => localStorage.setItem('pl-dashboard.mode', '{"version":1,"mode":"scout"}'))
       await setup?.(page)
       await page.goto(path)
       await page.waitForTimeout(setup === down ? 4500 : 1200)

@@ -7,7 +7,9 @@ import { PitchDrawing } from '@/components/landing/PitchDrawing'
 import { openPlayerSearch } from '@/lib/search'
 import { usePageEnter, usePrefersReducedMotion, useStagger } from '@/lib/motion'
 import type { Position } from '@/api/types'
+import { useMode } from '@/state/mode'
 import { DataStrip } from '@/pages/home/DataStrip'
+import { FanHome } from '@/pages/home/FanHome'
 import { LeaderBoards } from '@/pages/home/LeaderBoards'
 import { CARD, CONTAINER } from '@/pages/home/layout'
 import { PositionZone } from '@/pages/home/PositionZone'
@@ -23,7 +25,12 @@ const POSITIONS: { code: Position; label: string }[] = [
   { code: 'FWD', label: 'Forwards' },
 ]
 
+/** The landing page: the same leaderboards, with the finder in front for fans and the search for scouts. */
 export function Home() {
+  return useMode() === 'fan' ? <FanHome /> : <ScoutHome />
+}
+
+function ScoutHome() {
   const heroRef = useRef<HTMLDivElement>(null)
   const restRef = useRef<HTMLDivElement>(null)
   usePageEnter(heroRef)

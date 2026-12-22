@@ -12,6 +12,7 @@ import { INACTIVE_LABEL, POSITION_LABEL } from '@/lib/labels'
 import { useDocumentTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
 import { COMPARE_MAX, compareSelection, useCompareSelection } from '@/state/compare'
+import { useMode } from '@/state/mode'
 import { shortlist, useShortlist } from '@/state/shortlist'
 
 const LOW_MINUTES = 900
@@ -55,6 +56,7 @@ function ActionBar({ id, player }: { id: string; player: PlayerSummary }) {
   const base = `/players/${encodeURIComponent(id)}`
   const nav = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
+  const scout = useMode() === 'scout'
   useEffect(() => {
     const open = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
     if (nav.current && open) {
@@ -66,9 +68,10 @@ function ActionBar({ id, player }: { id: string; player: PlayerSummary }) {
     <div className="sticky top-16 z-30 flex items-center justify-between gap-3 border-b bg-background">
       <nav ref={nav} aria-label="Player sections" className="-mb-px min-w-0 overflow-x-auto [scrollbar-width:none]">
         <ul className="flex gap-6 max-[30rem]:gap-4">
-          <li><Tab to={base} end>Season statistics</Tab></li>
-          <li><Tab to={`${base}/percentiles`}>Percentiles</Tab></li>
-          <li><Tab to={`${base}/forecast`}>Forecast</Tab></li>
+          <li><Tab to={base} end>{scout ? 'Season statistics' : 'Overview'}</Tab></li>
+          {/* A link to a scout tab still opens in fan mode, so its tab is there while it is open. */}
+          {(scout || pathname.endsWith('/percentiles')) && <li><Tab to={`${base}/percentiles`}>Percentiles</Tab></li>}
+          {(scout || pathname.endsWith('/forecast')) && <li><Tab to={`${base}/forecast`}>Forecast</Tab></li>}
           <li><Tab to={`${base}/similar`}>Similar players</Tab></li>
         </ul>
       </nav>
@@ -99,6 +102,7 @@ function Tab({ to, end, children }: { to: string; end?: boolean; children: React
  */
 function ProfileActions({ player }: { player: PlayerSummary }) {
   const selection = useCompareSelection()
+  const scout = useMode() === 'scout'
   const saved = useShortlist().some((e) => e.player_id === player.player_id)
   const chosen = selection.some((x) => x.player_id === player.player_id)
   const full = !chosen && selection.length >= COMPARE_MAX
@@ -117,7 +121,7 @@ function ProfileActions({ player }: { player: PlayerSummary }) {
         {chosen ? <Check aria-hidden /> : <Plus aria-hidden />}
         <ActionWords text="Compare" />
       </Button>
-      <Button
+      {scout && <Button
         variant={saved ? 'secondary' : 'outline'}
         aria-pressed={saved}
         aria-label={`Shortlist ${player.display_name}`}
@@ -126,7 +130,7 @@ function ProfileActions({ player }: { player: PlayerSummary }) {
       >
         {saved ? <BookmarkCheck aria-hidden /> : <Bookmark aria-hidden />}
         <ActionWords text="Shortlist" />
-      </Button>
+      </Button>}
     </div>
   )
 }

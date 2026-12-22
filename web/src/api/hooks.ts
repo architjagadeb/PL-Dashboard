@@ -21,6 +21,9 @@ export const useSimilar = (id: string, limit?: number, enabled = true) =>
 export const useSimilarExtended = (id: string, limit?: number, enabled = true) =>
   useQuery({ queryKey: ['similar-extended', id, limit], queryFn: () => api.similarExtended(id, limit), enabled })
 
+export const useNext = (id: string, ageMax: number) =>
+  useQuery({ queryKey: ['next', id, ageMax], queryFn: () => api.next(id, ageMax), enabled: id !== '' })
+
 export const useSimilarOptions = () =>
   useQuery({ queryKey: ['similar-options'], queryFn: api.similarOptions, staleTime: 30 * 60_000 })
 

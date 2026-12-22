@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button'
 import { groupStats, NOT_PER_90, PER_90_DECIMALS, totalDecimals } from '@/lib/stat-groups'
 import { useDocumentTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
+import { FAN_METRICS } from '@/lib/fan'
+import { mode, useMode } from '@/state/mode'
 import { AddPlayer } from '@/pages/compare/AddPlayer'
 import { COMPARE_MAX, COMPARE_MIN, compareHref, compareSelection, parseCompareIds, useCompareSelection } from '@/state/compare'
 
@@ -124,12 +126,17 @@ function CompareError({ error, onRemove, onRetry }: { error: unknown; onRemove: 
   return <ErrorState error={error} onRetry={onRetry} />
 }
 
-function Result({ data, view, onAdd, onRemove }: {
+function Result({ data: all, view, onAdd, onRemove }: {
   data: ComparisonResponse
   view: View
   onAdd: (p: PlayerSummary) => void
   onRemove: (id: string) => void
 }) {
+  const fan = useMode() === 'fan'
+  // Fan mode compares on the main statistics only, and leaves out rows where nobody has any.
+  const data = fan
+    ? { ...all, metrics: all.metrics.filter((m) => FAN_METRICS.has(m.metric_id) && m.values.some((v) => v.total.value !== 0)) }
+    : all
   const players = data.players
   const names = Object.fromEntries(players.map((p) => [p.player_id, p.display_name]))
   const notes = [
@@ -146,11 +153,12 @@ function Result({ data, view, onAdd, onRemove }: {
 
   return (
     <div className="space-y-6">
+      {fan && <Leads data={data} view={view} fan />}
       <section aria-label="Notes on this comparison" className="border-b">
         {notes.map((n) => <Notice key={n.key}>{n.text}</Notice>)}
       </section>
 
-      <Leads data={data} view={view} />
+      {!fan && <Leads data={data} view={view} />}
 
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[44rem] border-collapse text-left">
@@ -190,17 +198,20 @@ function Result({ data, view, onAdd, onRemove }: {
           ))}
         </table>
       </div>
+      {fan && <Button variant="link" className="px-0" onClick={() => mode.set('scout')}>Compare every statistic in scout mode</Button>}
     </div>
   )
 }
 
 /** Who is ahead on what: always the statistics by name, never a combined verdict. */
-function Leads({ data, view }: { data: ComparisonResponse; view: View }) {
+function Leads({ data, view, fan = false }: { data: ComparisonResponse; view: View; fan?: boolean }) {
   const led = data.metrics.map((m) => ({ label: m.label, by: leaderOf(m, view) })).filter((m) => m.by !== null)
   if (led.length === 0) return null
   return (
     <section aria-labelledby="leads-title">
-      <h2 id="leads-title" className="text-section font-semibold">Who leads on what</h2>
+      <h2 id="leads-title" className={fan ? 'text-title font-medium' : 'text-section font-semibold'}>
+        {fan ? `${orWords(data.players.map((p) => p.display_name))}?` : 'Who leads on what'}
+      </h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {view === 'per90' ? 'Per 90' : 'Season totals'}, over the {led.length} statistics with one clear leader.
       </p>
@@ -223,6 +234,8 @@ function Leads({ data, view }: { data: ComparisonResponse; view: View }) {
     </section>
   )
 }
+
+const orWords = (names: string[]) => `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
 
 const leaderOf = (m: ComparedMetric, view: View) => (view === 'total' ? m.leader_total : m.leader_per_90)
 
