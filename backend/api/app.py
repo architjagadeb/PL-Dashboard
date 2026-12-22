@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 import numpy as np
 import pandas as pd
 
-from fastapi import FastAPI, Path as P, Query as Q, Request
+from fastapi import Depends, FastAPI, Path as P, Query as Q, Request, Response
 from pydantic import StringConstraints
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,6 +24,7 @@ from backend.api import comparison as comparison_view
 from backend.api import reference as reference_view
 from backend.api import insights as insights_view
 from backend.api import similar as similar_view
+from backend.api.account import AccountCheck, KeysUnavailable, SignInRequired
 from backend.api.insight_schemas import ForecastResponse, PercentilesResponse, SimilarOptions, TypesResponse
 from backend.insights.store import InsightStore, default_dir
 from backend.api.data import DataSource, NoDataset, StoreUnavailable
@@ -44,6 +45,7 @@ LIMIT_DEFAULT, LIMIT_MAX = 50, 200                      # API_DESIGN 3: set in P
 SIMILAR_LIMIT_MAX = 50
 LOOKUP_MAX = 100                                        # API_DESIGN 5.5: maximum IDs per lookup
 PROBLEM = "application/problem+json"
+PRIVATE = "private, no-store"                           # answers for signed-in users: never kept by a shared cache
 
 
 def problem(status: int, code: str, title: str, detail: str, errors: list | None = None, **extra) -> JSONResponse:
@@ -96,10 +98,11 @@ def invalid(field: str, message: str) -> JSONResponse:
 def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | None = None,
                frontend_origin: str = DEFAULT_FRONTEND_ORIGIN,
                similarity_settings: SimilaritySettings | None = None,
-               insights_dir: Path | None = None) -> FastAPI:
+               insights_dir: Path | None = None, account: AccountCheck | None = None) -> FastAPI:
     """similarity_settings exists for tests on small synthetic data; the server always uses the frozen
     V1 default (SimilaritySettings()), and no request parameter can change it. insights_dir defaults to
-    insights/ next to the database (written by the batch step, ml/serve)."""
+    insights/ next to the database (written by the batch step, ml/serve). account, when given, makes the
+    scout data (map, trends, forecast) need a signed-in user; without it everything is open (ADR-0006)."""
     app = FastAPI(title="PL-Dashboard API", version="v1", docs_url="/api/v1/docs", openapi_url="/api/v1/openapi.json")
     source = DataSource(database)
     insight_store = InsightStore(insights_dir if insights_dir is not None else default_dir(database))
@@ -129,6 +132,26 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
         if exc.status_code == 404:
             return problem(404, "not_found", "Not found", "There is no such endpoint.")
         return problem(exc.status_code, "bad_request", "Bad request", "The request could not be processed.")
+
+    @app.exception_handler(SignInRequired)
+    async def sign_in_required(_: Request, __: SignInRequired):
+        r = problem(401, "sign_in_required", "Sign in required", "Sign in to use this scout tool.")
+        r.headers["WWW-Authenticate"], r.headers["Cache-Control"] = "Bearer", PRIVATE
+        return r
+
+    @app.exception_handler(KeysUnavailable)
+    async def keys_unavailable(_: Request, exc: KeysUnavailable):
+        log.error("sign-in check unavailable: %s", exc)
+        r = problem(503, "sign_in_unavailable", "Sign-in unavailable", "Your sign-in could not be checked. Try again shortly.")
+        r.headers["Cache-Control"] = PRIVATE
+        return r
+
+    def signed_in(request: Request, response: Response) -> None:
+        if account is not None:
+            account.check(request.headers.get("authorization"))
+            response.headers["Cache-Control"] = PRIVATE
+
+    scout_only = [Depends(signed_in)]
 
     @app.exception_handler(NoDataset)
     async def no_dataset(_: Request, __: NoDataset):
@@ -327,7 +350,7 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
                                          ds.model.labels, ds.meta["dataset_version"])
         return PercentilesResponse(meta=Meta(**ds.meta), **body)
 
-    @app.get("/api/v1/players/{player_id}/forecast", response_model=ForecastResponse,
+    @app.get("/api/v1/players/{player_id}/forecast", response_model=ForecastResponse, dependencies=scout_only,
              responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
     def player_forecast(player_id: Annotated[str, P(max_length=64)]):
         ds, pid = player_or_404(player_id)
@@ -338,7 +361,7 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
                                       ds.model.labels, ds.meta["dataset_version"])
         return ForecastResponse(meta=Meta(**ds.meta), **body)
 
-    @app.get("/api/v1/players/{player_id}/gameweeks", response_model=GameweeksResponse,
+    @app.get("/api/v1/players/{player_id}/gameweeks", response_model=GameweeksResponse, dependencies=scout_only,
              responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
     def player_gameweeks(player_id: Annotated[str, P(max_length=64)]):
         ds, pid = player_or_404(player_id)
@@ -347,7 +370,7 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
         return GameweeksResponse(meta=Meta(**ds.meta), player_id=str(pid), period=Period(**profile.period(ds.model)),
                                  metrics=metric_view.options(ds.model), items=gameweeks.season(ds.model, pid))
 
-    @app.get("/api/v1/types", response_model=TypesResponse)
+    @app.get("/api/v1/types", response_model=TypesResponse, dependencies=scout_only)
     def player_types(position: Literal["GKP", "DEF", "MID", "FWD"]):
         ds = source.current()
         return TypesResponse(meta=Meta(**ds.meta), **insights_view.types(

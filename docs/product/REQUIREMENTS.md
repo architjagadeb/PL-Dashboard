@@ -343,7 +343,7 @@ These targets are provisional and will be confirmed after the data audit and per
 |---|---|---|
 | NFR-32 | The application shall not expose secrets or API credentials in publicly accessible frontend code. | P0 |
 | NFR-33 | Data-provider credentials shall be stored outside source-controlled application code when applicable. | P0 |
-| NFR-34 | User shortlist data stored locally shall remain isolated to the browser environment. | P0 |
+| NFR-34 | A shortlist shall be reachable only by its owner: kept in the browser without accounts, or in the signed-in user's account (changed 2026-12-22, ADR-0006). | P0 |
 | NFR-35 | The system shall avoid collecting unnecessary personal information in V1. | P0 |
 
 ## 4.9 Compatibility and Portability
@@ -371,7 +371,7 @@ The following rules define important application behavior.
 | BR-07 | Historical observations must be retained when new data is ingested. |
 | BR-08 | Similarity scores represent statistical resemblance, not the probability of recruitment success or player interchangeability. |
 | BR-09 | Derived statistics must use documented formulas and consistent definitions. |
-| BR-10 | V1 shortlists are browser-local and do not require user authentication. |
+| BR-10 | On the public site, scout mode and shortlists need an account and fan mode does not. Run locally without sign-in settings, everything is open and shortlists stay in the browser (changed 2026-12-22, ADR-0006). |
 | BR-11 | **Withdrawn as a project rule by the owner, 2026-12-22.** It read: V1 is built and run for private and personal use only; FPL data, raw or stored, is not published, shared or deployed publicly. The Premier League's own terms are unaffected by this (docs/data/DATA_SOURCE_ANALYSIS.md section 7). Real data, databases and secrets still stay out of git, and tests use synthetic players. Publishing anything is a separate step that the owner starts. |
 
 ---

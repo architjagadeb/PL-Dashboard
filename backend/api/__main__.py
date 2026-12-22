@@ -11,6 +11,7 @@ from pathlib import Path
 
 import uvicorn
 
+from backend.api.account import AccountCheck
 from backend.api.app import DEFAULT_FRONTEND_ORIGIN, DEFAULT_PORT, create_app, loopback_hosts
 from backend.api.public import create_public_app
 from backend.similarity.read_model import DEFAULT_DATABASE
@@ -25,12 +26,15 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--database", type=Path, default=DEFAULT_DATABASE)
     ap.add_argument("--frontend-origin", default=DEFAULT_FRONTEND_ORIGIN)
     ap.add_argument("--public", metavar="HOST", help="serve the public site under this host name, for example pl-dashboard.example")
+    ap.add_argument("--accounts", metavar="URL", help="the Supabase address: scout data then needs a signed-in user (ADR-0006)")
     args = ap.parse_args(argv)
+    account = AccountCheck(args.accounts) if args.accounts else None
     if args.public:
-        uvicorn.run(create_public_app(args.database, args.public), host=PUBLIC_BIND, port=args.port, log_level="info",
+        uvicorn.run(create_public_app(args.database, args.public, account=account), host=PUBLIC_BIND, port=args.port, log_level="info",
                     access_log=False)  # no record of visitors' addresses
         return
-    app = create_app(args.database, allowed_hosts=loopback_hosts(args.port), frontend_origin=args.frontend_origin)
+    app = create_app(args.database, allowed_hosts=loopback_hosts(args.port), frontend_origin=args.frontend_origin,
+                     account=account)
     uvicorn.run(app, host=HOST, port=args.port, log_level="info")
 
 

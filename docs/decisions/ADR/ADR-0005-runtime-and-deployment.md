@@ -31,6 +31,8 @@ There is no cloud hosting, no containers and no public deployment.
 - No remote access.
 - Updates depend on the machine being on: the daily update does not run while it is shut down.
 
-**Still open:** any future hosting (OQ-10). Hosting would revisit ADR-0001 (engine), security and BR-11.
+**Update (2026-12-22):** the owner decided to publish the dashboard. `--public` and `scripts/build_site.py` serve it; accounts are ADR-0006. The local setup is unchanged.
+
+**Still open when accepted:** any future hosting (OQ-10). Hosting would revisit ADR-0001 (engine), security and BR-11.
 
 **Update (2026-12-17), OQ-02 resolved:** capture and ingestion run once a day at 06:00 under a macOS launchd user agent, still entirely on the local machine. S1 can still be run by hand. See INGESTION_PIPELINE section 8.

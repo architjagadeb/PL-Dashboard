@@ -470,8 +470,8 @@ The `type` URIs are identifiers only and do not need to resolve.
 | **Loopback-only binding.** The API server binds only to a loopback address (`127.0.0.1` or `::1`), never to `0.0.0.0` or another network interface, so it cannot be reached from other machines. | BR-11, T-12, ADR-0005 |
 | **Host-header validation.** Requests are accepted only when the `Host` header names a configured loopback host (for example, `localhost` or `127.0.0.1`, with the configured port). Any other `Host` is rejected with 400 `bad_request`. This protects a local service from DNS-rebinding attacks through a browser. | BR-11 |
 | **Exact-origin CORS.** Cross-origin requests are allowed only from the single configured local frontend origin, matched exactly on scheme, host and port. No wildcards, no pattern matching and no credentials. | BR-11, NFR-32 |
-| No authentication in V1 | BR-10 |
-| No personal data collected; no shortlist data sent to the API | NFR-34, NFR-35 |
+| With accounts on, `/types`, `/players/{id}/gameweeks` and `/players/{id}/forecast` need a Supabase access token: 401 `sign_in_required`, or 503 `sign_in_unavailable` when the public keys cannot be fetched. Their answers are `private, no-store`. Without accounts (the local default) every endpoint is open. | BR-10, ADR-0006 |
+| The API stores no personal data; no shortlist data is sent to it except player IDs to look up | NFR-34, NFR-35 |
 | No secrets in responses or in frontend code | NFR-32, NFR-33 |
 | Errors never expose internals | AC-112 |
 | Inputs are validated against the catalogue and limits | AC-056 |

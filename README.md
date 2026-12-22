@@ -111,6 +111,15 @@ Start the website as above. On a Mac, `uv run python -m backend.ingestion.schedu
 
 The API accepts connections only from your own computer, unless you start it with `--public HOST`.
 
+### Publishing it, with accounts
+
+On a public site fan mode is open and scout mode needs a free account ([ADR-0006](docs/decisions/ADR/ADR-0006-accounts.md)).
+
+1. In a Supabase project's SQL editor, run `supabase/migrations/0001_shortlist.sql`, then `supabase/checks/shortlist_rules.sql`.
+2. Copy `web/.env.example` to `web/.env.production.local` and fill it in. It holds no secrets, and git ignores it.
+3. Try it locally: `uv run python -m backend.api --accounts https://<project>.supabase.co` and `cd web && npm run dev:accounts`.
+4. `uv run python scripts/build_site.py` builds the upload folder. It stops if the sign-in settings are missing.
+
 ## How it fits together
 
 ```mermaid
