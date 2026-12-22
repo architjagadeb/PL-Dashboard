@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from './client'
-import type { DirectoryQuery, LeadersQuery } from './types'
+import type { DirectoryQuery, LeadersQuery, Position } from './types'
 
 // Clubs, positions and the dataset's meta change at most once a day (the 06:00 update).
 export const useReference = () =>
@@ -31,6 +31,11 @@ export const usePercentiles = (id: string) =>
   useQuery({ queryKey: ['percentiles', id], queryFn: () => api.percentiles(id) })
 
 export const useForecast = (id: string) => useQuery({ queryKey: ['forecast', id], queryFn: () => api.forecast(id) })
+
+export const useGameweeks = (id: string) => useQuery({ queryKey: ['gameweeks', id], queryFn: () => api.gameweeks(id) })
+
+export const useTypes = (position: Position) =>
+  useQuery({ queryKey: ['types', position], queryFn: () => api.types(position) })
 
 export const useComparison = (ids: string[]) =>
   useQuery({ queryKey: ['comparison', ids], queryFn: () => api.compare(ids), enabled: ids.length >= 2 })

@@ -103,7 +103,7 @@ describe('navigation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
     const menus = screen.getAllByRole('navigation', { name: 'Main' })
     const menu = menus[menus.length - 1]
-    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Leaders', 'Players', 'Compare', 'Shortlist1'])
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Leaders', 'Players', 'Compare', 'Map', 'Shortlist1'])
     await userEvent.click(within(menu).getByRole('link', { name: /compare/i }))
     expect(screen.getByTestId('location')).toHaveTextContent('/compare')
     expect(screen.queryAllByRole('navigation', { name: 'Main' })).toHaveLength(1)

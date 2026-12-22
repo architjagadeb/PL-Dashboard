@@ -3,8 +3,8 @@ import { Route, Routes } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageLoading } from '@/components/scout/states'
 import {
-  Compare, Forecast, Home, Leaders, Next, NotFound, Percentiles, PlayerIndex, PlayerLayout, Players, preloadPages, Shortlist,
-  SimilarPlayers,
+  Compare, Forecast, Home, Leaders, Next, NotFound, Percentiles, PlayerIndex, PlayerLayout, PlayerMap, Players, preloadPages, Shortlist,
+  SimilarPlayers, Trends,
 } from '@/pages/lazy'
 
 /** A page while its code loads: announced once, drawn as a quiet skeleton. */
@@ -28,9 +28,11 @@ export default function App() {
         <Route path="players/:id" element={<Page><PlayerLayout /></Page>}>
           <Route index element={<Page><PlayerIndex /></Page>} />
           <Route path="percentiles" element={<Page><Percentiles /></Page>} />
+          <Route path="trends" element={<Page><Trends /></Page>} />
           <Route path="forecast" element={<Page><Forecast /></Page>} />
           <Route path="similar" element={<Page><SimilarPlayers /></Page>} />
         </Route>
+        <Route path="map" element={<Page><PlayerMap /></Page>} />
         <Route path="next" element={<Page><Next /></Page>} />
         <Route path="leaders" element={<Page><Leaders /></Page>} />
         <Route path="compare" element={<Page><Compare /></Page>} />

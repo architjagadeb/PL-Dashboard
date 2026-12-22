@@ -1,4 +1,4 @@
-import type { Basis, ComparisonResponse, DirectoryItem, DirectoryResponse, ForecastResponse, LeadersResponse, Market, MetricOption, PercentilesResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarOptions, SimilarResponse } from '@/api/types'
+import type { Basis, ComparisonResponse, DirectoryItem, DirectoryResponse, ForecastResponse, GameweeksResponse, LeadersResponse, Market, MetricOption, PercentilesResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarOptions, SimilarResponse, TypesResponse } from '@/api/types'
 import { makePlayer } from '@/test/fixtures/players'
 
 // A fake local API over synthetic players, filtering like backend/api/directory.py. Test-only.
@@ -27,6 +27,11 @@ export const REFERENCE: ReferenceResponse = {
 export const SIMILAR_OPTIONS: SimilarOptions = {
   meta: META, default_min_minutes: 900, opt_in_min_minutes: 450, floor_min_minutes: 450, final_gameweeks: 2, available: true,
   description: 'Adds players with 450+ minutes. These lists are shown as low confidence.',
+}
+
+export const NO_TYPES: TypesResponse = {
+  meta: META, position: 'MID', status: 'not_offered', reason: 'Only 4 players have enough minutes; at least 40 are needed.', model: null,
+  min_minutes: 450, pool_size: 4, checks: null, types: [], members: {}, notices: [],
 }
 
 export function makeSquad(n: number): PlayerSummary[] {
@@ -76,7 +81,7 @@ export function fakeApi(
   players: PlayerSummary[],
   profiles: Record<string, ProfileResponse> = {},
   similar: Record<string, (limit: number | null) => SimilarResponse> = {},
-  insights: { options?: SimilarOptions; extended?: Record<string, (limit: number | null) => SimilarResponse>; percentiles?: Record<string, PercentilesResponse>; forecast?: Record<string, ForecastResponse> } = {},
+  insights: { options?: SimilarOptions; extended?: Record<string, (limit: number | null) => SimilarResponse>; percentiles?: Record<string, PercentilesResponse>; forecast?: Record<string, ForecastResponse>; gameweeks?: Record<string, GameweeksResponse>; types?: TypesResponse } = {},
 ) {
   const calls: URL[] = []
   const bodies: unknown[] = []
@@ -95,6 +100,7 @@ export function fakeApi(
       return json(makeComparison(ids.map((id) => profiles[id])))
     }
     if (url.pathname === '/api/v1/reference') return json(REFERENCE)
+    if (url.pathname === '/api/v1/types') return json(insights.types ?? NO_TYPES)
     if (url.pathname === '/api/v1/leaders') return json(makeLeaders(players, url))
     if (url.pathname === '/api/v1/lookup/players') {
       const ids = [...new Set(url.searchParams.getAll('player_id'))]
@@ -114,9 +120,9 @@ export function fakeApi(
       const limit = url.searchParams.get('limit')
       if (make) return json(make(limit ? Number(limit) : null))
     }
-    const insight = url.pathname.match(/^\/api\/v1\/players\/([^/]+)\/(percentiles|forecast)$/)
+    const insight = url.pathname.match(/^\/api\/v1\/players\/([^/]+)\/(percentiles|forecast|gameweeks)$/)
     if (insight) {
-      const body = insights[insight[2] as 'percentiles' | 'forecast']?.[decodeURIComponent(insight[1])]
+      const body = insights[insight[2] as 'percentiles' | 'forecast' | 'gameweeks']?.[decodeURIComponent(insight[1])]
       if (body) return json(body)
     }
     const profile = url.pathname.match(/^\/api\/v1\/players\/([^/]+)$/)

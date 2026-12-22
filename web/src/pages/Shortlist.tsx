@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { Trash2 } from 'lucide-react'
 import { useLookup } from '@/api/hooks'
 import type { PlayerSummary } from '@/api/types'
+import { ExportShortlist } from '@/components/scout/ExportShortlist'
 import { PlayerCell } from '@/components/scout/PlayerCell'
 import { StatValueText } from '@/components/scout/StatValueText'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/scout/states'
@@ -63,6 +64,8 @@ export function Shortlist() {
             {entries.length === 1 ? '1 saved player' : `${entries.length} saved players`}, kept in this browser only.
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-3">
+        {entries.length > 0 && <ExportShortlist ids={ids.filter((id) => byId.has(id))} />}
         {entries.length >= COMPARE_MIN && (
           <div className="flex items-center gap-3">
             <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -77,6 +80,7 @@ export function Shortlist() {
             </Button>
           </div>
         )}
+        </div>
       </header>
 
       <div aria-live="polite" className="min-h-0">

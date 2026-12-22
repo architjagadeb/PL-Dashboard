@@ -20,6 +20,7 @@ const NAV: { to: string; label: string; only?: Mode }[] = [
   { to: '/leaders', label: 'Leaders' },
   { to: '/players', label: 'Players' },
   { to: '/compare', label: 'Compare' },
+  { to: '/map', label: 'Map', only: 'scout' },
   { to: '/shortlist', label: 'Shortlist', only: 'scout' },
 ]
 
@@ -29,6 +30,7 @@ const FOOTER_NAV = [
   { to: '/leaders', label: 'Leaderboards' },
   { to: '/players', label: 'Player directory' },
   { to: '/compare', label: 'Compare players' },
+  { to: '/map', label: 'Player map' },
   { to: '/shortlist', label: 'Your shortlist' },
 ]
 

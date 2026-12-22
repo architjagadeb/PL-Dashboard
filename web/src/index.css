@@ -44,6 +44,10 @@
     --scale-3: oklch(64% 0.06 232);
     --scale-4: oklch(78% 0.055 232);
     --scale-5: oklch(92% 0.03 232);
+    /* Player types on the map: validated together for colour blindness, and each also has its own shape. */
+    --type-1: #338ced;
+    --type-2: #e76624;
+    --type-3: #00a888;
     --radius: 4px;
 }
 
@@ -73,6 +77,9 @@
     --color-scale-3: var(--scale-3);
     --color-scale-4: var(--scale-4);
     --color-scale-5: var(--scale-5);
+    --color-type-1: var(--type-1);
+    --color-type-2: var(--type-2);
+    --color-type-3: var(--type-3);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);

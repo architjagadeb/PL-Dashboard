@@ -221,6 +221,48 @@ export interface MetricOption {
   per_90: boolean
 }
 
+export interface GameweekItem {
+  gameweek: number
+  status: 'played' | 'did_not_play' | 'no_match'
+  /** Two in a double gameweek. */
+  matches: { opponent: string; venue: 'home' | 'away' }[]
+  /** By metric_id; empty unless played, and null where the data is missing. */
+  values: Record<string, number | null>
+}
+
+/** GET /players/{id}/gameweeks */
+export interface GameweeksResponse {
+  meta: Meta
+  player_id: string
+  period: Period
+  metrics: MetricOption[]
+  items: GameweekItem[]
+}
+
+export interface PlayerType {
+  /** A letter, largest type first; never a role or a grade. */
+  id: string
+  players: number
+  /** `difference` is from the whole group's mean, in standard deviations. */
+  statistics: { metric_id: string; label: string; per_90: number; group_per_90: number; difference: number }[]
+}
+
+/** GET /types: a position's player types, or why it has none. */
+export interface TypesResponse {
+  meta: Meta
+  position: Position
+  status: 'ok' | 'not_offered' | 'unavailable'
+  reason: string | null
+  model: InsightModel | null
+  min_minutes: number | null
+  pool_size: number | null
+  checks: { refit: number; halves: number; halves_players: number; min_refit: number; min_halves: number } | null
+  types: PlayerType[]
+  /** player_id to its share of each type, in the order of `types`. */
+  members: Record<string, number[]>
+  notices: Notice[]
+}
+
 export interface LeadersQuery {
   metric: string
   basis?: Basis

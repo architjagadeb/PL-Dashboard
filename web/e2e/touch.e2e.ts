@@ -6,7 +6,7 @@ test.skip(!process.env.SCREENS_BASE, 'set SCREENS_BASE')
 test('buttons are 44px tall on touch screens', async ({ browser }) => {
   const context = await browser.newContext({ baseURL: process.env.SCREENS_BASE, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
-  for (const route of ['/', '/next?star=9', '/leaders', '/players', '/players/9', '/compare?ids=9,111', '/shortlist']) {
+  for (const route of ['/', '/next?star=9', '/leaders', '/players', '/players/9', '/players/9/trends', '/map', '/compare?ids=9,111', '/shortlist']) {
     await page.goto(route)
     await page.waitForLoadState('networkidle')
     const short = await page.$$eval('[data-slot="button"]', (els) => els

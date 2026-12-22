@@ -3,7 +3,7 @@ import { test } from '@playwright/test'
 // Full-page screenshots of each route at desktop width and as a phone (390px, touch). Needs
 // SCREENS_BASE (a dev server on the synthetic database, never the real one: BR-11) and
 // SCREENS_OUT (a folder outside the repo); ROUTES limits the run, as comma-separated paths. `fan:` before a path shows it in fan mode, otherwise it is in scout mode.
-const ROUTES = (process.env.ROUTES ?? 'fan:/,fan:/next,fan:/next?star=9,fan:/players/9,fan:/players,fan:/compare?ids=9,111,/,/leaders,/leaders?metric=goals_minus_expected&order=asc&window=5,/players,/players?basis=per90&sort=tackles&minutes=900&price=9&min=tackles:1,/players/9,/players/9/percentiles,/players/9/forecast,/players/9/similar,/players/9/similar?fewer=1,/compare?ids=9,111,/shortlist')
+const ROUTES = (process.env.ROUTES ?? 'fan:/,fan:/next,fan:/next?star=9,fan:/players/9,fan:/players,fan:/compare?ids=9,111,/,/leaders,/leaders?metric=goals_minus_expected&order=asc&window=5,/players,/players?basis=per90&sort=tackles&minutes=900&price=9&min=tackles:1,/players/9,/players/9/percentiles,/players/9/forecast,/players/9/trends,/map,/map?position=DEF,/players/9/similar,/players/9/similar?fewer=1,/compare?ids=9,111,/shortlist')
   .split(/,(?=\/|fan:)/)
 const SIZES = [
   { name: '1440', viewport: { width: 1440, height: 900 }, touch: false },

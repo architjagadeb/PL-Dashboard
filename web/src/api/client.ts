@@ -1,6 +1,6 @@
 import type {
-  ComparisonResponse, DirectoryQuery, DirectoryResponse, ForecastResponse, LeadersQuery, LeadersResponse, LookupResponse, NextResponse, PercentilesResponse, Problem,
-  ProfileResponse, ReferenceResponse, SimilarOptions, SimilarResponse,
+  ComparisonResponse, DirectoryQuery, DirectoryResponse, ForecastResponse, GameweeksResponse, LeadersQuery, LeadersResponse, LookupResponse, NextResponse, PercentilesResponse, Problem,
+  Position, ProfileResponse, ReferenceResponse, SimilarOptions, SimilarResponse, TypesResponse,
 } from './types'
 
 /** An API error with its problem details, or a network failure (status 0). */
@@ -103,6 +103,8 @@ export const api = {
   similarOptions: () => request<SimilarOptions>('/similar/options'),
   percentiles: (id: string) => request<PercentilesResponse>(`/players/${encodeURIComponent(id)}/percentiles`),
   forecast: (id: string) => request<ForecastResponse>(`/players/${encodeURIComponent(id)}/forecast`),
+  gameweeks: (id: string) => request<GameweeksResponse>(`/players/${encodeURIComponent(id)}/gameweeks`),
+  types: (position: Position) => request<TypesResponse>(`/types?position=${position}`),
   compare: (playerIds: string[], metricIds?: string[]) =>
     request<ComparisonResponse>('/comparison', {
       method: 'POST',

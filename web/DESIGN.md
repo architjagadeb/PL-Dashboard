@@ -349,12 +349,14 @@ One app with a switch in the navbar (`state/mode.ts`). The mode only decides whi
 | | Fan | Scout |
 |---|---|---|
 | Home | "Who's the next …?", "Settle it", leaderboards | Search, data strip, leaderboards, shortlist |
-| Player | Overview: plain sentences, main numbers, player card | Season statistics, Percentiles, Forecast |
+| Player | Overview: plain sentences, main numbers, player card | Season statistics, Percentiles, Trends, Forecast |
 | Players, Leaders | Search, position, club, sorting | Also ranges, column picker, order, minimum minutes |
 | Compare | "X or Y?" on the main statistics | Every statistic |
-| Only here | Who's next | Shortlist |
+| Only here | Who's next | Player map, Shortlist and its CSV export |
 
 - New analysis goes into scout mode first. Fan mode words it more simply and never replaces it.
 - Fan sentences (`lib/summary.ts`) state recorded facts. A missing figure drops the sentence.
 - The finder says "Nobody yet" when no young player is in the closest quarter. Do not soften that for a better headline.
 - The player card has no crest, photo or overall rating. It is drawn in the browser and sent nowhere.
+- **Charts (Trends, Map)** are drawn for the eye and hidden from screen readers. A table beside each one holds every figure. Two measures never share one axis.
+- **Player types** have a colour and a shape. When a position has none, the page says why.

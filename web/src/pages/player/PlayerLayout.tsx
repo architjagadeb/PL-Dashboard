@@ -71,6 +71,7 @@ function ActionBar({ id, player }: { id: string; player: PlayerSummary }) {
           <li><Tab to={base} end>{scout ? 'Season statistics' : 'Overview'}</Tab></li>
           {/* A link to a scout tab still opens in fan mode, so its tab is there while it is open. */}
           {(scout || pathname.endsWith('/percentiles')) && <li><Tab to={`${base}/percentiles`}>Percentiles</Tab></li>}
+          {(scout || pathname.endsWith('/trends')) && <li><Tab to={`${base}/trends`}>Trends</Tab></li>}
           {(scout || pathname.endsWith('/forecast')) && <li><Tab to={`${base}/forecast`}>Forecast</Tab></li>}
           <li><Tab to={`${base}/similar`}>Similar players</Tab></li>
         </ul>

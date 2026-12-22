@@ -29,12 +29,13 @@ const PLAYER = '9' // a synthetic player with a similar-players list
 const args = process.argv.slice(2)
 const playwrightArgs = args.filter((a) => a !== '--rebuild')
 
-/** True when a migration or the builder is newer than the cached database: the API would refuse it. */
+/** True when a migration, the builder or the insights code is newer than the cached database. */
 function outOfDate() {
   if (!existsSync(DB)) return true
   const built = statSync(DB).mtimeMs
   const migrations = path.join(ROOT, 'backend/database/migrations')
-  return [path.join(WEB, 'e2e/synthetic/build_db.py'), ...readdirSync(migrations).map((f) => path.join(migrations, f))]
+  const insights = ['ml/serve/build.py', 'ml/profiles/types.py'].map((f) => path.join(ROOT, f))
+  return [path.join(WEB, 'e2e/synthetic/build_db.py'), ...insights, ...readdirSync(migrations).map((f) => path.join(migrations, f))]
     .some((file) => statSync(file).mtimeMs > built)
 }
 const rebuild = args.includes('--rebuild') || outOfDate()
