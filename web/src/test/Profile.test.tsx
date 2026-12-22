@@ -176,6 +176,6 @@ describe('player profile as cards', () => {
     expect(notes).toHaveTextContent('Per-90 values are based on 300 minutes.')
     // Percentiles have their own tab, so the old notice is left out.
     expect(notes).not.toHaveTextContent('percentiles are not available')
-    expect(notes.className).toContain('rounded-lg')
+    expect(notes.className).toContain('bg-muted')
   })
 })

@@ -7,7 +7,7 @@ export interface Segment<T extends string> {
   disabled?: boolean
 }
 
-/** A small set of either/or choices in one outline; the chosen one is pressed. */
+/** A small set of either/or choices in one strip; the chosen one carries the red mark. */
 export function Segments<T extends string>({ label, options, value, onChange, className }: {
   label: string
   options: Segment<T>[]
@@ -16,12 +16,13 @@ export function Segments<T extends string>({ label, options, value, onChange, cl
   className?: string
 }) {
   return (
-    <div role="group" aria-label={label} className={cn('flex w-fit gap-1 rounded-full border border-input p-0.5', className)}>
+    <div role="group" aria-label={label} className={cn('flex w-fit bg-muted', className)}>
       {options.map((o) => (
         <Button
           key={o.value}
           size="sm"
-          variant={o.value === value ? 'secondary' : 'ghost'}
+          variant="ghost"
+          className={o.value === value ? 'text-foreground' : undefined}
           aria-pressed={o.value === value}
           disabled={o.disabled}
           onClick={() => onChange(o.value)}

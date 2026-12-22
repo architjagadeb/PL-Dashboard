@@ -25,11 +25,11 @@ function Overview() {
     && (s.metric_id !== 'saves' || keeper) && !(keeper && s.metric_id.includes('goals') && s.metric_id !== 'goals_conceded'))
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_22rem] items-start gap-10 max-[60rem]:grid-cols-1">
-      <div className="space-y-10">
+    <div className="grid grid-cols-[minmax(0,1fr)_22rem] items-start gap-16 max-[75rem]:gap-10 max-[60rem]:grid-cols-1">
+      <div className="space-y-14">
         <section aria-labelledby="short-title">
-          <h2 id="short-title" className="text-section font-semibold">The season in short</h2>
-          <div className="mt-3 max-w-prose space-y-3 text-lg text-ink-2">
+          <h2 id="short-title" className="text-title">The season in short</h2>
+          <div className="mt-4 max-w-prose space-y-3 text-xl leading-relaxed text-ink-2">
             {plainSummary(profile, percentiles).map((s) => <p key={s}>{s}</p>)}
           </div>
           <div className="mt-6 flex flex-wrap gap-2">
@@ -39,12 +39,12 @@ function Overview() {
           </div>
         </section>
         <section aria-labelledby="numbers-title">
-          <h2 id="numbers-title" className="text-section font-semibold">The main numbers</h2>
-          <dl className="mt-3 grid grid-cols-2 gap-x-10 max-[30rem]:grid-cols-1">
+          <h2 id="numbers-title" className="text-title">The main numbers</h2>
+          <dl className="mt-4 grid grid-cols-2 gap-x-10 max-[30rem]:grid-cols-1">
             {stats.map((s) => (
-              <div key={s.metric_id} className="flex items-baseline justify-between gap-4 border-t py-3">
+              <div key={s.metric_id} className="flex items-baseline justify-between gap-4 border-b py-3">
                 <dt className="text-ink-2">{s.label}</dt>
-                <dd className="text-2xl leading-tight font-medium"><StatValueText stat={s.total} decimals={totalDecimals(s.unit)} /></dd>
+                <dd className="text-2xl leading-tight font-semibold"><StatValueText stat={s.total} decimals={totalDecimals(s.unit)} /></dd>
               </div>
             ))}
           </dl>

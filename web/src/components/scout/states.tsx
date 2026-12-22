@@ -14,7 +14,7 @@ type Heading = 'h1' | 'h2' | 'h3'
 
 /** A grey block in the shape of what is loading. Pulses only when motion is allowed. */
 export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden className={cn('block rounded-md bg-muted motion-safe:animate-pulse', className)} />
+  return <span aria-hidden className={cn('block bg-accent motion-safe:animate-pulse', className)} />
 }
 
 /** Skeleton rows in the shape of the table they stand in for; announced once, politely. */
@@ -52,13 +52,13 @@ export function PageLoading() {
   )
 }
 
-/** The player page while it loads: the header card, the action bar and three statistic cards. */
+/** The player page while it loads: the header, the action bar and three groups of statistics. */
 export function LoadingProfile({ label }: { label: string }) {
   return (
     <div role="status" aria-live="polite" className="space-y-6">
       <span className="sr-only">{label}</span>
-      <div aria-hidden className="rounded-xl border bg-card p-8 max-[60rem]:p-5">
-        <Skeleton className="h-12 w-64 max-w-full" />
+      <div aria-hidden className="py-4">
+        <Skeleton className="h-32 w-3/4 max-w-full" />
         <Skeleton className="mt-3 h-5 w-40" />
         <div className="mt-8 grid grid-cols-6 gap-3 max-[75rem]:grid-cols-3 max-[30rem]:grid-cols-2">
           {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-21" />)}
@@ -70,9 +70,9 @@ export function LoadingProfile({ label }: { label: string }) {
       </div>
       <div aria-hidden className="grid grid-cols-3 items-start gap-4 max-[75rem]:grid-cols-2 max-[48rem]:grid-cols-1">
         {[5, 7, 4].map((rows, i) => (
-          <div key={i} className={cn('rounded-xl border bg-card p-6', i > 0 && 'max-[48rem]:hidden', i > 1 && 'max-[75rem]:hidden')}>
+          <div key={i} className={cn(i > 0 && 'max-[48rem]:hidden', i > 1 && 'max-[75rem]:hidden')}>
             <div className="flex items-center gap-3">
-              <Skeleton className="size-10 rounded-full" />
+              <Skeleton className="hidden" />
               <Skeleton className="h-5 w-32" />
             </div>
             <div className="mt-4">
@@ -96,7 +96,7 @@ export function LoadingCards({ count, label, className }: { count: number; label
     <div role="status" aria-live="polite" className={className}>
       <span className="sr-only">{label}</span>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} aria-hidden className="flex min-h-32 flex-col justify-between rounded-lg border bg-card p-5">
+        <div key={i} aria-hidden className="flex min-h-24 flex-col justify-between border-t py-4">
           <Skeleton className="h-5 w-3/4" />
           <Skeleton className="h-4 w-1/2" />
         </div>
@@ -106,7 +106,7 @@ export function LoadingCards({ count, label, className }: { count: number; label
 }
 
 /**
- * The one empty state: a line drawing (or an icon in a soft circle), a title, one line and the
+ * The one empty state: a line drawing (or an icon), a title, one line and the
  * action that fills the area. The drawing is decoration; the title carries the meaning.
  */
 export function EmptyState({
@@ -127,11 +127,11 @@ export function EmptyState({
   className?: string
 }) {
   return (
-    <div className={cn('flex flex-col items-center rounded-xl border bg-card px-6 py-12 text-center', className)}>
-      {figure ? <Figure name={figure} /> : icon ? <IconCircle icon={icon} /> : null}
-      <H className="mt-5 text-section font-semibold first:mt-0">{title}</H>
+    <div className={cn('flex flex-col items-start bg-muted px-8 py-10 max-[60rem]:px-5', className)}>
+      {figure ? <Figure name={figure} /> : icon ? <StateIcon icon={icon} /> : null}
+      <H className="mt-5 text-section first:mt-0">{title}</H>
       {children && <div className="mt-2 max-w-prose text-ink-2 [&>p+p]:mt-2">{children}</div>}
-      {action && <div className="mt-6 flex flex-wrap justify-center gap-2">{action}</div>}
+      {action && <div className="mt-6 flex flex-wrap gap-2">{action}</div>}
     </div>
   )
 }
@@ -141,9 +141,9 @@ export function ErrorState({ error, onRetry, as: H = 'h2', className }: { error:
   const { title, detail } = describeError(error)
   const offline = error instanceof ApiError && error.code === 'network_error'
   return (
-    <div role="alert" className={cn('flex flex-col items-center rounded-xl border bg-card px-6 py-12 text-center', className)}>
-      <IconCircle icon={offline ? Unplug : AlertTriangle} tone="destructive" />
-      <H className="mt-5 text-section font-semibold">{title}</H>
+    <div role="alert" className={cn('flex flex-col items-start bg-muted px-8 py-10 max-[60rem]:px-5', className)}>
+      <StateIcon icon={offline ? Unplug : AlertTriangle} tone="destructive" />
+      <H className="mt-5 text-section">{title}</H>
       <p className="mt-2 max-w-prose text-ink-2">{detail}</p>
       {onRetry && (
         <Button className="mt-6" onClick={onRetry}>
@@ -155,11 +155,9 @@ export function ErrorState({ error, onRetry, as: H = 'h2', className }: { error:
   )
 }
 
-function IconCircle({ icon: Icon, tone }: { icon: LucideIcon; tone?: 'destructive' }) {
+function StateIcon({ icon: Icon, tone }: { icon: LucideIcon; tone?: 'destructive' }) {
   return (
-    <span className={cn('flex size-14 items-center justify-center rounded-full bg-muted', tone === 'destructive' ? 'text-destructive' : 'text-ink-2')}>
-      <Icon aria-hidden className="size-6" />
-    </span>
+    <Icon aria-hidden className={cn('size-8', tone === 'destructive' ? 'text-destructive' : 'text-ink-2')} />
   )
 }
 

@@ -148,16 +148,16 @@ export function CommandSearch() {
             aria-expanded={showPanel}
             aria-controls={listId}
             aria-activedescendant={showPanel && activeIndex >= 0 ? optionId(activeIndex) : undefined}
-            className="h-10 w-full rounded-full border border-input bg-card pl-9 pr-16 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring pointer-coarse:h-11 max-[60rem]:pr-4 [&::-webkit-search-cancel-button]:appearance-none"
+            className="h-10 w-full border-b border-input bg-muted pl-9 pr-16 max-[75rem]:pr-1 max-[75rem]:pl-8 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring pointer-coarse:h-11 max-[30rem]:pr-0 max-[30rem]:pl-8 [&::-webkit-search-cancel-button]:appearance-none"
           />
-          <span aria-hidden className={cn('pointer-events-none absolute right-2.5 top-1/2 flex -translate-y-1/2 gap-1 max-[60rem]:hidden', q && 'hidden')}>
-            <kbd className="rounded-sm border border-input px-1.5 text-xs text-muted-foreground">/</kbd>
-            <kbd className="rounded-sm border border-input px-1.5 text-xs text-muted-foreground">{MAC ? '⌘K' : 'Ctrl K'}</kbd>
+          <span aria-hidden className={cn('pointer-events-none absolute right-2.5 top-1/2 flex -translate-y-1/2 gap-1 max-[75rem]:hidden', q && 'hidden')}>
+            <kbd className="px-1 text-xs text-muted-foreground">/</kbd>
+            <kbd className="px-1 text-xs text-muted-foreground">{MAC ? '⌘K' : 'Ctrl K'}</kbd>
           </span>
         </label>
       </form>
       {showPanel && (
-        <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-md border bg-popover text-popover-foreground max-[60rem]:fixed max-[60rem]:inset-x-4 max-[60rem]:top-16">
+        <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden border border-input bg-popover text-popover-foreground max-[60rem]:fixed max-[60rem]:inset-x-4 max-[60rem]:top-16">
           {enabled && results.isError && (
             <div role="alert" className="flex min-h-12 items-center justify-between gap-3 border-b px-4 py-2 text-sm text-muted-foreground">
               <span>Search unavailable: the local API could not be reached</span>
@@ -165,7 +165,7 @@ export function CommandSearch() {
                 type="button"
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={() => results.refetch()}
-                className="h-9 shrink-0 rounded-full border border-input px-3 text-sm text-foreground transition-colors duration-120 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:h-11"
+                className="h-9 shrink-0 bg-muted px-3 text-sm text-foreground transition-colors duration-120 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:h-11"
               >
                 Try again
               </button>
@@ -185,7 +185,7 @@ export function CommandSearch() {
                 onClick={() => finish(playerHref(p.player_id))}
                 onPointerMove={() => setActive(i)}
                 className={cn(
-                  'flex min-h-12 cursor-pointer items-center justify-between gap-4 rounded-sm px-3 py-2',
+                  'flex min-h-12 cursor-pointer items-center justify-between gap-4 px-3 py-2',
                   activeIndex === i && 'bg-muted',
                 )}
               >
@@ -196,7 +196,7 @@ export function CommandSearch() {
                   </span>
                 </span>
                 {p.lifecycle_status === 'inactive' && (
-                  <span className="shrink-0 rounded-full border px-2 py-0.5 text-xs text-muted-foreground">{INACTIVE_LABEL}</span>
+                  <span className="shrink-0 bg-accent px-2 py-0.5 text-xs text-muted-foreground">{INACTIVE_LABEL}</span>
                 )}
               </li>
             ))}
@@ -208,7 +208,7 @@ export function CommandSearch() {
               onClick={() => finish(directory())}
               onPointerMove={() => setActive(items.length)}
               className={cn(
-                'flex min-h-11 cursor-pointer items-center gap-2 rounded-sm px-3 text-sm text-ink-2',
+                'flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm text-ink-2',
                 activeIndex === items.length && 'bg-muted text-foreground',
               )}
             >

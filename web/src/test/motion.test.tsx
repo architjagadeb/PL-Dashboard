@@ -1,43 +1,79 @@
 import { useRef } from 'react'
 import { render, screen } from '@testing-library/react'
-import { motionAllowed, useCountUp, usePageEnter, useStagger } from '@/lib/motion'
+import gsap from 'gsap'
+import { motionAllowed, setMotionInTests, useMoveRows, useSwap } from '@/lib/motion'
 
-function Counter({ value }: { value: number | null }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  useCountUp(ref, value, (n) => Math.round(n).toLocaleString('en-GB'))
-  return <span ref={ref} data-testid="n">{value == null ? '' : value.toLocaleString('en-GB')}</span>
+function List({ ids }: { ids: string[] }) {
+  const ref = useRef<HTMLOListElement>(null)
+  useMoveRows(ref, ids.join())
+  return <ol ref={ref}>{ids.map((id) => <li key={id} data-row={id}>{id}</li>)}</ol>
 }
 
-function Page() {
-  const ref = useRef<HTMLDivElement>(null)
-  usePageEnter(ref)
-  useStagger(ref, 'li')
-  return (
-    <div ref={ref}>
-      <h1 data-enter>Title</h1>
-      <ul><li>One</li><li>Two</li></ul>
-    </div>
-  )
+function Name({ value }: { value: string }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  useSwap(ref, value)
+  return <p ref={ref}>{value}</p>
 }
+
+function reducedMotion(reduce: boolean) {
+  vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({
+    matches: reduce && q.includes('reduce'), media: q, onchange: null,
+    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+  }) as unknown as MediaQueryList)
+}
+
+const running = () => gsap.globalTimeline.getChildren().length
 
 describe('motion helpers', () => {
+  beforeEach(() => {
+    gsap.globalTimeline.clear()
+    // jsdom has no layout: place each row by its position in the list.
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.parentElement ? Array.from(this.parentElement.children).indexOf(this) * 40 : 0
+    })
+  })
+  afterEach(() => {
+    setMotionInTests(false)
+    vi.restoreAllMocks()
+  })
+
   it('stay off in unit tests, so tests read the final state', () => {
     expect(motionAllowed()).toBe(false)
   })
 
-  it('count-up leaves the final number, a zero and a missing value as drawn', () => {
-    const { rerender } = render(<Counter value={1093} />)
-    expect(screen.getByTestId('n')).toHaveTextContent('1,093')
-    rerender(<Counter value={0} />)
-    expect(screen.getByTestId('n')).toHaveTextContent('0')
-    rerender(<Counter value={null} />)
-    expect(screen.getByTestId('n')).toHaveTextContent('')
+  it('moves rows only when their order changes, never on the first draw', () => {
+    setMotionInTests(true)
+    reducedMotion(false)
+    const { rerender } = render(<List ids={['a', 'b', 'c']} />)
+    expect(running()).toBe(0)
+    rerender(<List ids={['a', 'b', 'c']} />)
+    expect(running()).toBe(0)
+    rerender(<List ids={['b', 'a', 'c']} />)
+    expect(running()).toBe(2)
+    expect(screen.getByText('b').style.transform).toContain('40px')
   })
 
-  it('page enter and stagger leave content visible', () => {
-    render(<Page />)
-    expect(screen.getByRole('heading', { name: 'Title' })).toBeVisible()
-    expect(screen.getAllByRole('listitem')).toHaveLength(2)
-    expect(screen.getByText('One').getAttribute('style')).toBeNull()
+  it('puts rows straight in their new places under reduced motion', () => {
+    setMotionInTests(true)
+    reducedMotion(true)
+    const { rerender } = render(<List ids={['a', 'b']} />)
+    rerender(<List ids={['b', 'a', 'new']} />)
+    expect(running()).toBe(0)
+    expect(screen.getAllByRole('listitem').map((x) => x.textContent)).toEqual(['b', 'a', 'new'])
+    expect(screen.getByText('new')).toBeVisible()
+  })
+
+  it('swaps a name in place, and jumps to it under reduced motion', () => {
+    setMotionInTests(true)
+    reducedMotion(false)
+    const { rerender } = render(<Name value="One" />)
+    expect(running()).toBe(0)
+    rerender(<Name value="Two" />)
+    expect(running()).toBe(1)
+    gsap.globalTimeline.clear()
+    reducedMotion(true)
+    rerender(<Name value="Three" />)
+    expect(running()).toBe(0)
+    expect(screen.getByText('Three')).toBeInTheDocument()
   })
 })

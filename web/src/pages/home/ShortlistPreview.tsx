@@ -19,8 +19,8 @@ export function ShortlistPreview() {
 
   return (
     <section aria-labelledby="shortlist-preview">
-      <div data-stagger className="flex items-baseline justify-between gap-4">
-        <h2 id="shortlist-preview" className="text-title font-medium">Shortlist</h2>
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="shortlist-preview" className="text-title">Shortlist</h2>
         {entries.length > 0 && (
           <Link
             to="/shortlist"
@@ -31,7 +31,7 @@ export function ShortlistPreview() {
         )}
       </div>
       {entries.length === 0 ? (
-        <div data-stagger className="mt-10">
+        <div className="mt-10">
           <EmptyState
             as="h3"
             figure="drawer"
@@ -47,20 +47,19 @@ export function ShortlistPreview() {
         <LoadingCards
           count={recent.length}
           label="Loading saved players"
-          className="mt-10 grid grid-cols-5 gap-4 max-[75rem]:grid-cols-3 max-[60rem]:grid-cols-2 max-[30rem]:grid-cols-1"
+          className="mt-6 grid grid-cols-5 gap-x-8 gap-y-4 max-[75rem]:grid-cols-3 max-[60rem]:grid-cols-2 max-[30rem]:grid-cols-1"
         />
       ) : (
         <>
-          <ul className="mt-10 grid grid-cols-5 gap-4 max-[75rem]:grid-cols-3 max-[60rem]:grid-cols-2 max-[30rem]:grid-cols-1">
+          <ul className="mt-6 grid grid-cols-5 gap-x-8 gap-y-4 max-[75rem]:grid-cols-3 max-[60rem]:grid-cols-2 max-[30rem]:grid-cols-1">
             {found.map((p) => (
               <li
                 key={p.player_id}
-                data-stagger
-                className="relative flex min-h-32 flex-col justify-between gap-4 rounded-lg border bg-card p-5 transition-colors duration-120 hover:border-input hover:bg-muted motion-reduce:transition-none"
+                className="relative flex min-h-24 flex-col gap-2 border-t py-4 transition-colors duration-120 hover:border-mark motion-reduce:transition-none"
               >
                 <Link
                   to={`/players/${encodeURIComponent(p.player_id)}`}
-                  className="text-section font-semibold text-foreground after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
+                  className="font-heading text-section font-bold text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
                 >
                   {p.display_name}
                 </Link>

@@ -22,7 +22,7 @@ export function MetricSelect({ metrics, value, onChange, label, hideLabel = fals
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 min-w-0 flex-1 rounded-sm border border-input bg-card px-3 text-sm text-foreground pointer-coarse:h-11 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+        className="h-9 min-w-0 flex-1 border-b border-input bg-muted px-3 text-sm text-foreground pointer-coarse:h-11 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
       >
         {placeholder && <option value="">{placeholder}</option>}
         {groupStats(metrics).map(({ group, items }) => (

@@ -1,6 +1,6 @@
 import type { PercentilesResponse, Position, ProfileResponse } from '@/api/types'
 import { formatNumber } from '@/lib/format'
-import { POSITION_LABEL } from '@/lib/labels'
+import { POSITION_LABEL, POSITION_PLURAL } from '@/lib/labels'
 import { totalDecimals } from '@/lib/stat-groups'
 
 export const CARD_SIZE = { width: 1080, height: 1350 }
@@ -45,6 +45,29 @@ export function cardData(profile: ProfileResponse, percentiles?: PercentilesResp
   }
 }
 
+export interface Headline { value: string; label: string; note: string }
+
+/**
+ * The one figure beside a player's name: their highest percentile, or a season total when there are no
+ * percentiles. It names its statistic and who it is measured against, so it cannot pass for a rating.
+ */
+export function headline(profile: ProfileResponse, percentiles?: PercentilesResponse): Headline | null {
+  const plural = POSITION_PLURAL[profile.player.position]
+  if (percentiles?.status === 'ok') {
+    const best = percentiles.items.filter((i) => SHORT[i.metric_id] && i.per_90 > 0).sort((a, b) => b.percentile - a.percentile)[0]
+    if (best) {
+      return {
+        value: String(Math.round(best.percentile)),
+        label: `Percentile for ${best.label.toLowerCase()} per 90`,
+        note: `The highest of this player’s percentiles, among ${plural} with ${percentiles.min_minutes}+ minutes.`,
+      }
+    }
+  }
+  const facts = cardData(profile).facts.filter((f) => f.value !== '–')
+  const fact = facts.find((f) => f.value !== '0') ?? facts[0]
+  return fact ? { value: fact.value, label: fact.label, note: 'Season total. There are no percentiles for this player yet.' } : null
+}
+
 /** The card in words, for screen readers. */
 export const cardText = (d: CardData) =>
   `Player card. ${d.name}, ${d.line}. ${d.facts.map((f) => `${f.label} ${f.value}`).join(', ')}.${
@@ -53,78 +76,102 @@ export const cardText = (d: CardData) =>
 export const cardFileName = (name: string) =>
   `${name.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'player'}-card.png`
 
-/** Draws the card at full size. The colours come from the page's own tokens. */
+/** Draws the card at full size: the name crossing onto the field, as on the profile. The colours are the page's own tokens. */
 export function drawCard(ctx: CanvasRenderingContext2D, d: CardData, token: (name: string) => string) {
   const { width: w, height: h } = CARD_SIZE
-  const x = 80
+  const x = 72
   const inner = w - x * 2
-  const font = (size: number, weight = 500) => { ctx.font = `${weight} ${size}px "Geist Variable", sans-serif` }
+  const font = (size: number, weight = 400) => { ctx.font = `${weight} ${size}px "Radio Canada Variable", sans-serif` }
+  const display = (size: number) => { ctx.font = `700 ${size}px "Radio Canada Big Variable", sans-serif` }
   /** The largest size up to `size` at which the text fits. */
-  const fit = (text: string, size: number, room: number, weight = 500) => {
+  const fit = (text: string, size: number, room: number, set: (s: number) => void) => {
     let s = size
-    font(s, weight)
-    while (s > 24 && ctx.measureText(text).width > room) font(s -= 4, weight)
+    set(s)
+    while (s > 22 && ctx.measureText(text).width > room) set(s -= 2)
+    return s
   }
-
-  ctx.fillStyle = token('--background')
-  ctx.fillRect(0, 0, w, h)
-  ctx.strokeStyle = token('--border')
-  ctx.lineWidth = 3
-  // The end of a pitch, faint, in the space above the name.
-  ctx.strokeRect(w - 460, -40, 380, 160)
-  ctx.strokeRect(w - 360, -40, 180, 90)
-  ctx.beginPath()
-  ctx.arc(w - 270, 84, 70, Math.PI * 0.17, Math.PI * 0.83)
-  ctx.stroke()
+  const size = fit(d.name, 300, inner, display)
+  // The field starts inside the name, however short, but leaves the figures under it their room.
+  const field = { x: Math.max(500, Math.min(620, x + ctx.measureText(d.name).width * 0.8)), h: 800 }
+  const ink = token('--foreground')
+  const paper = token('--field-ink')
 
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
-  ctx.fillStyle = token('--foreground')
-  fit(d.name, 168, inner)
-  ctx.fillText(d.name, x, 300)
-  ctx.fillStyle = token('--ink-2')
-  fit(d.line, 44, inner, 400)
-  ctx.fillText(d.line, x, 372)
-  ctx.fillStyle = token('--primary')
-  ctx.fillRect(x, 420, 120, 8)
+  ctx.fillStyle = token('--background')
+  ctx.fillRect(0, 0, w, h)
+  ctx.fillStyle = token('--field')
+  ctx.fillRect(field.x, 0, w - field.x, field.h)
 
-  d.facts.forEach((f, i) => {
-    const cx = x + (i % 2) * (inner / 2)
-    const cy = 565 + Math.floor(i / 2) * 200
-    ctx.fillStyle = token('--foreground')
-    fit(f.value, 128, inner / 2 - 40)
-    ctx.fillText(f.value, cx, cy)
+  // The name twice, each clipped to its own ground, so a letter on the edge changes colour inside itself.
+  display(size)
+  const nameY = 90 + size * 0.8
+  for (const [left, width, colour] of [[0, field.x, ink], [field.x, w - field.x, paper]] as const) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(left, 0, width, h)
+    ctx.clip()
+    ctx.fillStyle = colour
+    ctx.fillText(d.name, x, nameY)
+    ctx.restore()
+  }
+  ctx.fillStyle = token('--ink-2')
+  // The line about the player wraps at its commas, inside the paper side.
+  font(38)
+  let lineY = nameY + 72
+  let line = ''
+  for (const part of d.line.split(/(?<=,) /)) {
+    if (line && ctx.measureText(`${line} ${part}`).width > field.x - x - 40) {
+      ctx.fillText(line, x, lineY)
+      lineY += 50
+      line = part
+    } else line = line ? `${line} ${part}` : part
+  }
+  ctx.fillText(line, x, lineY)
+
+  const [first, ...rest] = d.facts
+  const fx = field.x + 48
+  ctx.fillStyle = paper
+  fit(first.value, 250, w - fx - 48, display)
+  ctx.fillText(first.value, fx, field.h - 108)
+  font(38, 500)
+  ctx.fillText(first.label, fx, field.h - 48)
+  rest.forEach((f, i) => {
+    const y = 560 + i * 90
+    ctx.fillStyle = ink
+    display(60)
+    ctx.fillText(f.value, x, y)
     ctx.fillStyle = token('--muted-foreground')
-    font(36, 400)
-    ctx.fillText(f.label, cx, cy + 60)
+    font(34)
+    ctx.fillText(f.label, x + 210, y)
   })
 
   if (d.bars.length) {
     ctx.fillStyle = token('--muted-foreground')
-    fit(d.barsTitle, 30, inner, 400)
-    ctx.fillText(d.barsTitle, x, 926)
+    fit(d.barsTitle, 30, inner, font)
+    ctx.fillText(d.barsTitle, x, 890)
     d.bars.forEach((b, i) => {
-      const y = 996 + i * 62
-      ctx.fillStyle = token('--ink-2')
-      fit(b.label, 34, 290, 400)
+      const y = 970 + i * 70
+      ctx.fillStyle = ink
+      fit(b.label, 34, 300, font)
       ctx.fillText(b.label, x, y)
-      ctx.fillStyle = token('--muted')
-      ctx.fillRect(x + 310, y - 22, inner - 410, 18)
-      ctx.fillStyle = token('--bar')
-      ctx.fillRect(x + 310, y - 22, (inner - 410) * (b.percentile / 100), 18)
-      ctx.fillStyle = token('--foreground')
-      font(36)
+      ctx.fillStyle = token('--accent')
+      ctx.fillRect(x + 320, y - 25, inner - 420, 26)
+      ctx.fillStyle = token('--field')
+      ctx.fillRect(x + 320, y - 25, (inner - 420) * (b.percentile / 100), 26)
+      ctx.fillStyle = ink
+      font(38, 600)
       ctx.textAlign = 'right'
       ctx.fillText(String(b.percentile), x + inner, y)
       ctx.textAlign = 'left'
     })
   }
   ctx.fillStyle = token('--muted-foreground')
-  fit(d.footer, 28, inner - 260, 400)
-  ctx.fillText(d.footer, x, h - 64)
+  fit(d.footer, 28, inner - 280, font)
+  ctx.fillText(d.footer, x, h - 60)
   ctx.textAlign = 'right'
-  ctx.fillStyle = token('--foreground')
-  font(28)
-  ctx.fillText('PL-Dashboard', x + inner, h - 64)
+  ctx.fillStyle = ink
+  display(30)
+  ctx.fillText('PL-Dashboard', x + inner, h - 60)
   ctx.textAlign = 'left'
 }

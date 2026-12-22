@@ -39,7 +39,7 @@ export function LeaderBoards() {
   if (first.isError) {
     return (
       <section aria-labelledby="leaders-title" className={CONTAINER}>
-        <h2 id="leaders-title" className="text-title font-medium">Season leaders</h2>
+        <h2 id="leaders-title" className="text-title">Season leaders</h2>
         <ErrorState as="h3" className="mt-6" error={first.error} onRetry={() => first.refetch()} />
       </section>
     )
@@ -47,45 +47,70 @@ export function LeaderBoards() {
   const to = first.data?.period.to_gameweek
   return (
     <>
-      <Boards id="leaders" title="Season leaders" line={to ? `Totals to gameweek ${to}` : undefined} cards={SEASON} />
-      <Boards id="form" title="In form" line="Totals over the last five gameweeks" cards={FORM} />
+      <SeasonBoards line={to ? `Totals to gameweek ${to}` : undefined} />
+      <Boards id="form" title="In form" line="Totals over the last five gameweeks" cards={FORM} columns="grid-cols-[1.4fr_1fr_1fr]" />
       <Boards id="finishing" title="Finishing" cards={FINISHING} columns="grid-cols-2" />
     </>
   )
 }
 
-function Boards({ id, title, line, cards, columns = 'grid-cols-3' }: {
-  id: string
-  title: string
-  line?: string
-  cards: Card[]
-  columns?: string
-}) {
+/** Goals lead on the blue field, running off the left of the page; the other five are set small beside it. */
+function SeasonBoards({ line }: { line?: string }) {
+  const [goals, ...rest] = SEASON
   return (
-    <section aria-labelledby={`${id}-title`} className={CONTAINER}>
-      <div data-stagger className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 id={`${id}-title`} className="text-title font-medium">{title}</h2>
-        {line && <p className="text-muted-foreground">{line}</p>}
-      </div>
-      <ul className={cn('mt-6 grid gap-4 max-[60rem]:grid-cols-2 max-[48rem]:grid-cols-1', columns)}>
-        {cards.map((card) => (
-          <li key={card.title} data-stagger><LeaderCard card={card} section={title} /></li>
+    <section aria-labelledby="leaders-title" className={CONTAINER}>
+      <Heading id="leaders" title="Season leaders" line={line} />
+      <ul className="mt-8 grid grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,4fr)] gap-x-12 gap-y-12 max-[60rem]:grid-cols-2 max-[48rem]:grid-cols-1">
+        <li className="field relative row-span-3 py-10 pr-10 before:absolute before:inset-y-0 before:right-full before:w-[50vw] before:bg-field before:content-[''] max-[60rem]:col-span-full max-[60rem]:-mx-6 max-[60rem]:p-6 max-[60rem]:before:hidden">
+          <LeaderCard card={goals} section="Season leaders" featured />
+        </li>
+        {rest.map((card, i) => (
+          <li key={card.title} className={cn(i === rest.length - 1 && 'min-[60rem]:col-span-2 min-[60rem]:col-start-2')}>
+            <LeaderCard card={card} section="Season leaders" />
+          </li>
         ))}
       </ul>
     </section>
   )
 }
 
-function LeaderCard({ card, section }: { card: Card; section: string }) {
+function Heading({ id, title, line }: { id: string; title: string; line?: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+      <h2 id={`${id}-title`} className="text-title">{title}</h2>
+      {line && <p className="text-muted-foreground">{line}</p>}
+    </div>
+  )
+}
+
+function Boards({ id, title, line, cards, columns }: {
+  id: string
+  title: string
+  line?: string
+  cards: Card[]
+  columns: string
+}) {
+  return (
+    <section aria-labelledby={`${id}-title`} className={CONTAINER}>
+      <Heading id={id} title={title} line={line} />
+      <ul className={cn('mt-8 grid gap-x-12 gap-y-12 max-[60rem]:grid-cols-2 max-[48rem]:grid-cols-1', columns)}>
+        {cards.map((card) => <li key={card.title} className="min-w-0"><LeaderCard card={card} section={title} /></li>)}
+      </ul>
+    </section>
+  )
+}
+
+/** A top five. `featured` sets the first name and figure at poster size, for the one on the field. */
+function LeaderCard({ card, section, featured = false }: { card: Card; section: string; featured?: boolean }) {
   const { data, isError } = useLeaders(query(card.board))
   return (
-    <article className="flex h-full flex-col rounded-lg border bg-card p-5">
+    <article className="relative">
       <div className="flex items-baseline justify-between gap-4">
-        <h3 className="text-section font-semibold">{card.title}</h3>
+        <h3 className="text-section">{card.title}</h3>
         <Link
           to={leadersHref(card.board)}
           aria-label={`All: ${card.title}, ${section}`}
-          className="relative shrink-0 rounded-sm text-sm text-ink-2 underline-offset-4 after:absolute after:-inset-3 after:content-[''] hover:text-foreground hover:underline"
+          className="relative shrink-0 text-sm text-ink-2 underline underline-offset-4 after:absolute after:-inset-3 after:content-[''] hover:text-foreground"
         >
           All
         </Link>
@@ -96,29 +121,33 @@ function LeaderCard({ card, section }: { card: Card; section: string }) {
       ) : !data ? (
         <div role="status" className="mt-3">
           <span className="sr-only">Loading {card.title}</span>
-          {Array.from({ length: ROWS }, (_, i) => <Skeleton key={i} className={cn('my-3', i === 0 ? 'h-9' : 'h-5')} />)}
+          {Array.from({ length: ROWS }, (_, i) => <Skeleton key={i} className={cn('my-3', i === 0 ? featured ? 'h-40' : 'h-9' : 'h-5')} />)}
         </div>
       ) : data.items.length === 0 ? (
         <p className="mt-4 text-sm text-ink-2">Nobody yet.</p>
       ) : (
-        <ol className="mt-3">
-          {data.items.map((item, i) => (
-            <li key={item.player.player_id} className={cn('flex items-baseline gap-3 border-t py-2 first:border-t-0', i === 0 && 'pb-3')}>
-              <span className="w-5 shrink-0 text-right text-sm tabular-nums text-muted-foreground">{item.place}</span>
-              <span className="min-w-0 flex-1 truncate">
-                <Link
-                  to={`/players/${encodeURIComponent(item.player.player_id)}`}
-                  className={cn('rounded-sm underline-offset-4 hover:underline', i === 0 ? 'text-2xl font-medium' : 'text-base')}
-                >
-                  {item.player.display_name}
-                </Link>{' '}
-                <abbr title={item.player.club.name} className="text-sm text-muted-foreground no-underline">{item.player.club.short_name}</abbr>
-              </span>
-              <span className={cn('shrink-0 tabular-nums', i === 0 ? 'text-3xl font-medium' : 'text-base text-ink-2')}>
-                {formatRanked(item.value, data.metric, data.basis)}
-              </span>
-            </li>
-          ))}
+        <ol className="mt-2 divide-y">
+          {data.items.map((item, i) => {
+            const poster = featured && i === 0
+            const value = formatRanked(item.value, data.metric, data.basis)
+            return (
+              <li key={item.player.player_id} className={cn('flex items-baseline gap-3', poster ? 'flex-col pt-6 pb-8' : featured ? 'py-3.5 text-lg' : 'py-2')}>
+                <span className={cn('shrink-0 text-sm tabular-nums text-muted-foreground', poster ? 'sr-only' : 'w-5')}>{item.place}</span>
+                {poster && <span className="font-heading text-figure font-bold tabular-nums min-[60rem]:text-[clamp(10rem,17vw,15.5rem)]">{value}</span>}
+                <span className={cn('min-w-0', poster ? 'mt-5 max-w-full' : 'flex-1 truncate')}>
+                  <Link
+                    to={`/players/${encodeURIComponent(item.player.player_id)}`}
+                    className={cn('underline-offset-4 hover:underline', poster ? 'font-heading text-display font-bold'
+                      : i === 0 ? 'text-xl font-semibold' : !featured && 'text-base')}
+                  >
+                    {item.player.display_name}
+                  </Link>{' '}
+                  <abbr title={item.player.club.name} className="text-sm text-muted-foreground no-underline">{item.player.club.short_name}</abbr>
+                </span>
+                {!poster && <span className={cn('shrink-0 tabular-nums', i === 0 ? 'text-xl font-semibold' : 'text-ink-2')}>{value}</span>}
+              </li>
+            )
+          })}
         </ol>
       )}
     </article>

@@ -13,7 +13,7 @@ import { useProfile } from '@/pages/player/context'
 
 /**
  * Where the player sits among players of the same position, one statistic at a time
- * (ML_PERCENTILES section 4): counts in words, the percentile on one dim-to-bright scale, and
+ * (ML_PERCENTILES section 4): counts in words, the percentile on one pale-to-deep scale, and
  * nothing that adds statistics together or marks a value as good or bad.
  */
 export function Percentiles() {
@@ -52,15 +52,15 @@ function PercentileCards({ data }: { data: PercentilesResponse }) {
         </p>
         <PercentileScale />
       </div>
-      <NoticeList notices={data.notices} className="rounded-lg border bg-card px-4 [&>p:first-child]:border-t-0" />
-      <div className="columns-2 gap-4 max-[60rem]:columns-1">
+      <NoticeList notices={data.notices} className="border-b-0 bg-muted px-4 [&>p:first-child]:border-t-0" />
+      <div className="columns-2 gap-16 max-[60rem]:columns-1">
         {groupStats(data.items).map(({ group: g, items }) => (
           <section
             key={g.id}
             aria-labelledby={`percentiles-${g.id}`}
-            className="mb-4 break-inside-avoid rounded-xl border bg-card p-6 max-[60rem]:p-5"
+            className="mb-12 break-inside-avoid"
           >
-            <h2 id={`percentiles-${g.id}`} className="text-section font-semibold">{g.title}</h2>
+            <h2 id={`percentiles-${g.id}`} className="text-section">{g.title}</h2>
             <ul className="mt-2">
               {items.map((item) => <Row key={item.metric_id} item={item} />)}
             </ul>
@@ -69,7 +69,7 @@ function PercentileCards({ data }: { data: PercentilesResponse }) {
       </div>
       {data.withheld.length > 0 && (
         <section aria-labelledby="percentiles-withheld">
-          <h2 id="percentiles-withheld" className="text-section font-semibold">Not given for {group}</h2>
+          <h2 id="percentiles-withheld" className="text-section">Not given for {group}</h2>
           <ul className="mt-3 text-sm text-ink-2">
             {data.withheld.map((w) => <li key={w.metric_id} className="border-t py-2.5">{w.label}: {w.reason}.</li>)}
           </ul>
@@ -84,7 +84,7 @@ function Row({ item }: { item: PercentileItem }) {
     <li className="border-t py-4 first:border-t-0">
       <div className="flex items-baseline justify-between gap-4">
         <h3 className="text-ink-2">{item.label}</h3>
-        <p className="shrink-0 text-2xl leading-tight font-medium tabular-nums">
+        <p className="shrink-0 text-2xl leading-tight font-semibold tabular-nums">
           {formatNumber(item.per_90, PER_90_DECIMALS)}
           <span className="text-sm font-normal text-muted-foreground"> per 90</span>
           {/* On zero the wording counts who else has none; a percentile would say less. */}
@@ -105,7 +105,7 @@ function PoolLines({ item }: { item: PercentileItem }) {
         const here = i >= item.lower && i <= item.lower + item.equal
         return (
           <span key={i} className="flex h-full min-w-0 flex-1 items-end justify-center">
-            <span data-here={here || undefined} className={cn('w-0.5', here ? 'h-full bg-foreground' : 'h-3 bg-input')} />
+            <span data-here={here || undefined} className={cn('w-0.5', here ? 'h-full bg-field' : 'h-3 bg-scale-3')} />
           </span>
         )
       })}

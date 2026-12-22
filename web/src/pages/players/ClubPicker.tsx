@@ -33,7 +33,7 @@ export function ClubPicker({ clubs, selected, onChange, disabled, unavailable }:
         <Popover.Content
           align="start"
           sideOffset={6}
-          className="z-50 w-72 rounded-sm border bg-popover p-2 text-popover-foreground motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out"
+          className="z-50 w-72 border border-input bg-popover p-2 text-popover-foreground motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out"
         >
           {unavailable ? (
             <p className="p-2 text-sm text-ink-2">Clubs could not be loaded from the local API.</p>
@@ -47,7 +47,7 @@ export function ClubPicker({ clubs, selected, onChange, disabled, unavailable }:
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="Filter clubs"
-                  className="h-9 w-full rounded-sm border border-input bg-background px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+                  className="h-9 w-full border-b border-input bg-muted px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
                 />
               </label>
               <fieldset className="mt-2 max-h-72 overflow-y-auto">
@@ -57,7 +57,7 @@ export function ClubPicker({ clubs, selected, onChange, disabled, unavailable }:
                   <label
                     key={club.club_id}
                     className={cn(
-                      'flex h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm hover:bg-muted',
+                      'flex h-9 cursor-pointer items-center gap-2.5 px-2 text-sm hover:bg-muted',
                       selected.includes(club.club_id) && 'text-foreground',
                     )}
                   >

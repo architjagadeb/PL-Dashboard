@@ -16,7 +16,7 @@ for (const route of ROUTES) {
   for (const size of SIZES) {
     test(`${route} at ${size.name}`, async ({ browser }) => {
       const context = await browser.newContext({
-        baseURL: process.env.SCREENS_BASE, colorScheme: 'dark', viewport: size.viewport,
+        baseURL: process.env.SCREENS_BASE, colorScheme: 'light', viewport: size.viewport,
         isMobile: size.touch, hasTouch: size.touch, deviceScaleFactor: size.touch ? 2 : 1,
       })
       const page = await context.newPage()

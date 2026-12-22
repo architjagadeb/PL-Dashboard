@@ -16,7 +16,7 @@ export function CompareTray() {
   return (
     <aside
       aria-label="Players chosen for comparison"
-      className="sticky bottom-0 z-30 border-t bg-card motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in motion-safe:duration-220"
+      className="sticky bottom-0 z-30 border-t-2 border-foreground bg-background motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:fade-in motion-safe:duration-220"
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-8 py-3 max-[60rem]:px-6 max-[60rem]:py-2">
         <p className="text-sm text-muted-foreground">
@@ -24,13 +24,13 @@ export function CompareTray() {
         </p>
         <ul className="flex flex-wrap gap-2 max-[60rem]:hidden">
           {items.map((item) => (
-            <li key={item.player_id} className="flex h-8 items-center gap-1 rounded-full bg-muted pl-3 pr-1 text-sm">
+            <li key={item.player_id} className="flex h-8 items-center gap-1 bg-muted pl-3 pr-1 text-sm">
               {item.display_name}
               <button
                 type="button"
                 aria-label={`Remove ${item.display_name} from comparison`}
                 onClick={() => compareSelection.remove(item.player_id)}
-                className="relative grid size-6 place-items-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-input hover:text-foreground motion-reduce:transition-none after:absolute after:-inset-2 after:content-['']"
+                className="relative grid size-6 place-items-center text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground motion-reduce:transition-none after:absolute after:-inset-2 after:content-['']"
               >
                 <X aria-hidden className="size-3.5" />
               </button>

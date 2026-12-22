@@ -1,13 +1,13 @@
 /**
- * The app's one motion engine (GSAP). Every helper here:
- * - runs on first mount, or when its `key` changes (a route change), never on re-render;
+ * The app's one motion engine (GSAP). Things move only when something changed: nothing plays because a
+ * page opened. Every helper here:
  * - lasts under 600ms;
  * - animates only transform and opacity;
  * - jumps straight to the final state under prefers-reduced-motion;
  * - leaves content visible when scripts or animations do not run (it animates *from* hidden).
  * Unit tests run with motion off, so they always read the final state.
  */
-import { useSyncExternalStore, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 
@@ -40,70 +40,51 @@ export function motionAllowed(): boolean {
 }
 
 /**
- * Page enter: the elements marked `data-enter` inside the scope (or the scope itself when none
- * are marked) fade in and rise 12px, one after another. Runs again when `key` changes.
+ * Rows that change places slide there. Rows are the scope's `[data-row]` elements, matched by that id;
+ * a `[data-bar]` inside one grows or shrinks to its new width. The first draw never moves, new rows fade
+ * in, and only `key` changing starts it, so other re-renders do nothing.
  */
-export function usePageEnter(scope: RefObject<HTMLElement | null>, key?: unknown) {
-  useGSAP(
-    () => {
-      const root = scope.current
-      if (!root || !motionAllowed()) return
-      const marked = root.querySelectorAll<HTMLElement>('[data-enter]')
-      const targets = marked.length ? Array.from(marked) : [root]
-      gsap.from(targets, { autoAlpha: 0, y: 12, duration: 0.42, ease: EASE, stagger: 0.05, clearProps: 'opacity,visibility,transform' })
-    },
-    { scope, dependencies: [key] },
-  )
+export function useMoveRows(scope: RefObject<HTMLElement | null>, key: unknown) {
+  const before = useRef<Map<string, { top: number; bar: number }> | null>(null)
+  useLayoutEffect(() => {
+    const root = scope.current
+    if (!root) return
+    const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-row]'))
+    gsap.killTweensOf([rows, rows.map((r) => r.querySelector('[data-bar]'))].flat().filter(Boolean))
+    gsap.set(rows, { clearProps: 'transform,opacity,visibility' })
+    const now = new Map(rows.map((r) => [r.dataset.row!, {
+      top: r.offsetTop, bar: r.querySelector<HTMLElement>('[data-bar]')?.offsetWidth ?? 0,
+    }]))
+    const old = before.current
+    before.current = now
+    if (!old || !motionAllowed()) return
+    for (const row of rows) {
+      const from = old.get(row.dataset.row!)
+      const to = now.get(row.dataset.row!)!
+      if (!from) {
+        gsap.from(row, { autoAlpha: 0, duration: 0.3, clearProps: 'opacity,visibility' })
+        continue
+      }
+      if (from.top !== to.top) gsap.from(row, { y: from.top - to.top, duration: 0.45, ease: EASE, clearProps: 'transform' })
+      const bar = row.querySelector('[data-bar]')
+      if (bar && to.bar > 0 && from.bar !== to.bar) {
+        gsap.from(bar, { scaleX: from.bar / to.bar, transformOrigin: '0 50%', duration: 0.45, ease: EASE, clearProps: 'transform' })
+      }
+    }
+  }, [scope, key])
 }
 
-/**
- * Staggered fade and rise for a list or card grid: every element matching `selector` inside the
- * scope. The whole run stays under 600ms however long the list (the stagger shrinks to fit).
- */
-export function useStagger(scope: RefObject<HTMLElement | null>, selector: string, key?: unknown) {
+/** The element's new content settles in when `key` changes; the first draw is still. */
+export function useSwap(ref: RefObject<HTMLElement | null>, key: unknown) {
+  const last = useRef(key)
   useGSAP(
     () => {
-      const root = scope.current
-      if (!root || !motionAllowed()) return
-      const items = root.querySelectorAll<HTMLElement>(selector)
-      if (!items.length) return
-      const duration = 0.35
-      const each = Math.min(0.05, (0.58 - duration) / Math.max(items.length - 1, 1))
-      gsap.from(items, { autoAlpha: 0, y: 10, duration, ease: EASE, stagger: each, clearProps: 'opacity,visibility,transform' })
+      if (last.current === key) return
+      last.current = key
+      if (!ref.current || !motionAllowed()) return
+      gsap.from(ref.current, { autoAlpha: 0, y: 14, duration: 0.3, ease: EASE, clearProps: 'opacity,visibility,transform' })
     },
-    { scope, dependencies: [key] },
-  )
-}
-
-/**
- * Count the number in `ref` up from 0 to `value` once, writing `format(n)` as it goes and
- * `format(value)` at the end. Missing values (null or undefined) and zeros are skipped: they
- * stay as drawn. The element must already render `format(value)`, so the final text is in the
- * DOM before and after the animation. Runs again only when `key` or `value` changes.
- */
-export function useCountUp(
-  ref: RefObject<HTMLElement | null>,
-  value: number | null | undefined,
-  format: (n: number) => string,
-  key?: unknown,
-) {
-  useGSAP(
-    () => {
-      const el = ref.current
-      if (!el || value == null || value === 0 || !Number.isFinite(value) || !motionAllowed()) return
-      const final = format(value)
-      const state = { n: 0 }
-      el.textContent = format(0)
-      gsap.to(state, {
-        n: value,
-        duration: 0.55,
-        ease: 'power2.out',
-        onUpdate: () => { el.textContent = format(state.n) },
-        onComplete: () => { el.textContent = final },
-      })
-      return () => { el.textContent = final }
-    },
-    { dependencies: [key, value] },
+    { dependencies: [key] },
   )
 }
 

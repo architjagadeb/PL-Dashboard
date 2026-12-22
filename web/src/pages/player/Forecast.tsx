@@ -42,20 +42,20 @@ function ForecastCards({ data }: { data: ForecastResponse }) {
         Gameweeks {first} to {last}, forecast from data to gameweek {data.origin_gameweek}
         {data.model && ` (made ${formatDate(data.model.created_utc)})`}.
       </p>
-      <section aria-label="Notes on this forecast" className="rounded-lg border bg-card px-4">
+      <section aria-label="Notes on this forecast" className="bg-muted px-4">
         <NoticeList notices={data.notices} label="Forecast notices" className="border-b-0 [&>p:first-child]:border-t-0" />
         <Notice className={data.notices.length ? undefined : 'border-t-0'}>
           It is made from past matches and the fixture list. Injury news and suspensions are not included.
         </Notice>
       </section>
-      <div className="grid grid-cols-2 items-start gap-4 max-[60rem]:grid-cols-1">
+      <div className="grid grid-cols-2 items-start gap-x-16 gap-y-12 max-[60rem]:grid-cols-1">
         {data.plays.length > 0 && (
           <Card id="plays" title="Chance of playing" note={`At least one minute in the gameweek.${data.plays.some((p) => p.probability === 0) ? ' 0% means the club has no match.' : ''}`}>
             <dl className="mt-5 grid grid-cols-3 gap-3">
               {data.plays.map((p) => (
-                <div key={p.gameweek} className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted px-4 py-4 max-[30rem]:px-3">
+                <div key={p.gameweek} className="flex min-w-0 flex-col gap-1">
                   <dt className="text-sm text-muted-foreground">Gameweek {p.gameweek}</dt>
-                  <dd className="text-2xl leading-tight font-medium tabular-nums">{formatChance(p.probability)}</dd>
+                  <dd className="text-2xl leading-tight font-semibold tabular-nums">{formatChance(p.probability)}</dd>
                 </div>
               ))}
             </dl>
@@ -78,8 +78,8 @@ function ForecastCards({ data }: { data: ForecastResponse }) {
 
 function Card({ id, title, note, children }: { id: string; title: string; note: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={`forecast-${id}`} className="rounded-xl border bg-card p-6 max-[60rem]:p-5">
-      <h2 id={`forecast-${id}`} className="text-section font-semibold">{title}</h2>
+    <section aria-labelledby={`forecast-${id}`}>
+      <h2 id={`forecast-${id}`} className="text-section">{title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{note}</p>
       {children}
     </section>
@@ -99,7 +99,7 @@ function RangeFigure({ range, max, decimals, unit, coverage }: {
   const hasRange = low !== null && high !== null
   return (
     <>
-      <p className="mt-4 text-2xl leading-tight font-medium tabular-nums">
+      <p className="mt-4 text-2xl leading-tight font-semibold tabular-nums">
         {formatNumber(value, decimals)}
         <span className="text-sm font-normal text-muted-foreground"> {unit}</span>
       </p>
@@ -110,11 +110,11 @@ function RangeFigure({ range, max, decimals, unit, coverage }: {
       </p>
       <div aria-hidden className="mt-4">
         <div className="relative h-4">
-          <span className="absolute inset-x-0 top-1/2 h-px bg-input" />
+          <span className="absolute inset-x-0 top-1/2 h-px bg-border" />
           {hasRange && (
             <span className="absolute top-1/2 h-2 -translate-y-1/2 bg-bar" style={{ left: at(low), right: `calc(100% - ${at(high)})` }} />
           )}
-          <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-foreground" style={{ left: at(value) }} />
+          <span className="absolute inset-y-0 w-1 -translate-x-1/2 bg-foreground" style={{ left: at(value) }} />
         </div>
         <div className="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums">
           <span>0</span>

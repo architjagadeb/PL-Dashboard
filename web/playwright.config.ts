@@ -8,5 +8,5 @@ export default defineConfig({
   testMatch: '*.e2e.ts',
   outputDir: process.env.SCREENS_OUT ? `${process.env.SCREENS_OUT}/results` : 'e2e/.results',
   reporter: 'line',
-  use: { baseURL: process.env.SCREENS_BASE, colorScheme: 'dark' },
+  use: { baseURL: process.env.SCREENS_BASE, colorScheme: 'light' },
 })

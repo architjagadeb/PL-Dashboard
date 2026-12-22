@@ -18,8 +18,10 @@ export function PlayerCard({ profile, percentiles }: { profile: ProfileResponse;
     const styles = getComputedStyle(document.documentElement)
     const draw = () => { if (current) drawCard(ctx, data, (name) => styles.getPropertyValue(name).trim()) }
     draw()
-    // Again once the font is in, or the first card would keep the fallback face.
-    document.fonts?.load('500 128px "Geist Variable"').then(draw, () => {})
+    // Again once the fonts are in, or the first card would keep the fallback face.
+    if (document.fonts) {
+      Promise.all(['700 128px "Radio Canada Big Variable"', '400 38px "Radio Canada Variable"'].map((f) => document.fonts.load(f, text))).then(draw, () => {})
+    }
     return () => { current = false }
     // `text` holds everything the card shows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -53,14 +55,14 @@ export function PlayerCard({ profile, percentiles }: { profile: ProfileResponse;
 
   return (
     <section aria-labelledby="card-title">
-      <h2 id="card-title" className="text-section font-semibold">Player card</h2>
+      <h2 id="card-title" className="text-section">Player card</h2>
       <canvas
         ref={canvasRef}
         role="img"
         aria-label={text}
         width={CARD_SIZE.width}
         height={CARD_SIZE.height}
-        className="mt-4 aspect-[4/5] w-full rounded-lg border"
+        className="mt-4 aspect-[4/5] w-full"
       />
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={download}><Download aria-hidden />Download</Button>

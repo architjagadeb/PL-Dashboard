@@ -61,7 +61,7 @@ export function AppShell() {
 
   // A new page (not a filter or tab change) starts at the top, with focus on the main region so screen
   // readers announce it. Profile tabs count as the same page.
-  const page = pathname.replace(/\/(similar|percentiles|forecast)$/, '')
+  const page = pathname.replace(/\/(similar|percentiles|trends|forecast)$/, '')
   const firstPage = useRef(page)
   useEffect(() => {
     if (page === firstPage.current) return
@@ -71,7 +71,7 @@ export function AppShell() {
   }, [page])
 
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="flex min-h-svh flex-col overflow-x-clip">
       <a
         href="#main"
         className="sr-only z-50 rounded-sm bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
@@ -80,7 +80,7 @@ export function AppShell() {
       </a>
       <header
         data-scrolled={scrolled || undefined}
-        className="sticky top-0 z-40 border-b border-transparent bg-background/80 backdrop-blur-md transition-colors duration-200 motion-reduce:transition-none data-scrolled:border-border"
+        className="sticky top-0 z-40 border-b border-transparent bg-background transition-colors duration-200 motion-reduce:transition-none data-scrolled:border-border"
       >
         <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-6 px-8 max-[60rem]:flex max-[60rem]:gap-2 max-[60rem]:px-4">
           <div className="flex shrink-0 items-center gap-4 justify-self-start max-[60rem]:gap-2">
@@ -120,7 +120,7 @@ function SiteFooter() {
   const { data } = useReference()
   const gw = data?.meta.latest_final_gameweek
   return (
-    <footer className="border-t">
+    <footer className="bg-muted">
       <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] gap-x-8 gap-y-4 px-8 py-10 text-sm max-[60rem]:grid-cols-1 max-[60rem]:px-6">
         <div className="space-y-1 text-muted-foreground">
           <p>Runs on this computer only, from public Fantasy Premier League match data.</p>
@@ -153,15 +153,16 @@ function Wordmark() {
     <Link
       to="/"
       aria-label="PL-Dashboard home"
-      className="flex h-11 shrink-0 items-center justify-self-start rounded-sm text-lg font-semibold tracking-tight whitespace-nowrap"
+      className="flex h-11 shrink-0 items-center gap-2.5 justify-self-start font-heading text-lg font-bold tracking-tight whitespace-nowrap"
     >
+      <span aria-hidden className="size-5 bg-mark" />
       <span className="max-[30rem]:hidden">PL-Dashboard</span>
       <span className="min-[30rem]:hidden">PL</span>
     </Link>
   )
 }
 
-/** The sections, centred, with a lime rule that slides to the current one. */
+/** The sections, centred, with a red rule that slides to the current one. */
 function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
   const { current, items } = useNav()
   const listRef = useRef<HTMLUListElement>(null)
@@ -208,7 +209,7 @@ function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
               {/* The space keeps "Shortlist 2" two words, so the visible text is part of the name. */}
               {item.to === '/shortlist' && saved > 0 && ' '}
               {item.to === '/shortlist' && saved > 0 && (
-                <span aria-hidden className="min-w-5 rounded-full bg-muted px-1.5 text-center text-xs leading-5 tabular-nums text-ink-2">
+                <span aria-hidden className="min-w-5 bg-muted px-1.5 text-center text-xs leading-5 tabular-nums text-ink-2">
                   {saved}
                 </span>
               )}
@@ -218,7 +219,7 @@ function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
         <span
           ref={barRef}
           aria-hidden
-          className="pointer-events-none invisible absolute bottom-1 left-0 h-0.5 w-px origin-left rounded-full bg-primary"
+          className="pointer-events-none invisible absolute bottom-1 left-0 h-0.5 w-px origin-left bg-mark"
         />
       </ul>
     </nav>
@@ -245,12 +246,12 @@ function SheetMenu({ saved }: { saved: number }) {
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-background/80" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/60" />
         <Dialog.Content
           ref={panelRef}
           onOpenAutoFocus={onOpenAutoFocus}
           aria-describedby={undefined}
-          className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,88vw)] flex-col border-l bg-background p-4 outline-none"
+          className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,88vw)] flex-col bg-background p-4 outline-none"
         >
           <div className="flex items-center justify-between">
             <Dialog.Title className="pl-2 text-lg font-semibold tracking-tight">Menu</Dialog.Title>
@@ -267,13 +268,13 @@ function SheetMenu({ saved }: { saved: number }) {
                     onClick={() => setOpen(false)}
                     aria-label={item.to === '/shortlist' ? shortlistLabel(saved) : undefined}
                     className={({ isActive }) => cn(
-                      'flex h-14 items-center justify-between rounded-md border-l-2 px-4 text-lg',
-                      isActive ? 'border-primary bg-muted text-foreground' : 'border-transparent text-ink-2 hover:bg-muted hover:text-foreground',
+                      'flex h-14 items-center justify-between border-l-4 px-4 text-lg',
+                      isActive ? 'border-mark bg-muted text-foreground' : 'border-transparent text-ink-2 hover:bg-muted hover:text-foreground',
                     )}
                   >
                     {item.label}
                     {item.to === '/shortlist' && saved > 0 && (
-                      <span className="min-w-6 rounded-full bg-muted px-2 text-center text-sm leading-6 tabular-nums text-ink-2">{saved}</span>
+                      <span className="min-w-6 bg-accent px-2 text-center text-sm leading-6 tabular-nums text-ink-2">{saved}</span>
                     )}
                   </NavLink>
                 </li>

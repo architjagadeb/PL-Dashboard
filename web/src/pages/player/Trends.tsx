@@ -55,7 +55,7 @@ function Rate({ label, stat }: { label: string; stat: StatValue }) {
   return (
     <div>
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-2xl font-medium"><StatValueText stat={stat} decimals={PER_90_DECIMALS} /></dd>
+      <dd className="mt-1 text-3xl font-semibold"><StatValueText stat={stat} decimals={PER_90_DECIMALS} /></dd>
     </div>
   )
 }
@@ -77,14 +77,14 @@ function Chart({ items, metric }: { items: GameweekItem[]; metric: MetricOption 
   const words = shown && (statusWords(shown)
     ?? `${values[at!] === null ? 'missing' : formatNumber(values[at!]!, decimals)}, ${shown.values.minutes ?? 'unknown'} minutes`)
   return (
-    <figure aria-hidden className="rounded-xl border bg-card p-6 max-[60rem]:p-4">
+    <figure aria-hidden>
       <p className="min-h-6 text-sm text-ink-2">
         {shown ? (
           <><span className="font-medium text-foreground">{words}</span> Gameweek {shown.gameweek}{shown.matches.length > 0 && `, ${matchWords(shown)}`}</>
         ) : `${metric.label} in each gameweek`}
       </p>
       <div className="mt-4 flex gap-3">
-        <div className="flex h-48 w-9 shrink-0 flex-col justify-between text-right text-xs text-muted-foreground tabular-nums">
+        <div className="flex h-64 w-9 shrink-0 flex-col justify-between text-right text-xs text-muted-foreground tabular-nums">
           <span>{formatNumber(top, decimals)}</span>
           <span>{formatNumber(bottom, bottom < 0 ? decimals : 0)}</span>
         </div>
@@ -99,18 +99,18 @@ function Chart({ items, metric }: { items: GameweekItem[]; metric: MetricOption 
                 onPointerDown={() => setAt(i)}
                 className={cn('min-w-0 flex-1', at === i && 'bg-muted')}
               >
-                <div className="relative h-48">
+                <div className="relative h-64">
                   <span className="absolute inset-x-0 h-px bg-border" style={{ bottom: `${(-bottom / span) * 100}%` }} />
                   {v !== null && v !== 0 && (
                     <span
-                      className={cn('absolute inset-x-px mx-auto max-w-6', at === i ? 'bg-foreground' : 'bg-bar', v > 0 ? 'rounded-t-sm' : 'rounded-b-sm')}
+                      className={cn('absolute inset-x-px mx-auto max-w-6', at === i ? 'bg-foreground' : 'bg-field')}
                       style={{ bottom: `${((Math.min(0, v) - bottom) / span) * 100}%`, height: `${(Math.abs(v) / span) * 100}%` }}
                     />
                   )}
                 </div>
                 <div className="relative mt-3 h-10 border-b">
                   {item.values.minutes != null && (
-                    <span className="absolute inset-x-px bottom-0 mx-auto max-w-6 bg-scale-2" style={{ height: `${(item.values.minutes / longest) * 100}%` }} />
+                    <span className="absolute inset-x-px bottom-0 mx-auto max-w-6 bg-scale-3" style={{ height: `${(item.values.minutes / longest) * 100}%` }} />
                   )}
                 </div>
                 <p className={cn('mt-1 text-center text-xs text-muted-foreground tabular-nums', i % 5 !== 4 && i !== 0 && 'max-[60rem]:invisible')}>
@@ -131,7 +131,7 @@ function Chart({ items, metric }: { items: GameweekItem[]; metric: MetricOption 
 function Matches({ items, metric }: { items: GameweekItem[]; metric: MetricOption }) {
   return (
     <section aria-labelledby="matches-title">
-      <h2 id="matches-title" className="text-section font-semibold">Match by match</h2>
+      <h2 id="matches-title" className="text-section">Match by match</h2>
       <table className="mt-3 w-full max-w-3xl text-left">
         <thead>
           <tr className="border-b text-sm text-muted-foreground">

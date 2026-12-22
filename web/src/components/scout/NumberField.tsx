@@ -50,7 +50,7 @@ export function NumberField({ label, value, onChange, max, step = 1, placeholder
           timer.current = setTimeout(() => commit(next), DELAY)
         }}
         onBlur={(e) => commit(e.target.value)}
-        className="h-9 w-24 rounded-sm border border-input bg-card px-3 text-right tabular-nums text-foreground placeholder:text-muted-foreground pointer-coarse:h-11 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+        className="h-9 w-24 border-b border-input bg-muted px-3 text-right tabular-nums text-foreground placeholder:text-muted-foreground pointer-coarse:h-11 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
       />
     </label>
   )

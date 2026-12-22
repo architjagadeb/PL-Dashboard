@@ -1,13 +1,16 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { Bookmark, BookmarkCheck, Check, ChevronLeft, Plus } from 'lucide-react'
-import { usePlayer } from '@/api/hooks'
+import { usePercentiles, usePlayer } from '@/api/hooks'
 import type { PlayerSummary, ProfileResponse } from '@/api/types'
+import { Flag } from '@/components/scout/Flag'
 import { OwnedText, PriceText } from '@/components/scout/MarketText'
+import { Overprint } from '@/components/scout/Overprint'
 import { StatValueText } from '@/components/scout/StatValueText'
 import { ErrorState, LoadingProfile } from '@/components/scout/states'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/api/client'
+import { headline } from '@/lib/card'
 import { INACTIVE_LABEL, POSITION_LABEL } from '@/lib/labels'
 import { useDocumentTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
@@ -24,10 +27,8 @@ export function PlayerLayout() {
   useDocumentTitle(profile.data?.player.display_name ?? (profile.isError ? 'Player' : null))
 
   return (
-    <div className="space-y-6">
-      <Button asChild variant="link" size="sm">
-        <Link to="/players"><ChevronLeft aria-hidden />Players</Link>
-      </Button>
+    <div className="space-y-8">
+      {!profile.data && <BackLink />}
       {profile.isPending ? (
         <LoadingProfile label="Loading player" />
       ) : profile.isError ? (
@@ -87,8 +88,8 @@ function Tab({ to, end, children }: { to: string; end?: boolean; children: React
       to={to}
       end={end}
       className={({ isActive }) => cn(
-        'flex h-14 items-center border-b-2 text-sm whitespace-nowrap -outline-offset-2 transition-colors duration-120 motion-reduce:transition-none',
-        isActive ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+        'flex h-14 items-center border-b-3 text-sm whitespace-nowrap -outline-offset-2 transition-colors duration-120 motion-reduce:transition-none',
+        isActive ? 'border-mark font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
       )}
     >
       {children}
@@ -141,8 +142,14 @@ function ActionWords({ text }: { text: string }) {
   return <span className="max-[48rem]:hidden">{text}</span>
 }
 
+/** Name across the field, the facts on paper, and the player's one headline figure on the blue. */
 function PlayerHeader({ profile }: { profile: ProfileResponse }) {
   const { player, appearances, period, market } = profile
+  // A scout is here for the tab underneath, so the header is shorter.
+  const scout = useMode() === 'scout'
+  // The figure waits for the percentiles; if they fail, the season total stands in.
+  const percentiles = usePercentiles(player.player_id)
+  const figure = percentiles.isPending ? null : headline(profile, percentiles.data)
   const fullName = [player.first_name, player.last_name].filter(Boolean).join(' ')
   const minutes = player.minutes.state === 'recorded' ? player.minutes.value ?? 0 : null
   const season = period.to_gameweek ? `${period.season}, to gameweek ${period.to_gameweek}` : period.season
@@ -150,45 +157,64 @@ function PlayerHeader({ profile }: { profile: ProfileResponse }) {
   const inactive = player.lifecycle_status === 'inactive'
 
   return (
-    <header className="rounded-xl border bg-card p-8 max-[60rem]:p-5">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0">
-          <h1 className="min-w-0 text-[clamp(2.25rem,1.5rem+2.6vw,3.75rem)] leading-none font-medium tracking-[-0.03em] [overflow-wrap:break-word]">
-            {player.display_name}
-          </h1>
-          {fullName && fullName !== player.display_name && <p className="mt-2 text-lg text-ink-2">{fullName}</p>}
-        </div>
-        {(inactive || lowMinutes) && (
-          <ul aria-label="Flags" className="flex flex-wrap gap-2">
-            {lowMinutes && <li><WordChip>Under {LOW_MINUTES} minutes</WordChip></li>}
-            {inactive && <li><WordChip>{INACTIVE_LABEL}</WordChip></li>}
-          </ul>
+    <header>
+      <Overprint
+        className="-mt-10 pt-4"
+        lines={[player.display_name]}
+        max={scout ? 10 : undefined}
+        compact={scout}
+        above={<BackLink />}
+        main={(
+          <div className="min-[60rem]:pb-10">
+            {fullName && fullName !== player.display_name && <p className="text-lg text-ink-2">{fullName}</p>}
+            {(inactive || lowMinutes) && (
+              <ul aria-label="Flags" className="mt-3 flex flex-wrap gap-2">
+                {lowMinutes && <li><Flag>Under {LOW_MINUTES} minutes</Flag></li>}
+                {inactive && <li><Flag>{INACTIVE_LABEL}</Flag></li>}
+              </ul>
+            )}
+            <dl className={cn('flex flex-wrap gap-x-8 gap-y-4', scout ? 'mt-5' : 'mt-8')}>
+              <Fact label="Club" large>{player.club.name}</Fact>
+              <Fact label="Minutes" large><StatValueText stat={player.minutes} /></Fact>
+              <Fact label="Appearances" large><StatValueText stat={appearances} /></Fact>
+              <Fact label="Owned by" large><OwnedText stat={market.selected_by} /></Fact>
+              <div className="basis-full max-[30rem]:hidden" aria-hidden />
+              <Fact label="Position">{POSITION_LABEL[player.position]}</Fact>
+              <Fact label="Age"><StatValueText stat={player.age} /></Fact>
+              <Fact label="Fantasy price"><PriceText stat={market.price} /></Fact>
+              <Fact label="Season">{season}</Fact>
+            </dl>
+          </div>
         )}
-      </div>
-      <dl className="mt-8 grid grid-cols-4 gap-3 max-[60rem]:grid-cols-2">
-        <Chip label="Club" large>{player.club.name}</Chip>
-        <Chip label="Minutes" large><StatValueText stat={player.minutes} /></Chip>
-        <Chip label="Appearances" large><StatValueText stat={appearances} /></Chip>
-        <Chip label="Owned by" large><OwnedText stat={market.selected_by} /></Chip>
-        <Chip label="Position">{POSITION_LABEL[player.position]}</Chip>
-        <Chip label="Age"><StatValueText stat={player.age} /></Chip>
-        <Chip label="Fantasy price"><PriceText stat={market.price} /></Chip>
-        <Chip label="Season">{season}</Chip>
-      </dl>
+        side={(
+          <div className="flex h-full min-h-56 flex-col justify-end min-[60rem]:pb-10">
+            {figure && (
+              <p>
+                <span className="block font-heading text-figure font-bold tabular-nums">{figure.value}</span>
+                <span className="mt-5 block text-xl font-semibold">{figure.label}</span>
+                <span className="mt-1 block max-w-sm text-ink-2">{figure.note}</span>
+              </p>
+            )}
+          </div>
+        )}
+      />
     </header>
   )
 }
 
-function Chip({ label, large = false, children }: { label: string; large?: boolean; children: ReactNode }) {
+function Fact({ label, large = false, children }: { label: string; large?: boolean; children: ReactNode }) {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-2 rounded-lg bg-muted px-5 py-4')}>
+    <div className="min-w-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className={cn('min-w-0 tabular-nums', large ? 'text-2xl font-medium' : 'text-base')}>{children}</dd>
+      <dd className={cn('min-w-0 tabular-nums', large ? 'text-2xl font-semibold' : 'text-base')}>{children}</dd>
     </div>
   )
 }
 
-/** A status word as a chip: quiet, never a coloured dot. */
-function WordChip({ children }: { children: ReactNode }) {
-  return <span className="inline-flex h-8 items-center rounded-full border border-input px-3 text-sm text-ink-2">{children}</span>
+function BackLink() {
+  return (
+    <Button asChild variant="link" size="sm" className="mb-6">
+      <Link to="/players"><ChevronLeft aria-hidden />Players</Link>
+    </Button>
+  )
 }

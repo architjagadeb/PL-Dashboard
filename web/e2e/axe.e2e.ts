@@ -72,7 +72,7 @@ for (const [name, path, setup] of [...FAN_PAGES, ...PAGES]) {
   for (const size of SIZES) {
     test(`axe: ${name} at ${size.name}`, async ({ browser }) => {
       const context = await browser.newContext({
-        baseURL: process.env.SCREENS_BASE, colorScheme: 'dark', viewport: size.viewport,
+        baseURL: process.env.SCREENS_BASE, colorScheme: 'light', viewport: size.viewport,
         isMobile: size.touch, hasTouch: size.touch, reducedMotion: 'reduce',
       })
       const page = await context.newPage()

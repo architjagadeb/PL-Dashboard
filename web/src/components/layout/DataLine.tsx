@@ -4,8 +4,8 @@ import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 /**
- * Which data every screen is showing, from the API's meta, as a small pill in the navbar. The
- * pill shows the short form; the full sentence is what screen readers hear (and the tooltip).
+ * Which data every screen is showing, from the API's meta, in the navbar. It
+ * shows the short form; the full sentence is what screen readers hear (and the tooltip).
  */
 export function DataLine({ className }: { className?: string }) {
   const { data, isPending, isError } = useReference()
@@ -20,7 +20,7 @@ export function DataLine({ className }: { className?: string }) {
     short = (
       <>
         <span className="text-foreground">{gw ? `Gameweek ${gw}` : 'Data'}</span>
-        <span className="text-muted-foreground">{formatDate(asOf).replace(/ \d{4}$/, '')}</span>
+        <span className="text-muted-foreground max-[75rem]:hidden">{formatDate(asOf).replace(/ \d{4}$/, '')}</span>
       </>
     )
   }
@@ -29,7 +29,7 @@ export function DataLine({ className }: { className?: string }) {
       aria-live="polite"
       title={text || undefined}
       className={cn(
-        'inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-xs tabular-nums',
+        'inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap text-sm tabular-nums',
         !text && 'invisible',
         className,
       )}

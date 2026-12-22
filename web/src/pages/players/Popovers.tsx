@@ -22,7 +22,7 @@ function Panel({ label, title, active, children }: { label: string; title: strin
           sideOffset={6}
           collisionPadding={16}
           aria-label={title}
-          className="z-50 max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-sm border bg-popover p-4 text-popover-foreground motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out"
+          className="z-50 max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] overflow-y-auto border border-input bg-popover p-4 text-popover-foreground motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out"
         >
           {children}
         </Popover.Content>
@@ -108,7 +108,7 @@ export function ColumnPicker({ state, metrics, onChange }: { state: DirectorySta
           {items.map((m) => {
             const on = state.columns.includes(m.metric_id)
             return (
-              <label key={m.metric_id} className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2 text-sm hover:bg-muted has-disabled:cursor-not-allowed has-disabled:text-muted-foreground pointer-coarse:min-h-11">
+              <label key={m.metric_id} className="flex min-h-9 cursor-pointer items-center gap-2.5 px-2 text-sm hover:bg-muted has-disabled:cursor-not-allowed has-disabled:text-muted-foreground pointer-coarse:min-h-11">
                 <input type="checkbox" checked={on} disabled={!on && full} onChange={() => toggle(m.metric_id)} className="size-4 accent-primary" />
                 {m.label}
               </label>

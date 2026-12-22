@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { formatNumber } from '@/lib/format'
 import { INACTIVE_LABEL, POSITION_LABEL } from '@/lib/labels'
-import { useSlideOpen, useStagger } from '@/lib/motion'
+import { useSlideOpen } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { compareHref, compareSelection } from '@/state/compare'
 import { useProfile } from '@/pages/player/context'
@@ -71,14 +71,14 @@ export function SimilarPlayers() {
 
   function results() {
     if (similar.isPending) {
-      return <div className="ledger-frame bg-card px-5"><LoadingRows label="Finding similar players" rows={6} columns={4} /></div>
+      return <div><LoadingRows label="Finding similar players" rows={6} columns={4} /></div>
     }
     if (similar.isError) return <ErrorState error={similar.error} onRetry={() => similar.refetch()} />
 
     const data = similar.data
     return (
       <>
-        <section aria-labelledby="ledger-title" className="ledger-frame bg-card">
+        <section aria-labelledby="ledger-title">
           <LedgerHeader data={data} labels={labels} />
           {data.status === 'abstained' ? (
             <Abstained data={data} options={fewer ? undefined : options.data} />
@@ -123,9 +123,9 @@ function LedgerHeader({ data, labels }: { data: SimilarResponse; labels: Record<
   const group = pool ? GROUP[pool.position as Position] ?? pool.position : null
   const features = pool?.features.map((f) => labels[f] ?? f) ?? []
   return (
-    <header className="space-y-3 border-b p-5">
+    <header className="space-y-3 pb-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 id="ledger-title" className="text-section font-semibold">Similar players</h2>
+        <h2 id="ledger-title" className="text-title">Similar players</h2>
         {/experimental/i.test(data.configuration_status) ? (
           <Flag title={`${data.configuration_status} (${data.meta.similarity_configuration_version})`}>Experimental configuration</Flag>
         ) : data.configuration_status ? (
@@ -173,7 +173,7 @@ function Abstained({ data, options }: { data: SimilarResponse; options?: Similar
       as="h3"
       figure="sieve"
       title={`No similar players are listed for ${player.display_name}`}
-      className="rounded-none border-0 bg-transparent"
+      className="mt-2"
       action={
         <>
           <Button asChild variant="outline">
@@ -203,22 +203,20 @@ function Abstained({ data, options }: { data: SimilarResponse; options?: Similar
 const COLUMNS = 'grid grid-cols-[4rem_minmax(0,1fr)_7rem_minmax(12rem,16rem)_2.75rem] gap-x-4 max-[60rem]:grid-cols-[2.5rem_minmax(0,1fr)_2.75rem] max-[60rem]:gap-x-3'
 
 function Ledger({ data, open, onToggle }: { data: SimilarResponse; open: string | null; onToggle: (id: string) => void }) {
-  const listRef = useRef<HTMLOListElement>(null)
-  useStagger(listRef, ':scope > li', data.query_player.player_id)
   if (data.results.length === 0) {
-    return <p className="p-5 text-ink-2">The similarity search returned no players.</p>
+    return <p className="py-5 text-ink-2">The similarity search returned no players.</p>
   }
   const max = Math.max(...data.results.map((r) => r.score), Number.EPSILON)
   return (
     <div>
-      <div aria-hidden className={cn(COLUMNS, 'border-b px-5 py-2.5 text-sm text-muted-foreground max-[60rem]:hidden')}>
+      <div aria-hidden className={cn(COLUMNS, 'border-b py-2.5 text-sm text-muted-foreground max-[60rem]:hidden')}>
         <span>Rank</span>
         <span>Player</span>
         <span className="text-right">Minutes</span>
         <span>Distance, lower is closer</span>
         <span />
       </div>
-      <ol ref={listRef} aria-label={`Players most similar to ${data.query_player.display_name}, closest first`}>
+      <ol aria-label={`Players most similar to ${data.query_player.display_name}, closest first`}>
         {data.results.map((r) => (
           <LedgerRow key={r.player.player_id} result={r} max={max} query={data.query_player.display_name}
             queryId={data.query_player.player_id} open={open === r.player.player_id} onToggle={() => onToggle(r.player.player_id)} />
@@ -239,15 +237,15 @@ function LedgerRow({ result, max, query, queryId, open, onToggle }: {
   const panel = useId()
   const { player } = result
   return (
-    <li className={cn('border-b border-l-2 last:border-b-0', open ? 'border-l-primary bg-background/40' : 'border-l-transparent')}>
-      <div className={cn(COLUMNS, 'items-center px-5 py-5 max-[60rem]:gap-y-2 max-[60rem]:px-4 max-[60rem]:py-4')}>
-        <span className="self-start text-3xl leading-none font-medium tabular-nums text-muted-foreground max-[60rem]:row-span-3 max-[60rem]:text-2xl">
+    <li className={cn('border-b', open && 'bg-muted shadow-[inset_4px_0_0_var(--mark)]')}>
+      <div className={cn(COLUMNS, 'items-center py-5 max-[60rem]:gap-y-2 max-[60rem]:py-4', open && 'pl-5')}>
+        <span className="self-start text-3xl leading-none font-semibold tabular-nums text-muted-foreground max-[60rem]:row-span-3 max-[60rem]:text-2xl">
           <span className="sr-only">Rank </span>{result.rank}
         </span>
         <div className="min-w-0">
           <Link
             to={`/players/${encodeURIComponent(player.player_id)}`}
-            className="block truncate rounded-sm text-lg font-medium text-foreground underline-offset-4 hover:underline"
+            className="block truncate text-lg font-semibold text-foreground underline-offset-4 hover:underline"
           >
             {player.display_name}
           </Link>
@@ -267,8 +265,8 @@ function LedgerRow({ result, max, query, queryId, open, onToggle }: {
           <span className="w-12 text-right text-lg tabular-nums max-[60rem]:w-auto max-[60rem]:text-base">
             <span className="sr-only">Distance </span>{formatNumber(result.score, 2)}
           </span>
-          <span aria-hidden className="h-3 flex-1 overflow-hidden rounded-full bg-muted">
-            <span className="block h-full rounded-full bg-bar" style={{ width: `${(result.score / max) * 100}%` }} />
+          <span aria-hidden className="h-3 flex-1 bg-accent">
+            <span className="block h-full bg-bar" style={{ width: `${(result.score / max) * 100}%` }} />
           </span>
         </div>
         <Button
@@ -294,7 +292,7 @@ function RowPanel({ id, result, query, queryId }: { id: string; result: SimilarR
   useSlideOpen(ref)
   const { player } = result
   return (
-    <div ref={ref} id={id} className="space-y-6 px-5 pb-6 pl-[6.25rem] max-[60rem]:px-4">
+    <div ref={ref} id={id} className="space-y-6 pr-5 pb-6 pl-[6.25rem] max-[60rem]:px-4">
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Reasons title="Matches on" items={result.explanation.matches_on} empty="No single statistic is within one standard deviation." />
         <Reasons title="Differs on" items={result.explanation.differs_on} empty="No notable differences." outline />
@@ -314,8 +312,8 @@ function RowPanel({ id, result, query, queryId }: { id: string; result: SimilarR
 function Chip({ children, outline = false }: { children: ReactNode; outline?: boolean }) {
   return (
     <span className={cn(
-      'inline-flex min-h-6 items-center rounded-md px-2 py-0.5 text-xs leading-4 text-ink-2',
-      outline ? 'border border-input' : 'bg-muted',
+      'inline-flex min-h-6 items-center px-2 py-0.5 text-xs leading-4 text-ink-2',
+      outline ? 'border border-input' : 'bg-accent',
     )}
     >
       {children}<span className="sr-only">, </span>
@@ -331,7 +329,7 @@ function Reasons({ title, items, empty, outline = false }: { title: string; item
         <ul className="mt-2 flex flex-wrap gap-2">
           {items.map((t) => (
             <li key={t}>
-              <span className={cn('inline-flex rounded-lg px-3 py-1.5 text-sm text-ink-2', outline ? 'border border-input' : 'bg-muted')}>{t}</span>
+              <span className={cn('inline-flex px-3 py-1.5 text-sm text-ink-2', outline ? 'border border-input' : 'bg-accent')}>{t}</span>
             </li>
           ))}
         </ul>
@@ -367,8 +365,8 @@ function Contributions({ result, query }: { result: SimilarResult; query: string
             <td className="py-1.5">
               <div className="flex items-center gap-3">
                 <span className="w-10 text-right tabular-nums">{formatNumber(Math.round(c.contribution * 100))}%</span>
-                <span aria-hidden className="h-2 flex-1 rounded-sm bg-muted">
-                  <span className="block h-full rounded-sm bg-bar" style={{ width: `${Math.min(1, Math.max(0, c.contribution)) * 100}%` }} />
+                <span aria-hidden className="h-2 flex-1 bg-accent">
+                  <span className="block h-full bg-bar" style={{ width: `${Math.min(1, Math.max(0, c.contribution)) * 100}%` }} />
                 </span>
               </div>
             </td>

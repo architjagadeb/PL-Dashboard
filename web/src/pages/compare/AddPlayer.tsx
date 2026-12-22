@@ -34,7 +34,7 @@ export function AddPlayer({ exclude, onAdd, primary = false, label = 'Add player
         <Button variant={primary ? 'default' : 'outline'}><Plus aria-hidden />{label}</Button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} className="z-50 w-80 rounded-sm border bg-popover p-2 text-popover-foreground">
+        <Popover.Content align="start" sideOffset={6} className="z-50 w-80 border border-input bg-popover p-2 text-popover-foreground">
           <label className="block">
             <span className="sr-only">Player name</span>
             <input
@@ -45,7 +45,7 @@ export function AddPlayer({ exclude, onAdd, primary = false, label = 'Add player
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Player name"
-              className="h-9 w-full rounded-sm border border-input bg-background px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+              className="h-9 w-full border-b border-input bg-muted px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
             />
           </label>
           <div className="mt-2 min-h-10" aria-live="polite">
@@ -64,7 +64,7 @@ export function AddPlayer({ exclude, onAdd, primary = false, label = 'Add player
                     <button
                       type="button"
                       onClick={() => { onAdd(p); setOpen(false); setText(''); setQ('') }}
-                      className="flex w-full items-baseline justify-between gap-3 rounded-sm px-2 py-2 text-left text-sm transition-colors duration-120 hover:bg-muted motion-reduce:transition-none"
+                      className="flex w-full items-baseline justify-between gap-3 px-2 py-2 text-left text-sm transition-colors duration-120 hover:bg-muted motion-reduce:transition-none"
                     >
                       <span className="truncate">{p.display_name}</span>
                       <span className="shrink-0 text-muted-foreground">{p.club.short_name}, {POSITION_LABEL[p.position]}</span>
