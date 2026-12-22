@@ -110,13 +110,16 @@ describe('landing page', () => {
     expect(within(section).getByRole('link', { name: 'Browse players' })).toHaveAttribute('href', '/players')
   })
 
-  it('footer: data, what the app is, and the sections under their own names', async () => {
+  it('footer: what was built, who by, and their links', () => {
+    vi.stubEnv('VITE_CONTACT', 'hello@example.com')
     fakeApi(makeSquad(4))
     renderApp('/')
     const footer = screen.getByRole('contentinfo')
-    expect(await within(footer).findByText('Gameweek 2 data, updated 29 Aug 2026')).toBeInTheDocument()
-    expect(within(footer).getByText(/An unofficial fan project, not connected to the Premier League/)).toBeInTheDocument()
-    expect(within(within(footer).getByRole('navigation', { name: 'Footer' })).getAllByRole('link').map((a) => a.textContent))
-      .toEqual(['The next star', 'Leaderboards', 'Player directory', 'Compare players', 'Player map', 'Your shortlist'])
+    expect(within(footer).getAllByRole('heading').map((h) => h.textContent)).toEqual(['What I built', 'About me', 'My links'])
+    expect(within(footer).getByText(/not connected to the Premier League/)).toBeInTheDocument()
+    const links = within(footer).getAllByRole('link')
+    expect(links.map((a) => a.textContent)).toEqual(['Portfolio', 'Buy me a coffee', 'Email me'])
+    expect(links[2]).toHaveAttribute('href', 'mailto:hello@example.com')
+    vi.unstubAllEnvs()
   })
 })

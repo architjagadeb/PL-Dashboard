@@ -2,20 +2,18 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Dialog } from 'radix-ui'
 import gsap from 'gsap'
-import { AlertTriangle, CircleUser, Menu, X } from 'lucide-react'
+import { AlertTriangle, Menu, X } from 'lucide-react'
+import { AccountMenu, AccountRow } from '@/components/layout/AccountMenu'
 import { CommandSearch } from '@/components/layout/CommandSearch'
 import { ModeSwitch } from '@/components/layout/ModeSwitch'
 import { DataLine } from '@/components/layout/DataLine'
-import { useReference } from '@/api/hooks'
-import { formatDate } from '@/lib/format'
+import { SiteFooter } from '@/components/layout/SiteFooter'
 import { CompareTray } from '@/components/scout/CompareTray'
 import { Button } from '@/components/ui/button'
 import { motionAllowed } from '@/lib/motion'
-import { useAccount } from '@/state/account'
 import { type Mode, useMode } from '@/state/mode'
 import { useShortlist } from '@/state/shortlist'
 import { dismissShortlistProblem, useShortlistProblem } from '@/state/shortlist-sync'
-import { accountsOn, signInHref } from '@/lib/accounts'
 import { cn } from '@/lib/utils'
 
 const NAV: { to: string; label: string; only?: Mode }[] = [
@@ -27,32 +25,10 @@ const NAV: { to: string; label: string; only?: Mode }[] = [
   { to: '/shortlist', label: 'Shortlist', only: 'scout' },
 ]
 
-// The footer's links say a little more, so each link name on the page stays unique.
-const FOOTER_NAV = [
-  { to: '/next', label: 'The next star' },
-  { to: '/leaders', label: 'Leaderboards' },
-  { to: '/players', label: 'Player directory' },
-  { to: '/compare', label: 'Compare players' },
-  { to: '/map', label: 'Player map' },
-  { to: '/shortlist', label: 'Your shortlist' },
-]
-
-const LEGAL_NAV = [{ to: '/privacy', label: 'Privacy' }, { to: '/terms', label: 'Terms' }]
-
 /** The sections of the current mode. */
 function useNav() {
   const current = useMode()
   return { current, items: NAV.filter((n) => !n.only || n.only === current) }
-}
-
-/** Sign in, or the account; nothing where the site has no accounts. */
-function useAccountLink() {
-  const { status } = useAccount()
-  const { pathname, search } = useLocation()
-  if (status === 'off') return null
-  return status === 'out'
-    ? { to: pathname === '/sign-in' ? pathname + search : signInHref(pathname + search), label: 'Sign in' }
-    : { to: '/account', label: 'Account' }
 }
 
 const shortlistLabel = (saved: number) => (saved > 0 ? `Shortlist, ${saved} saved` : undefined)
@@ -109,7 +85,7 @@ export function AppShell() {
               <CommandSearch />
             </div>
             <DataLine className="max-[60rem]:hidden" />
-            <AccountLink />
+            <AccountMenu className="max-[60rem]:hidden" />
           </div>
           {/* Choosing scout while signed out moves to the sign-in page: the new key closes the menu over it. */}
           <SheetMenu key={pathname === '/sign-in' ? 'sign-in' : 'site'} saved={saved} />
@@ -133,16 +109,6 @@ export function AppShell() {
   )
 }
 
-function AccountLink() {
-  const link = useAccountLink()
-  if (!link) return null
-  return (
-    <Button asChild variant="ghost" size="icon" className="max-[60rem]:hidden">
-      <Link to={link.to} aria-label={link.label} title={link.label}><CircleUser aria-hidden className="size-5" /></Link>
-    </Button>
-  )
-}
-
 /** A save the account refused, said wherever the user is. */
 function ShortlistProblem() {
   const problem = useShortlistProblem()
@@ -155,38 +121,6 @@ function ShortlistProblem() {
         <Button variant="ghost" size="sm" onClick={dismissShortlistProblem}>Close</Button>
       </div>
     </div>
-  )
-}
-
-/** Data status, the sections again, and what the app is. */
-function SiteFooter() {
-  const { data } = useReference()
-  const gw = data?.meta.latest_final_gameweek
-  return (
-    <footer className="bg-muted">
-      <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] gap-x-8 gap-y-4 px-8 py-10 text-sm max-[60rem]:grid-cols-1 max-[60rem]:px-6">
-        <div className="space-y-1 text-muted-foreground">
-          <p>An unofficial fan project, not connected to the Premier League or its clubs. Data: Fantasy Premier League.</p>
-          <p>Leaderboards rank one statistic at a time, never overall quality. {accountsOn() ? 'Shortlists are saved to your account.' : 'Your shortlist stays in your browser.'}</p>
-          {data && (
-            <p className="tabular-nums">
-              {gw ? `Gameweek ${gw} data` : 'Data'}, updated {formatDate(data.meta.data_as_of)}
-            </p>
-          )}
-        </div>
-        <nav aria-label="Footer" className="row-span-3 max-[60rem]:row-span-1 max-[60rem]:-ml-3">
-          <ul className="flex flex-wrap gap-x-1">
-            {[...FOOTER_NAV, ...(accountsOn() ? LEGAL_NAV : [])].map((item) => (
-              <li key={item.to}>
-                <Link to={item.to} className="flex h-11 items-center px-3 whitespace-nowrap text-ink-2 hover:text-foreground">
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </div>
-    </footer>
   )
 }
 
@@ -273,7 +207,6 @@ function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
 function SheetMenu({ saved }: { saved: number }) {
   const [open, setOpen] = useState(false)
   const { items } = useNav()
-  const accountLink = useAccountLink()
   const panelRef = useRef<HTMLDivElement>(null)
 
   function onOpenAutoFocus() {
@@ -317,8 +250,10 @@ function SheetMenu({ saved }: { saved: number }) {
                     )}
                   >
                     {item.label}
+                    {/* The space, as in the navbar: the visible text is part of the name. */}
+                    {item.to === '/shortlist' && saved > 0 && ' '}
                     {item.to === '/shortlist' && saved > 0 && (
-                      <span className="min-w-6 bg-accent px-2 text-center text-sm leading-6 tabular-nums text-ink-2">{saved}</span>
+                      <span aria-hidden className="min-w-6 bg-accent px-2 text-center text-sm leading-6 tabular-nums text-ink-2">{saved}</span>
                     )}
                   </NavLink>
                 </li>
@@ -326,11 +261,7 @@ function SheetMenu({ saved }: { saved: number }) {
             </ul>
           </nav>
           <div className="mt-auto flex flex-col items-start gap-4">
-            {accountLink && (
-              <Button asChild variant="outline">
-                <Link to={accountLink.to} onClick={() => setOpen(false)}><CircleUser aria-hidden />{accountLink.label}</Link>
-              </Button>
-            )}
+            <AccountRow onChoose={() => setOpen(false)} />
             <ModeSwitch />
             <DataLine />
           </div>

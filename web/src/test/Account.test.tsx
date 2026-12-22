@@ -96,6 +96,34 @@ describe('what is locked', () => {
   })
 })
 
+describe('the account button', () => {
+  it('says "Sign in" to a visitor and returns them to their page', async () => {
+    open('/players')
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in?next=%2Fplayers')
+  })
+
+  it('opens a menu with the address, the shortlist and sign out', async () => {
+    fake.rows = [at('1'), at('2')]
+    open('/players', 'user-1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Your account' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getByText('user-1@example.com')).toBeInTheDocument()
+    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'Your shortlist 2' })).toHaveAttribute('href', '/shortlist'))
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Sign out' }))
+    await waitFor(() => expect(place()).toBe('/'))
+    expect(fake.calls).toContainEqual(['signout', { scope: 'local' }])
+  })
+
+  it('says when signing out did not work', async () => {
+    fake.fail.auth = { message: 'raw text' }
+    open('/players', 'user-1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Your account' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Signing out did not work')
+    expect(account.get().status).toBe('in')
+  })
+})
+
 describe('return addresses', () => {
   it.each([
     ['/map?position=DEF', '/map?position=DEF'], ['//evil.example', '/'], ['/\\evil.example', '/'], ['https://evil.example', '/'],

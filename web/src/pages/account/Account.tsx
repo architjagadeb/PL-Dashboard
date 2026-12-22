@@ -29,14 +29,12 @@ function Details() {
     setProblem(null)
     setBusy(true)
     try {
-      const client = await account.supabase()
       if (remove) {
-        const { error } = await client.rpc('delete_own_account')
+        const { error } = await (await account.supabase()).rpc('delete_own_account')
         if (error) throw error
       }
-      // This browser only: other devices stay signed in. After a deletion the server has nothing to end.
-      const { error } = await client.auth.signOut({ scope: 'local' })
-      if (error && !remove) throw error
+      // After a deletion the server has no session left to end, so its complaint does not matter.
+      await account.signOut().catch((error) => { if (!remove) throw error })
       navigate('/')
     } catch {
       setProblem(remove ? 'Your account could not be deleted. Try again in a moment.' : 'Signing out did not work. Try again in a moment.')

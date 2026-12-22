@@ -75,6 +75,11 @@ export const account = {
     const { data } = await (await supabase()).auth.getSession()
     return data.session?.access_token ?? null
   },
+  /** This browser only: other devices stay signed in. */
+  async signOut() {
+    const { error } = await (await supabase()).auth.signOut({ scope: 'local' })
+    if (error) throw error
+  },
   /** Where to go after signing in; kept in this tab, because the visitor leaves the site in between. */
   rememberReturn: (next: string) => {
     try { safeStorage('sessionStorage')?.setItem(NEXT, next) } catch { /* they land on the home page */ }

@@ -54,7 +54,8 @@ All in `src/index.css`, on the shadcn names so shadcn components inherit them. N
 
 | Component | Notes |
 |---|---|
-| Navbar | Wordmark, mode switch, sections, search, data line. Red rule under the current section. Solid, not blurred. A sheet menu under 60rem |
+| Navbar | Wordmark, mode switch, sections, search, data line, account ("Sign in", or the email's initial with a menu). Red rule under the current section. Solid, not blurred. A sheet menu under 60rem |
+| Footer | What was built, who by, their links (`lib/owner.ts`), then the unofficial note. No section links |
 | Buttons | Square. Ink primary, tinted secondary, underlined link. A pressed toggle has a red rule |
 | Inputs, selects | Tinted, one line beneath, no outline |
 | `StatValueText` | The one renderer for a `StatValue`; missing values say why |

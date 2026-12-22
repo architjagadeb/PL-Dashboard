@@ -54,7 +54,9 @@ export function SignIn() {
         <p className="mt-5 max-w-lg text-lg text-ink-2">
           The player map, trends, forecasts, extra filters, and a shortlist that follows you to any device.
         </p>
-        <p className="mt-3 max-w-lg text-ink-2">Everything in fan mode stays open without an account.</p>
+        <p className="mt-3 max-w-lg text-ink-2">
+          New here? {providers.length > 0 ? 'Signing in for the first time creates your free account.' : 'An account is free.'} Fan mode stays open without one.
+        </p>
       </header>
       <div className="max-w-md space-y-6">
         <Problem>{shown}</Problem>

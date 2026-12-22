@@ -10,6 +10,12 @@ const USER = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated',
 
 type Setup = (page: Page) => Promise<unknown>
 const click = (name: string): Setup => (page) => page.getByRole('button', { name, exact: true }).click()
+// The account menu; under 60rem the account is in the phone menu.
+const openMenu: Setup = async (page) => {
+  const wide = page.getByRole('button', { name: 'Your account', exact: true })
+  await ((await wide.isVisible()) ? wide : page.getByRole('button', { name: 'Menu', exact: true })).click()
+  await page.getByText(USER.email).waitFor()
+}
 const PAGES: { name: string; path: string; heading: string; signedIn?: boolean; then?: Setup }[] = [
   { name: 'sign in', path: '/sign-in', heading: 'Sign in for the scout tools' },
   { name: 'sign in, failed', path: '/sign-in?error=access_denied', heading: 'Sign in for the scout tools' },
@@ -19,6 +25,7 @@ const PAGES: { name: string; path: string; heading: string; signedIn?: boolean; 
   { name: 'privacy', path: '/privacy', heading: 'Privacy' },
   { name: 'terms', path: '/terms', heading: 'Terms' },
   { name: 'fan home, signed out', path: '/', heading: 'Want every number?' },
+  { name: 'account menu open', path: '/terms', heading: 'Terms', signedIn: true, then: openMenu },
   { name: 'account', path: '/account', heading: 'Your account', signedIn: true },
   { name: 'account, deleting', path: '/account', heading: 'Your account', signedIn: true, then: click('Delete account') },
   { name: 'new password', path: '/reset-password', heading: 'Set a new password', signedIn: true },

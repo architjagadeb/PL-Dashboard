@@ -35,7 +35,7 @@ describe('player profile', () => {
     fakeApi([player], { 7: makeProfile(player) })
     renderApp('/players/7')
     await screen.findByRole('heading', { level: 1 })
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    const headings = within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(headings).toEqual(['Playing time', 'Attacking', 'Defending', 'Goalkeeping', 'Discipline', 'FPL scoring indices'])
     expect(screen.getAllByRole('rowheader')).toHaveLength(26)
 

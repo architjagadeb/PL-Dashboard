@@ -60,7 +60,7 @@ describe('app shell', () => {
     const browse = screen.getByRole('navigation', { name: /browse by position/i })
     expect(within(browse).getByRole('link', { name: 'Midfielders' })).toHaveAttribute('href', '/players?position=MID')
     expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
-    expect(screen.getByText(/one statistic at a time, never overall quality/i)).toBeInTheDocument()
+    expect(screen.getByText(/not connected to the Premier League/i)).toBeInTheDocument()
   })
 
   it('shows which data the screens use, from the API meta', async () => {
