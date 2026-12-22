@@ -1,7 +1,7 @@
 # PL-Dashboard
 ## Position percentiles (ML_ROADMAP Stage 3, step 4)
 
-Built 2026-12-19. NumPy only. **Not in the UI:** the frontend is frozen, and showing percentiles is the owner's decision (ML_ROADMAP decision 4).
+Built 2026-12-19. NumPy only. **In the UI since 2026-12-22,** on the player profile's Percentiles tab (ML_ROADMAP decision 4).
 
 - **Code:** `ml/profiles/percentiles.py`
 - **Aggregate run:** `uv run python -m ml.profiles`

@@ -31,6 +31,7 @@ export function SeasonStats() {
     <div className="space-y-6">
       <NoticeList
         notices={profile.notices}
+        omit={['percentiles_not_available']} // they have their own tab
         className="rounded-lg border bg-card px-4 [&>p:first-child]:border-t-0"
       />
       {groups.length === 0 ? (

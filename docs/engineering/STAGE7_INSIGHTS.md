@@ -87,7 +87,18 @@ The existing `/similar` handler now calls the same response builder as `/similar
   - there is no build when ingestion failed;
   - the scheduled command uses the same database and archive.
 
-# 4. Run by hand
+# 4. Phase 7B: the player profile (frontend)
+
+Built 2026-12-22, after the owner unfroze the frontend. No backend change.
+- **Two new tabs,** each its own URL: `/players/:id/percentiles` and `/players/:id/forecast` (web/DESIGN.md section 6).
+- **Percentiles** follow the display rules of ML_PERCENTILES section 4.
+- **Forecast** shows only what the endpoint serves, and says that injury news and suspensions are not used.
+- **The old profile notice** `percentiles_not_available` is no longer shown on the statistics tab. The API still sends it, and Compare still shows it, because Compare has no percentiles.
+- **Tests:** `web/src/test/Insights.test.tsx`, plus the accessibility and browser checks. The browser checks build percentiles and forecasts for the synthetic players with `ml.serve`.
+
+**Next:** Phase 7C, the "Include players with fewer minutes" switch.
+
+# 5. Run by hand
 
 ```
 uv run python -m ml.serve            # build an artifact for the serving dataset (about 20 seconds)

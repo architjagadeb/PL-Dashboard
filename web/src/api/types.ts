@@ -151,6 +151,70 @@ export interface LookupResponse {
   not_found: string[]
 }
 
+/** Which insight artifact answered, and whether it predates the data being served (Stage 7). */
+export interface InsightModel {
+  name: string
+  model_version: string
+  created_utc: string
+  dataset_version: string
+  data_gameweek: number
+  age_hours: number
+  stale: boolean
+}
+
+export interface PercentileItem {
+  metric_id: string
+  label: string
+  per_90: number
+  percentile: number
+  pool_size: number
+  /** The other players in the pool (pool_size - 1), and how many have a lower or the same value. */
+  others: number
+  lower: number
+  equal: number
+  small_pool: boolean
+  /** The approved wording: where the player sits in the group, never quality. */
+  text: string
+}
+
+export interface PercentilesResponse {
+  meta: Meta
+  player_id: string
+  position: Position
+  status: 'ok' | 'not_in_pool' | 'unavailable'
+  reason: string | null
+  model: InsightModel | null
+  min_minutes: number | null
+  pool_size: number | null
+  items: PercentileItem[]
+  withheld: { metric_id: string; label: string; reason: string }[]
+  notices: Notice[]
+}
+
+/** A forecast with its calibrated range; the bounds are null when it could not be calibrated. */
+export interface ForecastRange {
+  value: number
+  low: number | null
+  high: number | null
+}
+
+export interface ForecastResponse {
+  meta: Meta
+  player_id: string
+  position: Position
+  status: 'ok' | 'not_forecast' | 'unavailable'
+  reason: string | null
+  model: InsightModel | null
+  origin_gameweek: number | null
+  gameweeks: number[]
+  coverage: number | null
+  /** Total over all the gameweeks. */
+  minutes: ForecastRange | null
+  per_90: (ForecastRange & { metric_id: string; label: string })[]
+  plays: { gameweek: number; probability: number }[]
+  notices: Notice[]
+}
+
 /** RFC 9457 problem details (API_DESIGN 7). */
 export interface Problem {
   type: string

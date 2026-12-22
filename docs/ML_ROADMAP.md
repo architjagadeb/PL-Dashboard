@@ -385,7 +385,7 @@ The hypothesis stands until the re-runs at gameweeks 20, 25 and 38.
 | 1 | Stage 1: extend S1 and the ingestion pipeline, or build a standalone collector with new tables | **Decided: extend.** Built in Phase B (data/ML_DATA.md). |
 | 2 | New Python dependencies: scikit-learn, LightGBM, PyTorch, MLflow | **Decided, 2026-12-19:**<br>• LightGBM was approved for Stage 4. It needs the OpenMP runtime installed system-wide on macOS, which this machine lacks (no Homebrew).<br>• The owner then approved **scikit-learn** instead. Its `HistGradientBoostingRegressor` is the same histogram boosting algorithm, quantile loss included, and ships its own OpenMP.<br>• It is installed in a separate `ml` dependency group (`pyproject.toml`), and only `ml/` imports it.<br>• PyTorch and MLflow: not yet. |
 | 3 | Self-retrieval threshold | Open. Recommended: 270 minutes per half, with 450 as a sensitivity check. |
-| 4 | Whether profiles, percentiles or forecasts reach the UI | Open. Recommended: not until asked; the frontend is frozen. |
+| 4 | Whether profiles, percentiles or forecasts reach the UI | **Decided, 2026-12-22:** percentiles and forecasts are shown on the player profile, on their own tabs (engineering/STAGE7_INSIGHTS.md section 4). |
 | 5 | Collector and retraining schedule | Open. Proposal in data/ML_DATA.md section 3.2. A separate proposal fixes the 06:00 network failure (section 3.1). |
 | 6 | Stage 4 minutes forecast | **Decided, 2026-12-19:** the **quantile model** (analytics/ML_FORECAST_BASELINES.md section 7). The two-part model's combined forecast did not beat it (section 9). |
 | 7 | Stage 4 range calibration | **Decided, 2026-12-19:** **one conformal margin per target** (section 8). Separate margins for regulars and others are not used. |

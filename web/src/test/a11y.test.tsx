@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { compareSelection } from '@/state/compare'
 import { shortlist } from '@/state/shortlist'
-import { fakeApi, makeAbstained, makeProfile, makeSimilar, makeSquad } from '@/test/fixtures/api'
+import { fakeApi, makeAbstained, makeForecast, makePercentiles, makeProfile, makeSimilar, makeSquad } from '@/test/fixtures/api'
 import { renderApp } from '@/test/render'
 
 // Structural accessibility checks on every screen, with synthetic data (no axe dependency).
@@ -14,7 +14,9 @@ beforeEach(() => {
   sessionStorage.clear()
   shortlist.reset()
   compareSelection.reset()
-  fakeApi(squad, profiles, { 1: () => makeSimilar(squad[0], 3), 2: () => makeAbstained(squad[1]) })
+  fakeApi(squad, profiles, { 1: () => makeSimilar(squad[0], 3), 2: () => makeAbstained(squad[1]) }, {
+    percentiles: { 1: makePercentiles(squad[0]) }, forecast: { 1: makeForecast(squad[0]) },
+  })
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -53,6 +55,8 @@ describe('accessibility structure', () => {
     ['home', '/', /find statistical/i],
     ['directory', '/players', /^players$/i],
     ['profile', '/players/1', /player 001/i],
+    ['percentiles', '/players/1/percentiles', /player 001/i],
+    ['forecast', '/players/1/forecast', /player 001/i],
     ['similar players', '/players/1/similar?open=100', /player 001/i],
     ['abstained similar players', '/players/2/similar', /player 002/i],
     ['compare', '/compare?ids=1,2', /^compare$/i],

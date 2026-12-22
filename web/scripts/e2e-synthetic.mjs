@@ -12,7 +12,7 @@
 // serves the synthetic database, and screenshots go to the system temp folder, outside the repo.
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -22,6 +22,7 @@ const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ROOT = path.resolve(WEB, '..')
 const CACHE = path.join(tmpdir(), 'pl-dashboard-synthetic')
 const DB = path.join(CACHE, 'synthetic.sqlite')
+const INSIGHTS = path.join(CACHE, 'insights')
 const OUT = path.join(tmpdir(), 'pl-dashboard-e2e', new Date().toISOString().replace(/[:.]/g, '-'))
 const PLAYER = '9' // a synthetic player with a similar-players list
 
@@ -112,6 +113,17 @@ try {
     if (code !== 0) throw new Error('building the synthetic database failed')
   } else {
     log(`using the synthetic database in ${CACHE} (--rebuild to build it again)`)
+  }
+
+  // Percentiles and forecasts for the synthetic players, from the real batch step.
+  if (rebuild) rmSync(INSIGHTS, { recursive: true, force: true })
+  if (!existsSync(INSIGHTS)) {
+    log('building the synthetic percentiles and forecasts')
+    // The synthetic archive has no fixture difficulties, so name a folder that does not exist: the build
+    // then runs without them. Leaving --archive out would read the real archive (BR-11).
+    const code = await run('uv', ['run', 'python', '-m', 'ml.serve', '--database', DB,
+      '--archive', path.join(CACHE, 'no-archive'), '--out', INSIGHTS], { cwd: ROOT })
+    if (code !== 0) throw new Error('building the synthetic percentiles and forecasts failed')
   }
 
   const apiPort = await freePort()

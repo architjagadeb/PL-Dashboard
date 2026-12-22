@@ -14,8 +14,8 @@ honest about what the numbers can and cannot say. It is not a SaaS admin templat
 ## 1. Principles
 
 1. **The data is the interface.** Tables before cards, figures before decoration, one idea per screen.
-2. **Only what the API returns.** No ratings, scores out of 100, roles, form arrows, percentiles, photos or
-   crests. Where the API says a value is missing, not recorded or undefined, the screen says so in words.
+2. **Only what the API returns.** No ratings, scores out of 100, roles, form arrows, photos or crests.
+   Percentiles are shown one statistic at a time on their own tab, never combined (owner decision, 2026-12-22). Where the API says a value is missing, not recorded or undefined, the screen says so in words.
 3. **Descriptive, not evaluative.** Nothing on any screen declares one player better than another.
 4. **Limits are part of the result.** Confidence, abstentions, minutes and missing data are shown next to the
    thing they qualify, never hidden behind a tooltip only.
@@ -152,8 +152,8 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
 - **Header card:** the name large (the page's h1), the full name, then a `dl` of chips: Club, Minutes and
   Appearances large; Position, Age and Season smaller. `Under 900 minutes` and `No longer listed` are word
   chips beside the name.
-- **Sticky action bar** under the navbar: the `Season statistics` and `Similar players` tabs (each a URL) on
-  the left, the `Compare` and `Shortlist` toggles on the right. The Similar players tab is the
+- **Sticky action bar** under the navbar: the `Season statistics`, `Percentiles`, `Forecast` and `Similar players`
+  tabs (each a URL) on the left, scrolling sideways on phones, the `Compare` and `Shortlist` toggles on the right. The Similar players tab is the
   bar's similar-players action; there is no second link with that name.
 - **Notices** in one soft bordered callout under the bar.
 - **Statistic cards:** one card per group (playing time; attacking; defending; goalkeeping; discipline; FPL
@@ -162,6 +162,22 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
   still a table (caption, row headers, season total then per 90 in DOM order), drawn as rows: the per-90
   value large in tabular digits, the season total small under it, with a small column key at the top. Cards
   stagger in; per-90 values count up once. All 26 statistics shown; grouping is presentation only.
+
+### Percentiles tab (`/players/:id/percentiles`)
+- One sentence says who the player is compared with; the API's notices follow.
+- **Cards** by statistic group. Each row: the statistic, its per-90 value, the pool drawn as one line per player
+  in order (this player and any tied are taller), and the API's approved sentence. The drawing is the same
+  neutral grey and white for every statistic, never lime, and is hidden from screen readers: the sentence says it all.
+- Statistics not given for the position are listed with the reason. Nothing adds statistics together.
+- **Not in the pool / not built yet:** the shared empty state with the API's reason.
+
+### Forecast tab (`/players/:id/forecast`)
+- One sentence says which gameweeks, from which data, and when it was made. Notices include that injury news
+  and suspensions are not used.
+- **Cards:** chance of playing per gameweek (never a flat 100%; a flat 0% only for no match), total minutes, and
+  xG and xA per 90. Each figure has its 80% range in words and on a neutral scale from zero; xG and xA share
+  one scale.
+- **No forecast / not built yet:** the shared empty state with the API's reason.
 
 ### Similar players tab: the match ledger
 - **Frame** (corner ticks, the only ones in the product): query player, `Experimental configuration`, the
@@ -219,7 +235,7 @@ Controls 36px tall with a 44px hit area; one button size in tables (32px), one e
   screens) and Hallmark's render tier. Both run only against an API serving the synthetic test database
   (BR-11). One command runs them: `npm run e2e` (all specs), `npm run e2e:axe` or `npm run e2e:screens`.
   `web/scripts/e2e-synthetic.mjs` builds the synthetic database (`web/e2e/synthetic/build_db.py`: invented
-  clubs and players, a fixed seed, no FPL data) in the system temp folder if it is missing (`-- --rebuild`
+  clubs and players, a fixed seed, no FPL data) and its percentiles and forecasts (`ml.serve`) in the system temp folder if it is missing (`-- --rebuild`
   builds it again), starts the API on it and a dev server on free ports, runs Playwright with screenshots
   going to the system temp folder, and stops everything it started, also when interrupted.
 - Under 30rem the wordmark shortens to `PL`; under 48rem the profile action buttons show icons only.

@@ -47,7 +47,7 @@ export function AppShell() {
 
   // A new page (not a filter or tab change) starts at the top, with focus on the main region so screen
   // readers announce it. Profile tabs count as the same page.
-  const page = pathname.replace(/\/similar$/, '')
+  const page = pathname.replace(/\/(similar|percentiles|forecast)$/, '')
   const firstPage = useRef(page)
   useEffect(() => {
     if (page === firstPage.current) return

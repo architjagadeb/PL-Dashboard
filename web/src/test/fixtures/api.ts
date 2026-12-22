@@ -1,4 +1,4 @@
-import type { ComparisonResponse, DirectoryResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarResponse } from '@/api/types'
+import type { ComparisonResponse, DirectoryResponse, ForecastResponse, PercentilesResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarResponse } from '@/api/types'
 import { makePlayer } from '@/test/fixtures/players'
 
 // A fake local API over synthetic players, filtering like backend/api/directory.py. Test-only.
@@ -34,6 +34,7 @@ export function fakeApi(
   players: PlayerSummary[],
   profiles: Record<string, ProfileResponse> = {},
   similar: Record<string, (limit: number | null) => SimilarResponse> = {},
+  insights: { percentiles?: Record<string, PercentilesResponse>; forecast?: Record<string, ForecastResponse> } = {},
 ) {
   const calls: URL[] = []
   const bodies: unknown[] = []
@@ -62,6 +63,11 @@ export function fakeApi(
       const make = similar[decodeURIComponent(sim[1])]
       const limit = url.searchParams.get('limit')
       if (make) return json(make(limit ? Number(limit) : null))
+    }
+    const insight = url.pathname.match(/^\/api\/v1\/players\/([^/]+)\/(percentiles|forecast)$/)
+    if (insight) {
+      const body = insights[insight[2] as 'percentiles' | 'forecast']?.[decodeURIComponent(insight[1])]
+      if (body) return json(body)
     }
     const profile = url.pathname.match(/^\/api\/v1\/players\/([^/]+)$/)
     if (profile) {
@@ -124,6 +130,40 @@ export function makeProfile(player: PlayerSummary, over: Partial<ProfileResponse
     appearances: { value: 2, state: 'recorded' },
     season_stats, percentiles: [],
     notices: [{ code: 'percentiles_not_available', message: 'Position-relative percentiles are not available yet.' }],
+    ...over,
+  }
+}
+
+const INSIGHT_MODEL = { model_version: '1.0', created_utc: '2026-08-29T06:30:00Z', dataset_version: '1', data_gameweek: 2, age_hours: 5, stale: false }
+
+export function makePercentiles(player: PlayerSummary, over: Partial<PercentilesResponse> = {}): PercentilesResponse {
+  const item = (metric_id: string, label: string, per_90: number, lower: number, equal: number, text: string) => ({
+    metric_id, label, per_90, percentile: 50, pool_size: 12, others: 11, lower, equal, small_pool: true, text,
+  })
+  return {
+    meta: META, player_id: player.player_id, position: player.position, status: 'ok', reason: null,
+    model: { name: 'position-percentiles', ...INSIGHT_MODEL }, min_minutes: 900, pool_size: 12,
+    items: [
+      item('tackles', 'Tackles', 2.5, 8, 0, '2.50 tackles per 90: more than 8 of the 11 other midfielders with 900+ minutes (percentile 71 in this group).'),
+      item('goals_scored', 'Goals scored', 0, 0, 3, 'No goals so far; 3 of the 11 other midfielders with 900+ minutes also have none.'),
+    ],
+    withheld: [{ metric_id: 'red_cards', label: 'Red cards', reason: 'fewer than 50% of the pool have any' }],
+    notices: [{ code: 'percentile_meaning', message: 'It is not a rating, and percentiles are never combined.' }],
+    ...over,
+  }
+}
+
+export function makeForecast(player: PlayerSummary, over: Partial<ForecastResponse> = {}): ForecastResponse {
+  return {
+    meta: META, player_id: player.player_id, position: player.position, status: 'ok', reason: null,
+    model: { name: 'forecast', ...INSIGHT_MODEL }, origin_gameweek: 2, gameweeks: [3, 4, 5], coverage: 0.8,
+    minutes: { value: 210.4, low: 120, high: 270 },
+    per_90: [
+      { metric_id: 'expected_goals', label: 'Expected Goals', value: 0.21, low: 0.05, high: 0.48 },
+      { metric_id: 'expected_assists', label: 'Expected Assists', value: 0.11, low: null, high: null },
+    ],
+    plays: [{ gameweek: 3, probability: 0.934 }, { gameweek: 4, probability: 0.997 }, { gameweek: 5, probability: 0.004 }],
+    notices: [{ code: 'forecast_ranges', message: 'Each range is calibrated to hold about 8 in 10 outcomes.' }],
     ...over,
   }
 }

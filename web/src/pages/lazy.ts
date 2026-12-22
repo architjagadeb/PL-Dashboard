@@ -7,11 +7,13 @@ export const Players = lazyPage(() => import('@/pages/Players').then((m) => m.Pl
 export const PlayerLayout = lazyPage(() => import('@/pages/player/PlayerLayout').then((m) => m.PlayerLayout))
 export const SeasonStats = lazyPage(() => import('@/pages/player/SeasonStats').then((m) => m.SeasonStats))
 export const SimilarPlayers = lazyPage(() => import('@/pages/player/SimilarPlayers').then((m) => m.SimilarPlayers))
+export const Percentiles = lazyPage(() => import('@/pages/player/Percentiles').then((m) => m.Percentiles))
+export const Forecast = lazyPage(() => import('@/pages/player/Forecast').then((m) => m.Forecast))
 export const Compare = lazyPage(() => import('@/pages/Compare').then((m) => m.Compare))
 export const Shortlist = lazyPage(() => import('@/pages/Shortlist').then((m) => m.Shortlist))
 export const NotFound = lazyPage(() => import('@/pages/NotFound').then((m) => m.NotFound))
 
-const PAGES = [Home, Players, PlayerLayout, SeasonStats, SimilarPlayers, Compare, Shortlist, NotFound]
+const PAGES = [Home, Players, PlayerLayout, SeasonStats, SimilarPlayers, Percentiles, Forecast, Compare, Shortlist, NotFound]
 
 /** Loads every page's code (tests, and the browser once it is idle). */
 export function preloadPages() {

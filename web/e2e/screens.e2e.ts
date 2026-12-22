@@ -3,7 +3,7 @@ import { test } from '@playwright/test'
 // Full-page screenshots of each route at desktop width and as a phone (390px, touch). Needs
 // SCREENS_BASE (a dev server on the synthetic database, never the real one: BR-11) and
 // SCREENS_OUT (a folder outside the repo); ROUTES limits the run, as comma-separated paths.
-const ROUTES = (process.env.ROUTES ?? '/,/players,/players/9,/players/9/similar,/compare?ids=9,111,/shortlist')
+const ROUTES = (process.env.ROUTES ?? '/,/players,/players/9,/players/9/percentiles,/players/9/forecast,/players/9/similar,/compare?ids=9,111,/shortlist')
   .split(/,(?=\/)/)
 const SIZES = [
   { name: '1440', viewport: { width: 1440, height: 900 }, touch: false },

@@ -14,6 +14,11 @@ export const usePlayer = (id: string) => useQuery({ queryKey: ['player', id], qu
 export const useSimilar = (id: string, limit?: number) =>
   useQuery({ queryKey: ['similar', id, limit], queryFn: () => api.similar(id, limit) })
 
+export const usePercentiles = (id: string) =>
+  useQuery({ queryKey: ['percentiles', id], queryFn: () => api.percentiles(id) })
+
+export const useForecast = (id: string) => useQuery({ queryKey: ['forecast', id], queryFn: () => api.forecast(id) })
+
 export const useComparison = (ids: string[]) =>
   useQuery({ queryKey: ['comparison', ids], queryFn: () => api.compare(ids), enabled: ids.length >= 2 })
 

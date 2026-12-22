@@ -21,6 +21,17 @@ export function formatNumber(value: number, decimals?: number): string {
   return format.format(value)
 }
 
+/**
+ * A probability as a whole percent, never a flat 0% or 100% for something uncertain. An exact 0 is
+ * certain: the club has no fixture that gameweek.
+ */
+export function formatChance(probability: number): string {
+  if (probability === 0) return '0%'
+  if (probability < 0.01) return 'Under 1%'
+  if (probability > 0.99) return 'Over 99%'
+  return `${Math.round(probability * 100)}%`
+}
+
 /** Unit suffixes worth showing. "count" and the FPL indices need none: the statistic's label names them. */
 const UNIT_SUFFIX: Record<string, string> = { minutes: 'min', 'FPL points': 'pts' }
 

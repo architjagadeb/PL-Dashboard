@@ -164,10 +164,15 @@ describe('player profile as cards', () => {
   })
 
   it('puts the API notices in one callout under the header', async () => {
-    fakeApi([player], { 7: makeProfile(player) })
+    fakeApi([player], { 7: makeProfile(player, { notices: [
+      { code: 'low_minutes', message: 'Per-90 values are based on 300 minutes.' },
+      { code: 'percentiles_not_available', message: 'Position-relative percentiles are not available yet.' },
+    ] }) })
     renderApp('/players/7')
     const notes = await screen.findByRole('region', { name: /notes on this data/i })
-    expect(notes).toHaveTextContent('Position-relative percentiles are not available yet.')
+    expect(notes).toHaveTextContent('Per-90 values are based on 300 minutes.')
+    // Percentiles have their own tab, so the old notice is left out.
+    expect(notes).not.toHaveTextContent('percentiles are not available')
     expect(notes.className).toContain('rounded-lg')
   })
 })

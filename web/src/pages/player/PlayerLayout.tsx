@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { Link, NavLink, Outlet, useParams } from 'react-router'
+import { type ReactNode, useEffect, useRef } from 'react'
+import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { Bookmark, BookmarkCheck, Check, ChevronLeft, Plus } from 'lucide-react'
 import { usePlayer } from '@/api/hooks'
 import type { PlayerSummary, ProfileResponse } from '@/api/types'
@@ -47,16 +47,28 @@ export function PlayerLayout() {
 }
 
 /**
- * Sticky under the navbar: the two sections (statistics, similar players) as URL tabs on the left,
- * the two actions on the right. The Similar players tab is the bar's "Similar players" action.
+ * Sticky under the navbar: the sections as URL tabs on the left, the two actions on the right. On
+ * narrow screens the tabs scroll sideways, and the open one is brought into view. The Similar players tab is the bar's "Similar players" action.
  */
 function ActionBar({ id, player }: { id: string; player: PlayerSummary }) {
+  const base = `/players/${encodeURIComponent(id)}`
+  const nav = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const open = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (nav.current && open) {
+      nav.current.scrollLeft += open.getBoundingClientRect().left - nav.current.getBoundingClientRect().left - 24
+    }
+  }, [pathname])
+
   return (
     <div className="sticky top-16 z-30 flex items-center justify-between gap-3 border-b bg-background">
-      <nav aria-label="Player sections" className="min-w-0">
+      <nav ref={nav} aria-label="Player sections" className="-mb-px min-w-0 overflow-x-auto [scrollbar-width:none]">
         <ul className="flex gap-6 max-[30rem]:gap-4">
-          <li><Tab to={`/players/${encodeURIComponent(id)}`} end>Season statistics</Tab></li>
-          <li><Tab to={`/players/${encodeURIComponent(id)}/similar`}>Similar players</Tab></li>
+          <li><Tab to={base} end>Season statistics</Tab></li>
+          <li><Tab to={`${base}/percentiles`}>Percentiles</Tab></li>
+          <li><Tab to={`${base}/forecast`}>Forecast</Tab></li>
+          <li><Tab to={`${base}/similar`}>Similar players</Tab></li>
         </ul>
       </nav>
       <ProfileActions player={player} />
@@ -70,7 +82,7 @@ function Tab({ to, end, children }: { to: string; end?: boolean; children: React
       to={to}
       end={end}
       className={({ isActive }) => cn(
-        '-mb-px flex h-14 items-center border-b-2 text-sm whitespace-nowrap transition-colors duration-120 motion-reduce:transition-none',
+        'flex h-14 items-center border-b-2 text-sm whitespace-nowrap -outline-offset-2 transition-colors duration-120 motion-reduce:transition-none',
         isActive ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
       )}
     >
