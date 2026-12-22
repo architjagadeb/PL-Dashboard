@@ -138,13 +138,25 @@ try {
 
   const apiPort = await freePort()
   const webPort = await freePort()
+  const accountPort = await freePort()
   log(`starting the API on ${apiPort} (synthetic database) and the dev server on ${webPort}`)
   start('API', 'uv', ['run', 'python', '-m', 'backend.api', '--port', String(apiPort), '--database', DB], { cwd: ROOT })
   start('Dev server', 'npx', ['vite', '--port', String(webPort), '--strictPort', '--bypass-lock'], {
     cwd: WEB, env: { ...process.env, API_PORT: String(apiPort) },
   })
+  // The same site with accounts on. The address belongs to nobody: the specs answer for it.
+  start('Dev server with accounts', 'npx', ['vite', '--port', String(accountPort), '--strictPort', '--bypass-lock'], {
+    cwd: WEB,
+    env: {
+      ...process.env, API_PORT: String(apiPort), VITE_SUPABASE_URL: 'https://synthetic.invalid', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_synthetic',
+      VITE_SIGN_IN_METHODS: 'google,x,email,password', VITE_CONTACT: 'hello@example.com', VITE_TURNSTILE_KEY: '',
+    },
+  })
   const base = `http://localhost:${webPort}`
+  const accountBase = `http://localhost:${accountPort}`
   await waitFor(`${base}/api/v1/reference`, 'The API, through the dev server')
+
+  await waitFor(accountBase, 'The dev server with accounts')
 
   // An open similar-players row for the axe scan: the second result for PLAYER.
   const similar = await (await waitFor(`${base}/api/v1/players/${PLAYER}/similar`, 'The similar-players endpoint')).json()
@@ -154,7 +166,7 @@ try {
   log(`running Playwright; screenshots and reports go to ${OUT}`)
   const code = await run('npx', ['playwright', 'test', ...playwrightArgs], {
     cwd: WEB,
-    env: { ...process.env, SCREENS_BASE: base, SCREENS_OUT: OUT, PLAYER, OPEN: open },
+    env: { ...process.env, SCREENS_BASE: base, ACCOUNT_BASE: accountBase, SCREENS_OUT: OUT, PLAYER, OPEN: open },
   })
   log(code === 0 ? 'all checks passed' : `Playwright exited with ${code}`)
   stop(code)

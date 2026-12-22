@@ -16,7 +16,7 @@ import { groupStats, NOT_PER_90, PER_90_DECIMALS, totalDecimals } from '@/lib/st
 import { useDocumentTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
 import { FAN_METRICS } from '@/lib/fan'
-import { mode, useMode } from '@/state/mode'
+import { useChooseMode, useMode } from '@/state/mode'
 import { AddPlayer } from '@/pages/compare/AddPlayer'
 import { COMPARE_MAX, COMPARE_MIN, compareHref, compareSelection, parseCompareIds, useCompareSelection } from '@/state/compare'
 
@@ -152,6 +152,7 @@ function Result({ data: all, view, onAdd, onRemove }: {
   onRemove: (id: string) => void
 }) {
   const fan = useMode() === 'fan'
+  const chooseMode = useChooseMode()
   // Fan mode compares on the main statistics only, and leaves out rows where nobody has any.
   const data = fan
     ? { ...all, metrics: all.metrics.filter((m) => FAN_METRICS.has(m.metric_id) && m.values.some((v) => v.total.value !== 0)) }
@@ -217,7 +218,7 @@ function Result({ data: all, view, onAdd, onRemove }: {
           ))}
         </table>
       </div>
-      {fan && <Button variant="link" className="px-0" onClick={() => mode.set('scout')}>Compare every statistic in scout mode</Button>}
+      {fan && <Button variant="link" className="px-0" onClick={() => chooseMode('scout')}>Compare every statistic in scout mode</Button>}
     </div>
   )
 }

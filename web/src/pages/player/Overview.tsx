@@ -8,7 +8,7 @@ import { plainSummary } from '@/lib/summary'
 import { useProfile } from '@/pages/player/context'
 import { PlayerCard } from '@/pages/player/PlayerCard'
 import { SeasonStats } from '@/pages/player/SeasonStats'
-import { mode, useMode } from '@/state/mode'
+import { useChooseMode, useMode } from '@/state/mode'
 
 /** A player's first tab: every statistic for a scout, the season in short for a fan. */
 export function PlayerIndex() {
@@ -17,6 +17,7 @@ export function PlayerIndex() {
 
 function Overview() {
   const profile = useProfile()
+  const chooseMode = useChooseMode()
   const { player } = profile
   // A bonus here, not the page: without percentiles the summary and card simply say less.
   const percentiles = usePercentiles(player.player_id).data
@@ -48,7 +49,7 @@ function Overview() {
               </div>
             ))}
           </dl>
-          <Button variant="link" className="mt-3 px-0" onClick={() => mode.set('scout')}>See every statistic in scout mode</Button>
+          <Button variant="link" className="mt-3 px-0" onClick={() => chooseMode('scout')}>See every statistic in scout mode</Button>
         </section>
       </div>
       <PlayerCard profile={profile} percentiles={percentiles} />

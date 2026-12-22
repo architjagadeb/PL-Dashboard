@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/format'
 import { useDocumentTitle } from '@/lib/title'
 import { COMPARE_MAX, COMPARE_MIN, compareHref } from '@/state/compare'
+import { useAccount } from '@/state/account'
 import { type ShortlistEntry, shortlist, useShortlist } from '@/state/shortlist'
 
 const UNDO_MS = 8000
@@ -24,6 +25,7 @@ interface Removed {
 export function Shortlist() {
   useDocumentTitle('Shortlist')
   const entries = useShortlist()
+  const signedIn = useAccount().status === 'in'
   const ids = entries.map((e) => e.player_id)
   const lookup = useLookup(ids)
   const navigate = useNavigate()
@@ -61,7 +63,7 @@ export function Shortlist() {
         <div>
           <h1 className="text-title">Shortlist</h1>
           <p className="mt-2 text-ink-2">
-            {entries.length === 1 ? '1 saved player' : `${entries.length} saved players`}, kept in this browser only.
+            {entries.length === 1 ? '1 saved player' : `${entries.length} saved players`}, {signedIn ? 'saved to your account' : 'kept in this browser only'}.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

@@ -160,7 +160,7 @@ export function CommandSearch() {
         <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden border border-input bg-popover text-popover-foreground max-[60rem]:fixed max-[60rem]:inset-x-4 max-[60rem]:top-16">
           {enabled && results.isError && (
             <div role="alert" className="flex min-h-12 items-center justify-between gap-3 border-b px-4 py-2 text-sm text-muted-foreground">
-              <span>Search unavailable: the local API could not be reached</span>
+              <span>Search unavailable: the data could not be reached</span>
               <button
                 type="button"
                 onPointerDown={(e) => e.preventDefault()}

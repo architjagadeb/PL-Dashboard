@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { Dialog } from 'radix-ui'
 import gsap from 'gsap'
-import { Menu, X } from 'lucide-react'
+import { AlertTriangle, CircleUser, Menu, X } from 'lucide-react'
 import { CommandSearch } from '@/components/layout/CommandSearch'
 import { ModeSwitch } from '@/components/layout/ModeSwitch'
 import { DataLine } from '@/components/layout/DataLine'
@@ -11,8 +11,11 @@ import { formatDate } from '@/lib/format'
 import { CompareTray } from '@/components/scout/CompareTray'
 import { Button } from '@/components/ui/button'
 import { motionAllowed } from '@/lib/motion'
+import { useAccount } from '@/state/account'
 import { type Mode, useMode } from '@/state/mode'
 import { useShortlist } from '@/state/shortlist'
+import { dismissShortlistProblem, useShortlistProblem } from '@/state/shortlist-sync'
+import { accountsOn, signInHref } from '@/lib/accounts'
 import { cn } from '@/lib/utils'
 
 const NAV: { to: string; label: string; only?: Mode }[] = [
@@ -34,10 +37,22 @@ const FOOTER_NAV = [
   { to: '/shortlist', label: 'Your shortlist' },
 ]
 
+const LEGAL_NAV = [{ to: '/privacy', label: 'Privacy' }, { to: '/terms', label: 'Terms' }]
+
 /** The sections of the current mode. */
 function useNav() {
   const current = useMode()
   return { current, items: NAV.filter((n) => !n.only || n.only === current) }
+}
+
+/** Sign in, or the account; nothing where the site has no accounts. */
+function useAccountLink() {
+  const { status } = useAccount()
+  const { pathname, search } = useLocation()
+  if (status === 'off') return null
+  return status === 'out'
+    ? { to: pathname === '/sign-in' ? pathname + search : signInHref(pathname + search), label: 'Sign in' }
+    : { to: '/account', label: 'Account' }
 }
 
 const shortlistLabel = (saved: number) => (saved > 0 ? `Shortlist, ${saved} saved` : undefined)
@@ -94,8 +109,10 @@ export function AppShell() {
               <CommandSearch />
             </div>
             <DataLine className="max-[60rem]:hidden" />
+            <AccountLink />
           </div>
-          <SheetMenu saved={saved} />
+          {/* Choosing scout while signed out moves to the sign-in page: the new key closes the menu over it. */}
+          <SheetMenu key={pathname === '/sign-in' ? 'sign-in' : 'site'} saved={saved} />
         </div>
       </header>
       <main
@@ -109,8 +126,34 @@ export function AppShell() {
       >
         <Outlet />
       </main>
+      <ShortlistProblem />
       {!pathname.startsWith('/compare') && <CompareTray />}
       <SiteFooter />
+    </div>
+  )
+}
+
+function AccountLink() {
+  const link = useAccountLink()
+  if (!link) return null
+  return (
+    <Button asChild variant="ghost" size="icon" className="max-[60rem]:hidden">
+      <Link to={link.to} aria-label={link.label} title={link.label}><CircleUser aria-hidden className="size-5" /></Link>
+    </Button>
+  )
+}
+
+/** A save the account refused, said wherever the user is. */
+function ShortlistProblem() {
+  const problem = useShortlistProblem()
+  if (!problem) return null
+  return (
+    <div role="alert" className="sticky bottom-0 z-30 border-t-2 border-foreground bg-background">
+      <div className="mx-auto flex max-w-7xl items-center gap-3 px-8 py-3 max-[60rem]:px-6">
+        <AlertTriangle aria-hidden className="size-5 shrink-0" />
+        <p className="flex-1">{problem}</p>
+        <Button variant="ghost" size="sm" onClick={dismissShortlistProblem}>Close</Button>
+      </div>
     </div>
   )
 }
@@ -124,7 +167,7 @@ function SiteFooter() {
       <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] gap-x-8 gap-y-4 px-8 py-10 text-sm max-[60rem]:grid-cols-1 max-[60rem]:px-6">
         <div className="space-y-1 text-muted-foreground">
           <p>An unofficial fan project, not connected to the Premier League or its clubs. Data: Fantasy Premier League.</p>
-          <p>Leaderboards rank one statistic at a time, never overall quality. Your shortlist stays in your browser.</p>
+          <p>Leaderboards rank one statistic at a time, never overall quality. {accountsOn() ? 'Shortlists are saved to your account.' : 'Your shortlist stays in your browser.'}</p>
           {data && (
             <p className="tabular-nums">
               {gw ? `Gameweek ${gw} data` : 'Data'}, updated {formatDate(data.meta.data_as_of)}
@@ -133,7 +176,7 @@ function SiteFooter() {
         </div>
         <nav aria-label="Footer" className="row-span-3 max-[60rem]:row-span-1 max-[60rem]:-ml-3">
           <ul className="flex flex-wrap gap-x-1">
-            {FOOTER_NAV.map((item) => (
+            {[...FOOTER_NAV, ...(accountsOn() ? LEGAL_NAV : [])].map((item) => (
               <li key={item.to}>
                 <Link to={item.to} className="flex h-11 items-center px-3 whitespace-nowrap text-ink-2 hover:text-foreground">
                   {item.label}
@@ -230,6 +273,7 @@ function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
 function SheetMenu({ saved }: { saved: number }) {
   const [open, setOpen] = useState(false)
   const { items } = useNav()
+  const accountLink = useAccountLink()
   const panelRef = useRef<HTMLDivElement>(null)
 
   function onOpenAutoFocus() {
@@ -282,6 +326,11 @@ function SheetMenu({ saved }: { saved: number }) {
             </ul>
           </nav>
           <div className="mt-auto flex flex-col items-start gap-4">
+            {accountLink && (
+              <Button asChild variant="outline">
+                <Link to={accountLink.to} onClick={() => setOpen(false)}><CircleUser aria-hidden />{accountLink.label}</Link>
+              </Button>
+            )}
             <ModeSwitch />
             <DataLine />
           </div>

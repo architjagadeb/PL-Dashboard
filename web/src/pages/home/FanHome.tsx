@@ -7,10 +7,12 @@ import { LeaderBoards } from '@/pages/home/LeaderBoards'
 import { CONTAINER } from '@/pages/home/layout'
 import { StarNames, StarSearch } from '@/pages/next/StarPicks'
 import { compareHref } from '@/state/compare'
-import { mode } from '@/state/mode'
+import { accountsOn } from '@/lib/accounts'
+import { useChooseMode } from '@/state/mode'
 
 /** Home in fan mode: the finder first, then arguments to settle, then who is leading. */
 export function FanHome() {
+  const chooseMode = useChooseMode()
   return (
     <>
       <section aria-labelledby="home-title" className={CONTAINER}>
@@ -36,8 +38,10 @@ export function FanHome() {
         <LeaderBoards />
         <section aria-labelledby="scout-title" className={CONTAINER}>
           <h2 id="scout-title" className="text-title">Want every number?</h2>
-          <p className="mt-3 text-lg text-ink-2">Scout mode adds filters, percentiles, forecasts and a shortlist.</p>
-          <Button variant="outline" className="mt-6" onClick={() => { mode.set('scout'); window.scrollTo(0, 0) }}>Switch to scout mode</Button>
+          <p className="mt-3 text-lg text-ink-2">
+            Scout mode adds filters, percentiles, forecasts and a shortlist.{accountsOn() && ' It needs a free account.'}
+          </p>
+          <Button variant="outline" className="mt-6" onClick={() => { chooseMode('scout'); window.scrollTo(0, 0) }}>Switch to scout mode</Button>
         </section>
       </div>
     </>

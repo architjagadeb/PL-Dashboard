@@ -52,7 +52,7 @@ export function AddPlayer({ exclude, onAdd, primary = false, label = 'Add player
             {!enabled ? (
               <p className="p-2 text-sm text-muted-foreground">Type a name to search.</p>
             ) : results.isError ? (
-              <p className="p-2 text-sm text-ink-2">Search failed: the local API could not be reached.</p>
+              <p className="p-2 text-sm text-ink-2">Search failed: the data could not be reached.</p>
             ) : results.isPending || results.isPlaceholderData ? (
               <p className="p-2 text-sm text-muted-foreground">Searching</p>
             ) : items.length === 0 ? (

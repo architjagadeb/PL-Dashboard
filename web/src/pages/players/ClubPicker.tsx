@@ -36,7 +36,7 @@ export function ClubPicker({ clubs, selected, onChange, disabled, unavailable }:
           className="z-50 w-72 border border-input bg-popover p-2 text-popover-foreground motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out"
         >
           {unavailable ? (
-            <p className="p-2 text-sm text-ink-2">Clubs could not be loaded from the local API.</p>
+            <p className="p-2 text-sm text-ink-2">Clubs could not be loaded.</p>
           ) : (
             <>
               <label className="block">

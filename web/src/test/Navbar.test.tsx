@@ -127,7 +127,7 @@ describe('navbar', () => {
       down && String(input).includes('/players?') ? Promise.reject(new TypeError('Failed to fetch')) : serve(input, init))
     renderApp('/')
     await userEvent.type(screen.getByRole('combobox', { name: 'Search players' }), 'Player 01')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Search unavailable: the local API could not be reached')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Search unavailable: the data could not be reached')
     down = false
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('option', { name: /Player 010/ })).toBeInTheDocument()

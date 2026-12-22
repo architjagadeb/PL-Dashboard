@@ -2,6 +2,7 @@ import type {
   ComparisonResponse, DirectoryQuery, DirectoryResponse, ForecastResponse, GameweeksResponse, LeadersQuery, LeadersResponse, LookupResponse, NextResponse, PercentilesResponse, Problem,
   Position, ProfileResponse, ReferenceResponse, SimilarOptions, SimilarResponse, TypesResponse,
 } from './types'
+import { account } from '@/state/account'
 
 /** An API error with its problem details, or a network failure (status 0). */
 export class ApiError extends Error {
@@ -29,7 +30,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     response = await fetch(BASE + path, { headers: { Accept: 'application/json' }, ...init })
   } catch (error) {
     if (init?.signal?.aborted) throw error // a superseded request, dropped on purpose
-    throw new ApiError(0, null, 'The local API could not be reached. Is it running?')
+    throw new ApiError(0, null, 'The data could not be reached.')
   }
   if (!response.ok) {
     let problem: Problem | null = null
@@ -41,6 +42,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(response.status, problem, problem?.detail ?? `Request failed (${response.status})`)
   }
   return (await response.json()) as T
+}
+
+/** Scout data (map, trends, forecast): sent with the user's token where the site has accounts. */
+async function locked<T>(path: string): Promise<T> {
+  let token: string | null
+  try {
+    token = await account.token()
+  } catch {
+    throw new ApiError(0, null, 'Your sign-in could not be checked.')
+  }
+  return request<T>(path, token ? { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } } : undefined)
 }
 
 export function directoryParams(query: DirectoryQuery): URLSearchParams {
@@ -102,9 +114,9 @@ export const api = {
   next: (id: string, ageMax: number) => request<NextResponse>(`/players/${encodeURIComponent(id)}/next?age_max=${ageMax}`),
   similarOptions: () => request<SimilarOptions>('/similar/options'),
   percentiles: (id: string) => request<PercentilesResponse>(`/players/${encodeURIComponent(id)}/percentiles`),
-  forecast: (id: string) => request<ForecastResponse>(`/players/${encodeURIComponent(id)}/forecast`),
-  gameweeks: (id: string) => request<GameweeksResponse>(`/players/${encodeURIComponent(id)}/gameweeks`),
-  types: (position: Position) => request<TypesResponse>(`/types?position=${position}`),
+  forecast: (id: string) => locked<ForecastResponse>(`/players/${encodeURIComponent(id)}/forecast`),
+  gameweeks: (id: string) => locked<GameweeksResponse>(`/players/${encodeURIComponent(id)}/gameweeks`),
+  types: (position: Position) => locked<TypesResponse>(`/types?position=${position}`),
   compare: (playerIds: string[], metricIds?: string[]) =>
     request<ComparisonResponse>('/comparison', {
       method: 'POST',

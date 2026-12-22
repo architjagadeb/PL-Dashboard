@@ -12,7 +12,7 @@ export function DataLine({ className }: { className?: string }) {
   let text = ''
   let short: ReactNode = null
   if (isError) {
-    text = 'Data status unavailable: the local API could not be reached.'
+    text = 'Data status unavailable: the data could not be reached.'
     short = <span className="text-destructive">API offline</span>
   } else if (!isPending && data) {
     const { latest_final_gameweek: gw, data_as_of: asOf } = data.meta
