@@ -92,6 +92,7 @@ def adapt(run: ArchivedRun, availability: Availability) -> tuple[CanonicalBatch,
         players.append(Player(
             str(e.id), str(e.code), e.first_name, e.second_name, e.web_name, e.birth_date, str(e.team),
             positions[e.element_type], e.status, e.status == UNAVAILABLE_STATUS,
+            e.now_cost, None if e.selected_by_percent is None else float(e.selected_by_percent),
         ))
 
     fixture_rows = []

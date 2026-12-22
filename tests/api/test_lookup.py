@@ -32,7 +32,7 @@ def test_returns_players_in_request_order_with_summaries(client):
     assert [p["display_name"] for p in body["found"]] == ["Two", "One"]
     assert body["not_found"] == []
     directory = {p["player_id"]: p for p in client.get("/api/v1/players", params={"limit": 200}).json()["items"]}
-    assert body["found"][0] == directory[a]                       # the same summary as the directory
+    assert body["found"][0] == {k: v for k, v in directory[a].items() if k not in ("market", "stats")}                       # the same summary as the directory
 
 
 def test_unknown_ids_are_listed_not_an_error(client):

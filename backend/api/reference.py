@@ -7,6 +7,7 @@ club_id, name and short name; no provider codes or other provider fields.
 
 from __future__ import annotations
 
+from backend.api import metrics as metric_view
 from backend.api.directory import fold
 from backend.similarity.read_model import ReadModel
 
@@ -16,6 +17,10 @@ POSITIONS = [
     {"code": "MID", "label": "Midfielder"},
     {"code": "FWD", "label": "Forward"},
 ]
+
+
+def metrics(model: ReadModel) -> list[dict]:
+    return metric_view.options(model)
 
 
 def clubs(model: ReadModel) -> list[dict]:

@@ -95,7 +95,7 @@ def test_percentiles_are_unavailable_not_invented(client, ids):
 
 # --- descriptive, not evaluative ---------------------------------------------------------------
 
-def test_response_is_descriptive_with_no_winner_rating_or_score(client, ids):
+def test_no_overall_rating_or_score(client, ids):
     body = post(client, [ids["One"], ids["Five"], ids["Six"]]).json()
     assert not keys(body) & EVALUATIVE
     assert set(body) == {"meta", "players", "period", "metrics", "comparability", "notices"}

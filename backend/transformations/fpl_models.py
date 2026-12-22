@@ -33,6 +33,8 @@ class Element(_Stats):
     element_type: int
     birth_date: str | None
     status: str
+    now_cost: int | None = None                     # tenths of a million
+    selected_by_percent: DecimalText | None = None
 
 
 class Team(_Strict):

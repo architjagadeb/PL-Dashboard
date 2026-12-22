@@ -170,9 +170,8 @@ def test_invalid_parameters_are_problem_details(client, params, field):
     assert {(e["location"], e["field"]) for e in j["errors"]} == {("query", field)}
 
 
-def test_out_of_scope_parameters_are_not_applied(client):
-    # age/minutes filters and sorting are not part of this step; unknown parameters are ignored, not guessed
-    assert names(client.get(URL, params={"sort": "minutes", "age_min": 99})) == names(client.get(URL))
+def test_unknown_parameters_are_ignored_not_guessed(client):
+    assert names(client.get(URL, params={"height_min": 99})) == names(client.get(URL))
 
 
 def test_unknown_path_is_problem_not_found(client):

@@ -316,6 +316,7 @@ CREATE TABLE player_season (
 ) STRICT;
 ```
 
+- **Price and ownership (migration 0004, 2026-12-22):** two nullable columns are added after the ones above: `price_tenths` (`INTEGER`, 0 or more, tenths of a million pounds) and `selected_by_percent` (`REAL`, 0 to 100). They hold the values of the last run that wrote the row, for display and filtering only. No model reads them.
 - **`availability` (reconciled with API_DESIGN 4.3):**
   - Allowed values are the approved provider-neutral states, which today is only `unavailable_to_league` (DATA_SOURCE_ANALYSIS 14.1), or NULL.
   - **NULL means "no approved provider-neutral state applies". It does not mean available.** The API passes NULL through as `null` with the same meaning; nothing in C4 or C8 converts NULL to "available".
@@ -811,7 +812,8 @@ These were run on a **file database in WAL mode, with separate connections** for
 | 0.1 | 2026-12-17 | First draft, applying R-1 to R-14 |
 | 0.2 | 2026-12-17 | Review revisions: date and time checks use `IS`, so NULL-returning conversions are rejected (defect in v0.1); availability semantics reconciled with API_DESIGN, plus an inactive-status check (5.3); season granularity rule and owner, with triggers (7.3); C3 venue validation contract (8.1); dataset versions and re-ingestion (9.1); seed boundaries marked provisional (10); transaction tests TX-1 to TX-8 (11) |
 | 0.2.1 | 2026-12-17 | Section 10: availability seed adopted as provisional (migration 0003); OQ-07 still open |
+| 0.2.2 | 2026-12-22 | `player_season`: price and ownership (migration 0004) |
 
 ---
 
-**End of RELATIONAL_SCHEMA v0.2.1**
+**End of RELATIONAL_SCHEMA v0.2.2**

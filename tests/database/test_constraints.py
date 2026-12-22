@@ -35,7 +35,7 @@ def populated(conn):
     c.execute("INSERT INTO player (first_name, last_name, display_name, birth_date, created_by_run, last_updated_by_run)"
               " VALUES ('C', 'D', 'CD', NULL, 1, 1)")
     c.execute("INSERT INTO player_provider_mapping VALUES ('FPL', '2026/27', '5', 1, '100', 1)")
-    c.execute("INSERT INTO player_season VALUES (1, '2026/27', 1, 'DEF', 'active', NULL, 'a', 1, 1)")
+    c.execute("INSERT INTO player_season VALUES (1, '2026/27', 1, 'DEF', 'active', NULL, 'a', 1, 1, NULL, NULL)")
     c.execute("INSERT INTO fixture (season_id, gameweek_number, kickoff_utc, home_club_id, away_club_id, home_score,"
               " away_score, created_by_run, last_updated_by_run) VALUES ('2026/27', 15, ?, 1, 2, 2, 1, 1, 1)", (T,))
     c.execute("INSERT INTO fixture (season_id, gameweek_number, kickoff_utc, home_club_id, away_club_id,"
@@ -107,11 +107,13 @@ INVALID = [
     ("player mapped twice in a season", "INSERT INTO player_provider_mapping VALUES ('FPL', '2026/27', '7', 1, '101', 1)", UNIQUE),
     ("FPL player mapping needs code", "INSERT INTO player_provider_mapping VALUES ('FPL', '2026/27', '8', 2, NULL, 1)", CHECK),
     # player seasons (C-1, availability)
-    ("player season duplicate", "INSERT INTO player_season VALUES (1, '2026/27', 1, 'DEF', 'active', NULL, 'a', 1, 1)", UNIQUE),
-    ("player season club not in season", "INSERT INTO player_season VALUES (2, '2026/27', 3, 'DEF', 'active', NULL, 'a', 1, 1)", FK),
-    ("player season in season-granularity season", "INSERT INTO player_season VALUES (2, '2025/26', 3, 'DEF', 'active', NULL, 'a', 1, 1)", "requires a match-granularity season"),
-    ("availability unknown value", "INSERT INTO player_season VALUES (2, '2026/27', 1, 'DEF', 'inactive', 'injured', 'i', 1, 1)", CHECK),
-    ("unavailable but active", "INSERT INTO player_season VALUES (2, '2026/27', 1, 'DEF', 'active', 'unavailable_to_league', 'u', 1, 1)", CHECK),
+    ("player season duplicate", "INSERT INTO player_season VALUES (1, '2026/27', 1, 'DEF', 'active', NULL, 'a', 1, 1, NULL, NULL)", UNIQUE),
+    ("player season club not in season", "INSERT INTO player_season VALUES (2, '2026/27', 3, 'DEF', 'active', NULL, 'a', 1, 1, NULL, NULL)", FK),
+    ("player season in season-granularity season", "INSERT INTO player_season VALUES (2, '2025/26', 3, 'DEF', 'active', NULL, 'a', 1, 1, NULL, NULL)", "requires a match-granularity season"),
+    ("availability unknown value", "INSERT INTO player_season VALUES (2, '2026/27', 1, 'DEF', 'inactive', 'injured', 'i', 1, 1, NULL, NULL)", CHECK),
+    ("negative price", "INSERT INTO player_season VALUES (2, '2026/27', 1, 'DEF', 'active', NULL, 'a', 1, 1, -1, NULL)", CHECK),
+    ("ownership over 100%", "INSERT INTO player_season VALUES (2, '2026/27', 1, 'DEF', 'active', NULL, 'a', 1, 1, 50, 100.1)", CHECK),
+    ("unavailable but active", "INSERT INTO player_season VALUES (2, '2026/27', 1, 'DEF', 'active', 'unavailable_to_league', 'u', 1, 1, NULL, NULL)", CHECK),
     ("position code", "INSERT INTO position VALUES ('ST', 'Striker', 5)", CHECK),
     # lifecycle (C-11)
     ("lifecycle same status", "INSERT INTO lifecycle_transition (player_id, season_id, from_status, to_status, cause, run_id) VALUES (1, '2026/27', 'active', 'active', 'returned', 1)", CHECK),

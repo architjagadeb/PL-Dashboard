@@ -43,8 +43,10 @@ def test_profile_matches_the_schema_and_the_directory_summary(client):
     assert r.status_code == 200
     body = r.json()
     ProfileResponse.model_validate(body)                                     # full response schema
-    assert set(body) == {"meta", "player", "period", "appearances", "season_stats", "percentiles", "notices"}
+    assert set(body) == {"meta", "player", "period", "appearances", "season_stats", "percentiles", "market",
+                         "notices"}
     listed = next(i for i in client.get(URL, params={"q": "one"}).json()["items"] if i["player_id"] == pid)
+    assert body["market"] == listed.pop("market") and listed.pop("stats") == []
     assert body["player"] == listed                                          # same PlayerSummary as the directory
     assert body["meta"]["dataset_version"] == "1"
     assert body["period"] == {"kind": "current_season", "season": "2026/27", "from_gameweek": 1, "to_gameweek": 2}
@@ -66,9 +68,9 @@ def test_season_totals_per_90_label_and_unit(client):
     assert metric_ids[0] == "minutes" and len(metric_ids) == len(set(metric_ids))      # catalogue order, no repeats
 
 
-def test_low_minutes_and_percentile_notices(client):
+def test_low_minutes_notice(client):
     body = client.get(f"{URL}/{ids(client)['Five']}").json()
-    assert {"low_minutes", "percentiles_not_available"} <= codes(body)
+    assert "low_minutes" in codes(body) and "percentiles_not_available" not in codes(body)
     assert body["percentiles"] == []
 
 

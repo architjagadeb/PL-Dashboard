@@ -3,8 +3,7 @@
 States (API_DESIGN 4.2): a total the provider did not record this season is `not_recorded`; a total that is
 NULL in the store is `missing`; a per-90 value with no minutes (or missing minutes) is `undefined` (AC-028,
 AC-029); minutes have no per-90 value (`undefined`). A recorded zero stays a recorded 0 (AC-033).
-Percentiles are not produced yet: their methodology is not designed (FR-17, P1), so the list is empty and a
-notice says so rather than presenting an unvalidated number.
+Percentiles have their own endpoint (insights.py), so the profile's list is always empty.
 """
 
 from __future__ import annotations
@@ -69,8 +68,6 @@ def notices(model: ReadModel, player_id: int, stats: list[dict]) -> list[dict]:
     if p["lifecycle_status"] == "inactive":
         out.append({"code": "inactive_player", "message": "This player is no longer listed in the league data; the "
                                                           "statistics cover the time they were listed."})
-    out.append({"code": "percentiles_not_available", "message": "Position-relative percentiles are not available "
-                                                                "yet: their method has not been approved."})
     return out
 
 

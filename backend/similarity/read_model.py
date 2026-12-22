@@ -16,7 +16,7 @@ import pandas as pd
 
 from analysis.eda.config import EdaConfig
 from analysis.eda.frames import per90, rate_codes, season_totals
-from analysis.eda.source import read_snapshot
+from analysis.eda.source import Snapshot, read_snapshot
 
 DEFAULT_DATABASE = Path("data/pl_dashboard.sqlite")
 
@@ -35,6 +35,16 @@ class ReadModel:
     totals: pd.DataFrame | None = None      # index player_id: appearances and season totals by statistic_code
     statistics: pd.DataFrame | None = None  # catalogue: statistic_code, label, unit, value_type, sort_order
     not_recorded: frozenset = frozenset()   # statistic codes the provider did not record this season
+    # Added for the directory and leaderboards; not used by similarity.
+    market: pd.DataFrame | None = None      # index player_id: price (millions of pounds), selected_by (percent)
+    snapshot: Snapshot | None = None        # match rows, for totals over the latest gameweeks
+
+    def window_totals(self, gameweeks: int) -> pd.DataFrame:
+        """Totals over the latest ``gameweeks`` final gameweeks, with season_totals' missing-value rules."""
+        last = int(self.dataset["latest_final_gameweek_number"])
+        m = self.snapshot.matches
+        m = m[m["gameweek_number"].between(last - gameweeks + 1, last)]
+        return season_totals(self.snapshot, m)[["appearances", *self.snapshot.stat_codes]]
 
 
 def _read_only(path: Path) -> sqlite3.Connection:
@@ -52,7 +62,8 @@ def _names(path: Path) -> tuple[int, str, pd.DataFrame]:
             raise ReadModelError("the database has no successful ingestion run")
         names = pd.read_sql_query(
             "SELECT ps.player_id, p.display_name AS name, p.first_name, p.last_name, p.birth_date,"
-            " c.short_name AS club, c.club_id, c.name AS club_name"
+            " c.short_name AS club, c.club_id, c.name AS club_name,"
+            " ps.price_tenths / 10.0 AS price, ps.selected_by_percent AS selected_by"
             " FROM player_season AS ps JOIN player AS p ON p.player_id = ps.player_id"
             " JOIN club AS c ON c.club_id = ps.club_id WHERE ps.season_id = ?", conn, params=(row[1],))
         return int(row[0]), row[1], names.set_index("player_id")
@@ -71,9 +82,10 @@ def load(database: Path = DEFAULT_DATABASE) -> ReadModel:
     rates = per90(totals, codes)
     players = (totals[["position_code", "minutes", "lifecycle_status", "availability"]]
                .rename(columns={"position_code": "position"})
-               .join(names, how="left").join(rates, how="left"))
+               .join(names.drop(columns=["price", "selected_by"]), how="left").join(rates, how="left"))
     labels = dict(zip(snapshot.statistics["statistic_code"], snapshot.statistics["label"]))
     a = snapshot.availability
     not_recorded = frozenset(a.loc[(a["season_id"] == season) & (a["is_recorded"] == 0), "statistic_code"])
     return ReadModel(snapshot.dataset, players, labels, totals[["appearances", *snapshot.stat_codes]],
-                     snapshot.statistics.reset_index(drop=True), not_recorded)
+                     snapshot.statistics.reset_index(drop=True), not_recorded,
+                     names[["price", "selected_by"]].astype(float).reindex(players.index), snapshot)

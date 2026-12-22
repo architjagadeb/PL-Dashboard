@@ -11,12 +11,14 @@ from tests.api.test_players import BASE, _digest, db  # noqa: F401  (module-scop
 URL = "/api/v1/reference"
 
 
-def test_minimal_shape_clubs_and_positions_only(db):  # noqa: F811
+def test_shape_clubs_positions_and_metrics(db):  # noqa: F811
     r = TestClient(create_app(db), base_url=BASE).get(URL)
     assert r.status_code == 200
     body = r.json()
     ReferenceResponse.model_validate(body)
-    assert set(body) == {"meta", "clubs", "positions"}
+    assert set(body) == {"meta", "clubs", "positions", "metrics"}
+    assert [m["metric_id"] for m in body["metrics"]][::26] == ["minutes", "goals_minus_expected"]
+    assert not body["metrics"][0]["per_90"] and body["metrics"][1]["per_90"]
     assert all(set(c) == {"club_id", "name", "short_name"} for c in body["clubs"])      # no provider fields
     assert body["positions"] == [{"code": "GKP", "label": "Goalkeeper"}, {"code": "DEF", "label": "Defender"},
                                  {"code": "MID", "label": "Midfielder"}, {"code": "FWD", "label": "Forward"}]

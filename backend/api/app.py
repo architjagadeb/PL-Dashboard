@@ -18,7 +18,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.api import directory, profile
+from backend.api import directory, leaders, profile
+from backend.api import metrics as metric_view
 from backend.api import comparison as comparison_view
 from backend.api import reference as reference_view
 from backend.api import insights as insights_view
@@ -27,7 +28,8 @@ from backend.api.insight_schemas import ForecastResponse, PercentilesResponse, S
 from backend.insights.store import InsightStore, default_dir
 from backend.api.data import DataSource, NoDataset, StoreUnavailable
 from backend.api.schemas import (Abstention, LookupResponse, Club, ComparisonRequest, ComparisonResponse, Confidence, Contribution,
-                                 DirectoryResponse, EmptyReason, Explanation, Meta, Period, PlayerSummary, Pool,
+                                 ColumnValue, DirectoryItem, DirectoryResponse, EmptyReason, Explanation, LeaderItem,
+                                 LeadersResponse, Market, Meta, MetricOption, Period, PlayerSummary, Pool,
                                  ProfileResponse, ReferenceResponse, SimilarResponse, SimilarResult, SimilarityMeta,
                                  StatValue)
 from backend.similarity.read_model import DEFAULT_DATABASE
@@ -79,6 +81,16 @@ def summary(pid, r, as_of: date) -> PlayerSummary:
         position=r["position"], age=StatValue.of(None if np.isnan(age) else int(age)),
         minutes=StatValue.of(r["minutes"]), lifecycle_status=r["lifecycle_status"],
         availability=r["availability"] if isinstance(r["availability"], str) else None)
+
+
+def market(ds, pid) -> Market:
+    m = ds.model.market.loc[pid]
+    return Market(price=StatValue.of(m["price"]), selected_by=StatValue.of(m["selected_by"]))
+
+
+def invalid(field: str, message: str) -> JSONResponse:
+    return problem(422, "validation_error", "Invalid request", "One or more parameters are invalid.",
+                   [{"location": "query", "field": field, "message": message}])
 
 
 def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | None = None,
@@ -140,15 +152,43 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
         include_inactive: bool = False,
         limit: Annotated[int, Q(ge=1, le=LIMIT_MAX)] = LIMIT_DEFAULT,
         offset: Annotated[int, Q(ge=0)] = 0,
-    ) -> DirectoryResponse:
+        sort: Annotated[str, Q(max_length=64, description="name, age, minutes, price, selected_by or a metric_id")] = "name",
+        order: Literal["asc", "desc"] | None = None,
+        basis: Literal["total", "per_90"] = "total",
+        min_minutes: Annotated[int | None, Q(ge=0)] = None,
+        age_min: Annotated[int | None, Q(ge=0, le=99)] = None,
+        age_max: Annotated[int | None, Q(ge=0, le=99)] = None,
+        price_max: Annotated[float | None, Q(ge=0, description="millions of pounds")] = None,
+        column: Annotated[list[Annotated[str, StringConstraints(max_length=64)]],
+                          Q(max_length=4, description="metric_id to include in each item")] = [],  # noqa: B006
+        stat_min: Annotated[list[Annotated[str, StringConstraints(max_length=96)]],
+                            Q(max_length=3, description="metric_id:value, on `basis`")] = [],  # noqa: B006
+    ):
         ds = source.current()
         meta = ds.meta
-        page = directory.search(ds.model.players, directory.Query(
-            q=q, club=tuple(club), position=tuple(position), include_inactive=include_inactive,
-            limit=limit, offset=offset))
+        known = metric_view.known(ds.model)
+        if sort not in directory.PLAIN_SORTS and sort not in known:
+            return invalid("sort", f"Unknown sort: {sort}")
+        columns = list(dict.fromkeys(column))
+        if bad := [c for c in columns if c not in known]:
+            return invalid("column", "Unknown metric_id: " + ", ".join(bad))
+        try:
+            minimums = tuple(directory.parse_minimum(s, known) for s in stat_min)
+        except ValueError as e:
+            return invalid("stat_min", str(e))
         as_of = date.fromisoformat(meta["data_as_of"][:10])
-        items = [summary(pid, r, as_of) for pid, r in page.rows.iterrows()]
-        return DirectoryResponse(meta=Meta(**meta), total=page.total, excluded_missing_count=0, items=items,
+        page = directory.search(ds.model, directory.Query(
+            q=q, club=tuple(club), position=tuple(position), include_inactive=include_inactive,
+            limit=limit, offset=offset, sort=sort, order=order, basis=basis, min_minutes=min_minutes,
+            age_min=age_min, age_max=age_max, price_max=price_max, stat_min=minimums), as_of)
+        shown = {(c, b): metric_view.values(ds.model, c, b) for c in columns for b in ("total", "per_90")}
+        items = [DirectoryItem(**summary(pid, r, as_of).model_dump(), market=market(ds, pid),
+                               stats=[ColumnValue(metric_id=c, total=metric_view.stat(ds.model, c, "total", shown[c, "total"][pid]),
+                                                  per_90=metric_view.stat(ds.model, c, "per_90", shown[c, "per_90"][pid]))
+                                      for c in columns])
+                 for pid, r in page.rows.iterrows()]
+        return DirectoryResponse(meta=Meta(**meta), total=page.total,
+                                 excluded_missing_count=page.excluded_missing, items=items,
                                  empty_reason=EmptyReason(**page.empty_reason) if page.empty_reason else None)
 
     @app.get("/api/v1/players/{player_id}", response_model=ProfileResponse,
@@ -165,7 +205,7 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
             player=summary(pid, ds.model.players.loc[pid], date.fromisoformat(meta["data_as_of"][:10])),
             period=Period(**profile.period(ds.model)),
             appearances=StatValue.of(ds.model.totals.at[pid, "appearances"]),
-            season_stats=stats, percentiles=[], notices=profile.notices(ds.model, pid, stats))
+            season_stats=stats, percentiles=[], market=market(ds, pid), notices=profile.notices(ds.model, pid, stats))
 
     def similar_response(ds, pid: int, settings: SimilaritySettings, limit: int | None) -> SimilarResponse:
         """One Similar Player Search response for ``settings`` (the frozen default, or its V1.1 opt-in copy)."""
@@ -300,7 +340,7 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
             return problem(404, "player_not_found", "Player not found", "Some players were not found.",
                            unknown_ids=unknown)
         order = [pids[i] for i in ids]
-        built = comparison_view.compare(ds.model, order, metric_ids)
+        built = comparison_view.compare(ds.model, order, metric_ids, insight_store.current())
         notices = built["notices"]
         if had_duplicates:
             notices.insert(1, {"code": "duplicates_removed",
@@ -333,6 +373,32 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
     def reference():
         ds = source.current()
         return ReferenceResponse(meta=Meta(**ds.meta), clubs=reference_view.clubs(ds.model),
-                                 positions=reference_view.POSITIONS)
+                                 positions=reference_view.POSITIONS, metrics=reference_view.metrics(ds.model))
+
+    @app.get("/api/v1/leaders", response_model=LeadersResponse)
+    def leaderboard(
+        metric: Annotated[str, Q(max_length=64, description="metric_id")],
+        basis: Literal["total", "per_90"] = "total",
+        order: Literal["asc", "desc"] = "desc",
+        position: Annotated[list[Literal["GKP", "DEF", "MID", "FWD"]], Q()] = [],  # noqa: B006
+        window: Annotated[int | None, Q(ge=1, le=38, description="latest final gameweeks; default the season")] = None,
+        min_minutes: Annotated[int | None, Q(ge=0, description="default depends on basis and window")] = None,
+        limit: Annotated[int, Q(ge=1, le=50)] = 10,
+    ):
+        ds = source.current()
+        option = metric_view.known(ds.model).get(metric)
+        if option is None:
+            return invalid("metric", f"Unknown metric_id: {metric}")
+        if basis == "per_90" and not option["per_90"]:
+            return invalid("basis", f"{option['label']} has no per-90 value")
+        board = leaders.board(ds.model, metric, basis=basis, order=order, positions=tuple(position), window=window,
+                              min_minutes=min_minutes, limit=limit)
+        as_of = date.fromisoformat(ds.meta["data_as_of"][:10])
+        return LeadersResponse(
+            meta=Meta(**ds.meta), metric=MetricOption(**option), basis=basis, order=order,
+            period=Period(**board.period), min_minutes=board.min_minutes, ranked=board.ranked,
+            items=[LeaderItem(place=int(r.place), player=summary(pid, ds.model.players.loc[pid], as_of),
+                              value=StatValue.of(round(float(r.value), 4)), minutes=int(r.minutes))
+                   for pid, r in board.rows.iterrows()])
 
     return app

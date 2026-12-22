@@ -27,7 +27,7 @@ class StoredState:
     player_mapping: dict[str, tuple[int, str]] = field(default_factory=dict)        # provider player id → (player_id, code)
     players: dict[int, tuple[str, str, str, str | None]] = field(default_factory=dict)
     player_by_code: dict[str, set[int]] = field(default_factory=dict)               # any season
-    player_seasons: dict[int, tuple[int, str, str, str | None, str]] = field(default_factory=dict)
+    player_seasons: dict[int, tuple[int, str, str, str | None, str, int | None, float | None]] = field(default_factory=dict)
     gameweeks: dict[int, tuple[str, int, int]] = field(default_factory=dict)
     fixture_mapping: dict[str, int] = field(default_factory=dict)                   # provider fixture id → fixture_id
     fixtures: dict[int, tuple[Any, ...]] = field(default_factory=dict)              # fixture_id → (gw, kickoff, home, away, hs, as)
@@ -108,8 +108,8 @@ class IngestionStore:
         s.players = {r[0]: tuple(r[1:]) for r in c.execute(
             "SELECT player_id, first_name, last_name, display_name, birth_date FROM player")}
         s.player_seasons = {r[0]: tuple(r[1:]) for r in c.execute(
-            "SELECT player_id, club_id, position_code, lifecycle_status, availability, provider_status"
-            " FROM player_season WHERE season_id = ?", (season_id,))}
+            "SELECT player_id, club_id, position_code, lifecycle_status, availability, provider_status,"
+            " price_tenths, selected_by_percent FROM player_season WHERE season_id = ?", (season_id,))}
         s.gameweeks = {r[0]: tuple(r[1:]) for r in c.execute(
             "SELECT gameweek_number, deadline_utc, is_finished, is_data_checked FROM gameweek WHERE season_id = ?",
             (season_id,))}
@@ -178,16 +178,22 @@ class IngestionStore:
         self.conn.execute("INSERT INTO player_provider_mapping VALUES (?, ?, ?, ?, ?, ?)",
                           (PROVIDER, season_id, provider_player_id, player_id, code, run_id))
 
-    def upsert_player_season(self, player_id, season_id, club_id, position, lifecycle, availability, status, run_id,
-                             *, new: bool) -> None:
+    def upsert_player_season(self, player_id, season_id, club_id, position, lifecycle, availability, status, price_tenths,
+                             selected_by_percent, run_id, *, new: bool) -> None:
         if new:
-            self.conn.execute("INSERT INTO player_season VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                              (player_id, season_id, club_id, position, lifecycle, availability, status, run_id, run_id))
+            self.conn.execute(
+                "INSERT INTO player_season (player_id, season_id, club_id, position_code, lifecycle_status, availability,"
+                " provider_status, price_tenths, selected_by_percent, created_by_run, last_updated_by_run)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (player_id, season_id, club_id, position, lifecycle, availability, status, price_tenths,
+                 selected_by_percent, run_id, run_id))
         else:
             self.conn.execute(
                 "UPDATE player_season SET club_id = ?, position_code = ?, lifecycle_status = ?, availability = ?,"
-                " provider_status = ?, last_updated_by_run = ? WHERE player_id = ? AND season_id = ?",
-                (club_id, position, lifecycle, availability, status, run_id, player_id, season_id))
+                " provider_status = ?, price_tenths = ?, selected_by_percent = ?, last_updated_by_run = ?"
+                " WHERE player_id = ? AND season_id = ?",
+                (club_id, position, lifecycle, availability, status, price_tenths, selected_by_percent, run_id,
+                 player_id, season_id))
 
     def insert_transition(self, player_id, season_id, from_status, to_status, cause, provider_status, run_id) -> None:
         self.conn.execute(

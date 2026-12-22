@@ -184,7 +184,9 @@ A `null` value never appears with `recorded`. A `0` never stands in for any othe
 | `metrics` | The **metric catalogue** from C5: `metric_id`, label, unit, short definition, basis (`total` or `per_90`), whether it can be filtered or sorted, valid range and type for thresholds, and the seasons where it is `not_recorded` |
 | `similarity` | The configured minimum minutes for similarity (FR-28) and the default result count for each position group. Values come from configuration (S3). |
 
-**V1 implements a minimal subset [Approved: A-13]:** `meta`, `clubs` (`club_id`, `name`, `short_name` for the clubs with players in the current season, sorted by name) and `positions` (`code`, `label`). No provider codes or other provider fields. `seasons`, `metrics` and `similarity` are added when the client needs them (an additive change within `v1`, section 8).
+**V1 implements a minimal subset [Approved: A-13]:** `meta`, `clubs` (`club_id`, `name`, `short_name` for the clubs with players in the current season, sorted by name) and `positions` (`code`, `label`). No provider codes or other provider fields. `seasons` and `similarity` are added when the client needs them (an additive change within `v1`, section 8).
+
+**Added 2026-12-22:** `metrics` (`metric_id`, `label`, `unit`, `per_90`): the statistics players can be sorted, filtered and ranked by. It is the recorded catalogue plus `goals_minus_expected` (goals scored minus xG).
 
 ## 5.3 `GET /api/v1/players`: directory
 
@@ -217,6 +219,19 @@ A `null` value never appears with `recorded`. A `0` never stands in for any othe
 - `empty_reason` when `items` is empty (FR-09, AC-006).
 
 **Default order [Design]:** with no `sort`, results are ordered by `display_name` ascending, then `player_id` (the section 4.6 tie-break). When a metric is given without `order`, it sorts descending, highest first. Either way, values that are not `recorded` go last (A-3).
+
+**As implemented 2026-12-22** (this replaces the draft names in the table above):
+
+| Parameter | Notes |
+|---|---|
+| `sort` | `name` (default), `age`, `minutes`, `price`, `selected_by` or any `metric_id` |
+| `order` | As above |
+| `basis` | `total` (default) or `per_90`: how a statistic is sorted and filtered |
+| `min_minutes`, `age_min`, `age_max`, `price_max` | Inclusive. Price is in millions of pounds. |
+| `stat_min` | `metric_id:number`, up to 3, on `basis` |
+| `column` | `metric_id`, up to 4: returned in each item's `stats` as `total` and `per_90` |
+
+Each item also carries `market` (`price`, `selected_by`), as of the loaded data; so does the profile. A player whose filtered value is missing is left out and counted in `excluded_missing_count`, unless another filter excludes them anyway.
 
 Filters combine with AND (FR-07, AC-020). Removing or resetting filters is done by the client sending fewer parameters (FR-71, AC-021, AC-022).
 
@@ -346,8 +361,28 @@ The response is the same whether similarity is precomputed or computed per reque
 | `comparability` | Flags such as `different_position_groups` (percentiles not comparable; AC-069) and `low_minutes` for a player (AC-067) |
 | `notices` | Unavailable or non-comparable values (FR-44, AC-073, AC-074) |
 
+- **Leaders (2026-12-22):** each metric has `leader_total` and `leader_per_90` (a `player_id`, or null for a tie or a missing value) and `lower_leads`. The lower per-90 value leads for cards, goals conceded, expected goals conceded, own goals and penalties missed; their totals have no leader, because playing less would be enough. Minutes, starts, FPL's composites, and sums of other rows (expected goal involvements, defensive contribution) never have one. Leads are not added up into a winner.
+- **`percentile`** comes from the insight artifact, within each player's own position; it is `undefined` outside the pool.
 - Highlighting differences (FR-43, AC-071) and visualisation (FR-42, AC-070, AC-072) are done by the client, using these values.
 - **Unknown IDs:** 404, listing the unknown IDs.
+
+## 5.10 `GET /api/v1/leaders`
+
+Active players in order of **one** named statistic (owner decision, 2026-12-22).
+
+| Parameter | Notes |
+|---|---|
+| `metric` | Required `metric_id` (see 5.2) |
+| `basis` | `total` (default) or `per_90` |
+| `order` | `desc` (default) or `asc`, which lists the lowest first |
+| `position` | Repeated code |
+| `window` | The latest N final gameweeks; default the whole season |
+| `min_minutes` | Default 0 for totals, 900 per 90 over the season, 45 × `window` per 90 over a window |
+| `limit` | 1 to 50, default 10 |
+
+- Tied players share a place; ties are listed by name.
+- Players without a value are left out, and so are players on zero when the highest come first.
+- **Response:** `meta`, `metric`, `basis`, `order`, `period`, `min_minutes`, `ranked` (players with a place) and `items` (`place`, `player`, `value`, `minutes` in the period).
 
 ---
 
@@ -513,6 +548,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | 0.1 | 2026-12-18 | 5.2: A-13 (minimal `/reference` in V1: clubs and positions only); section 12.1 |
 | 0.1 | 2026-12-18 | 5.7: A-11 (approved deviation from AC-127: inactive players kept in V1 similarity, marked, with a notice) and A-12 (discovery filters and the 450-minute option deferred); sections 4.3, 12.1, 13 |
 | 0.1 | 2026-12-18 | 5.5: `/lookup/players` implemented for browser-local shortlists; maximum 100 IDs per request in V1 |
+| 0.1 | 2026-12-22 | 5.2 `metrics`; 5.3 sorting, filters, columns and `market`; 5.9 leaders and percentiles; 5.10 `/leaders` |
 
 ---
 

@@ -75,7 +75,7 @@ def load_minimal_dataset(c: sqlite3.Connection) -> int:
             (f"First{i}", f"Last{i}", f"Player {i}", r, r),
         ).lastrowid
         c.execute("INSERT INTO player_provider_mapping VALUES ('FPL', ?, ?, ?, ?, ?)", (SEASON, str(p), p, str(100 + p), r))
-        c.execute("INSERT INTO player_season VALUES (?, ?, ?, ?, 'active', NULL, 'a', ?, ?)", (p, SEASON, club, position, r, r))
+        c.execute("INSERT INTO player_season VALUES (?, ?, ?, ?, 'active', NULL, 'a', ?, ?, NULL, NULL)", (p, SEASON, club, position, r, r))
     f = c.execute(
         "INSERT INTO fixture (season_id, gameweek_number, kickoff_utc, home_club_id, away_club_id, home_score, away_score,"
         " created_by_run, last_updated_by_run) VALUES (?, 15, ?, 1, 2, 2, 1, ?, ?)",

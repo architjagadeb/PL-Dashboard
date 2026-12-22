@@ -58,6 +58,8 @@ class Player:
     position_code: str
     provider_status: str
     provider_reports_unavailable: bool  # lifecycle signal (DATA_FLOW 4.4)
+    price_tenths: int | None = None     # tenths of a million pounds
+    selected_by_percent: float | None = None
 
 
 @dataclass(frozen=True)

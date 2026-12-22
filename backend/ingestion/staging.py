@@ -142,7 +142,7 @@ def stage(batch: CanonicalBatch, s: StoredState) -> Plan:
                 cause = "provider_unavailable" if lifecycle == "inactive" else "returned"
                 plan.transitions.append((player_id, stored_ps[2], lifecycle, cause, p.provider_status))
             incoming = (plan.known_club_ids.get(p.provider_club_id), p.position_code, lifecycle, availability,
-                        p.provider_status)
+                        p.provider_status, p.price_tenths, p.selected_by_percent)
             if stored_ps != incoming:  # unchanged rows are not rewritten (FR-64)
                 plan.player_seasons.append((p, False))
 
@@ -235,10 +235,12 @@ def apply(store: IngestionStore, batch: CanonicalBatch, plan: Plan, run_id: int)
     for p, new in plan.player_seasons:
         lifecycle, availability = target_lifecycle(p)
         store.upsert_player_season(player_ids[p.provider_player_id], season, club_ids[p.provider_club_id],
-                                   p.position_code, lifecycle, availability, p.provider_status, run_id, new=new)
+                                   p.position_code, lifecycle, availability, p.provider_status,
+                                   p.price_tenths, p.selected_by_percent, run_id, new=new)
     for player_id, row in plan.absent:
-        club_id, position, _, availability, status = row
-        store.upsert_player_season(player_id, season, club_id, position, "inactive", availability, status, run_id, new=False)
+        club_id, position, _, availability, status, price, selected = row  # absent: the last known values stay
+        store.upsert_player_season(player_id, season, club_id, position, "inactive", availability, status,
+                                   price, selected, run_id, new=False)
 
     fixture_ids = dict(plan.known_fixture_ids)
     for f, fixture_id in plan.fixtures:

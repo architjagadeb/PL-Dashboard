@@ -53,11 +53,28 @@ class EmptyReason(BaseModel):
     message: str
 
 
+class Market(BaseModel):
+    """Fantasy price and ownership, as of the loaded data."""
+    price: StatValue            # millions of pounds
+    selected_by: StatValue      # percent of fantasy managers
+
+
+class ColumnValue(BaseModel):
+    metric_id: str
+    total: StatValue
+    per_90: StatValue
+
+
+class DirectoryItem(PlayerSummary):
+    market: Market
+    stats: list[ColumnValue] = []      # the statistics asked for with `column`, in that order
+
+
 class DirectoryResponse(BaseModel):
     meta: Meta
     total: int
-    excluded_missing_count: int
-    items: list[PlayerSummary]
+    excluded_missing_count: int         # players a filter left out only because the value is missing
+    items: list[DirectoryItem]
     empty_reason: EmptyReason | None = None
 
 
@@ -90,7 +107,8 @@ class ProfileResponse(BaseModel):
     period: Period
     appearances: StatValue
     season_stats: list[SeasonStat]
-    percentiles: list[dict]   # empty until the percentile methodology is approved (FR-17 is P1)
+    percentiles: list[dict]   # always empty: percentiles have their own endpoint
+    market: Market
     notices: list[Notice]
 
 
@@ -168,7 +186,7 @@ class PlayerValue(BaseModel):
     player_id: str
     total: StatValue
     per_90: StatValue
-    percentile: StatValue      # `undefined` until a percentile method is approved (FR-41 is P1)
+    percentile: StatValue      # within the player's own position; `undefined` outside the pool
 
 
 class ComparedMetric(BaseModel):
@@ -176,6 +194,9 @@ class ComparedMetric(BaseModel):
     label: str
     unit: str
     values: list[PlayerValue]  # one per player, in the order of `players`
+    lower_leads: bool          # the lower value leads (cards, goals conceded, ...)
+    leader_total: str | None   # the one player who leads; null for ties, missing values or no meaningful lead
+    leader_per_90: str | None
 
 
 class Flag(BaseModel):
@@ -185,7 +206,7 @@ class Flag(BaseModel):
 
 
 class ComparisonResponse(BaseModel):
-    """API_DESIGN 5.9. Descriptive only: no winner, rating, ranking or similarity score."""
+    """API_DESIGN 5.9. A leader per named statistic; no overall rating, ranking or similarity score."""
     meta: Meta
     players: list[PlayerSummary]
     period: Period
@@ -199,11 +220,38 @@ class PositionOption(BaseModel):
     label: str
 
 
+class MetricOption(BaseModel):
+    metric_id: str
+    label: str
+    unit: str
+    per_90: bool               # whether a per-90 value is meaningful
+
+
 class ReferenceResponse(BaseModel):
     """API_DESIGN 5.2, V1 subset: only the filter options the client needs (clubs, positions)."""
     meta: Meta
     clubs: list[Club]
     positions: list[PositionOption]
+    metrics: list[MetricOption]         # what players can be sorted and ranked by
+
+
+class LeaderItem(BaseModel):
+    place: int                 # tied players share a place
+    player: PlayerSummary
+    value: StatValue
+    minutes: int               # in the period ranked
+
+
+class LeadersResponse(BaseModel):
+    """One statistic, one order. Never a combination of statistics into a rating."""
+    meta: Meta
+    metric: MetricOption
+    basis: Literal["total", "per_90"]
+    order: Literal["asc", "desc"]
+    period: Period
+    min_minutes: int
+    ranked: int                # players with a place, before the limit
+    items: list[LeaderItem]
 
 
 class LookupResponse(BaseModel):
