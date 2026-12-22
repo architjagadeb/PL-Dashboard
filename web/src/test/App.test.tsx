@@ -10,6 +10,7 @@ const REFERENCE = {
   meta: { dataset_version: '1', data_as_of: '2026-08-29T06:00:12Z', latest_final_gameweek: 2, metric_definitions_version: 'x' },
   clubs: [{ club_id: '1', name: 'Alpha', short_name: 'ALP' }],
   positions: [{ code: 'MID', label: 'Midfielder' }],
+  metrics: [],
 }
 
 function Location() {
@@ -32,8 +33,9 @@ function renderAt(path: string) {
 function mockReference(ok = true) {
   if (!ok) return vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
   const api = fakeApi([])
-  api.fetch.mockImplementation(async (input) =>
-    String(input).startsWith('/api/v1/reference')
+  const serve = api.fetch.getMockImplementation()!
+  api.fetch.mockImplementation(async (input, init) => String(input).startsWith('/api/v1/leaders') ? serve(input, init)
+    : String(input).startsWith('/api/v1/reference')
       ? new Response(JSON.stringify(REFERENCE), { status: 200, headers: { 'Content-Type': 'application/json' } })
       : new Response(JSON.stringify({ meta: REFERENCE.meta, total: 0, excluded_missing_count: 0, items: [], empty_reason: null }), { status: 200 }))
   return api.fetch
@@ -56,7 +58,7 @@ describe('app shell', () => {
     const browse = screen.getByRole('navigation', { name: /browse by position/i })
     expect(within(browse).getByRole('link', { name: 'Midfielders' })).toHaveAttribute('href', '/players?position=MID')
     expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
-    expect(screen.getByText(/not tactical role or quality/i)).toBeInTheDocument()
+    expect(screen.getByText(/one statistic at a time, never overall quality/i)).toBeInTheDocument()
   })
 
   it('shows which data the screens use, from the API meta', async () => {

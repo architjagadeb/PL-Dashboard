@@ -76,7 +76,7 @@ def flags(model: ReadModel, pids: list[int]) -> list[dict]:
         out.append({"code": "different_position_groups", "player_ids": [str(x) for x in pids],
                     "message": "The players are in different position groups ("
                                + ", ".join(sorted(set(positions.values()))) + "). Their statistics reflect "
-                               "different roles, and position-relative percentiles would not be comparable."})
+                               "different roles, and position-relative percentiles are not comparable."})
     by_flag = {}
     for pid in pids:
         f = profile.minutes_flag(model, pid)
@@ -108,8 +108,8 @@ def notices(metrics: list[dict], with_percentiles: bool) -> list[dict]:
                                + ", ".join(unavailable) + "."})
     if with_percentiles:
         out.append({"code": "percentiles_by_position",
-                    "message": "Percentiles compare each player with others in the same position, so they are not "
-                               "comparable between positions."})
+                    "message": "The shaded number is the player's percentile among players in the same position "
+                               "with enough minutes."})
     else:
         out.append({"code": "percentiles_not_available",
                     "message": "Percentiles are not available for these players."})

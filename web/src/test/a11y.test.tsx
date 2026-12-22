@@ -54,7 +54,9 @@ function audit() {
 describe('accessibility structure', () => {
   it.each([
     ['home', '/', /find statistical/i],
+    ['leaders', '/leaders?metric=tackles&basis=per90', /^leaders$/i],
     ['directory', '/players', /^players$/i],
+    ['directory, sorted and filtered', '/players?sort=tackles&price=9&min=tackles:1', /^players$/i],
     ['profile', '/players/1', /player 001/i],
     ['percentiles', '/players/1/percentiles', /player 001/i],
     ['forecast', '/players/1/forecast', /player 001/i],
@@ -101,7 +103,7 @@ describe('navigation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
     const menus = screen.getAllByRole('navigation', { name: 'Main' })
     const menu = menus[menus.length - 1]
-    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Players', 'Compare', 'Shortlist1'])
+    expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual(['Leaders', 'Players', 'Compare', 'Shortlist1'])
     await userEvent.click(within(menu).getByRole('link', { name: /compare/i }))
     expect(screen.getByTestId('location')).toHaveTextContent('/compare')
     expect(screen.queryAllByRole('navigation', { name: 'Main' })).toHaveLength(1)

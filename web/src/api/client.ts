@@ -1,5 +1,5 @@
 import type {
-  ComparisonResponse, DirectoryQuery, DirectoryResponse, ForecastResponse, LookupResponse, PercentilesResponse, Problem,
+  ComparisonResponse, DirectoryQuery, DirectoryResponse, ForecastResponse, LeadersQuery, LeadersResponse, LookupResponse, PercentilesResponse, Problem,
   ProfileResponse, ReferenceResponse, SimilarOptions, SimilarResponse,
 } from './types'
 
@@ -49,8 +49,27 @@ export function directoryParams(query: DirectoryQuery): URLSearchParams {
   query.position?.forEach((p) => params.append('position', p))
   query.club?.forEach((c) => params.append('club', c))
   if (query.include_inactive) params.set('include_inactive', 'true')
+  if (query.sort) params.set('sort', query.sort)
+  if (query.order) params.set('order', query.order)
+  if (query.basis === 'per_90') params.set('basis', 'per_90')
+  for (const key of ['min_minutes', 'age_min', 'age_max', 'price_max'] as const) {
+    if (query[key] !== undefined) params.set(key, String(query[key]))
+  }
+  query.column?.forEach((c) => params.append('column', c))
+  query.stat_min?.forEach((s) => params.append('stat_min', s))
   if (query.limit !== undefined) params.set('limit', String(query.limit))
   if (query.offset) params.set('offset', String(query.offset))
+  return params
+}
+
+export function leadersParams(query: LeadersQuery): URLSearchParams {
+  const params = new URLSearchParams({ metric: query.metric })
+  if (query.basis === 'per_90') params.set('basis', 'per_90')
+  if (query.order === 'asc') params.set('order', 'asc')
+  query.position?.forEach((p) => params.append('position', p))
+  for (const key of ['window', 'min_minutes', 'limit'] as const) {
+    if (query[key] !== undefined) params.set(key, String(query[key]))
+  }
   return params
 }
 
@@ -73,6 +92,7 @@ export const api = {
     const qs = directoryParams(query).toString()
     return request<DirectoryResponse>(`/players${qs ? `?${qs}` : ''}`, signal ? { signal } : undefined)
   },
+  leaders: (query: LeadersQuery) => request<LeadersResponse>(`/leaders?${leadersParams(query)}`),
   player: (id: string) => request<ProfileResponse>(`/players/${encodeURIComponent(id)}`),
   similar: (id: string, limit?: number) =>
     request<SimilarResponse>(`/players/${encodeURIComponent(id)}/similar${limit ? `?limit=${limit}` : ''}`),

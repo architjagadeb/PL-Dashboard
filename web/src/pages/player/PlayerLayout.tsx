@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { Bookmark, BookmarkCheck, Check, ChevronLeft, Plus } from 'lucide-react'
 import { usePlayer } from '@/api/hooks'
 import type { PlayerSummary, ProfileResponse } from '@/api/types'
+import { OwnedText, PriceText } from '@/components/scout/MarketText'
 import { StatValueText } from '@/components/scout/StatValueText'
 import { ErrorState, LoadingProfile } from '@/components/scout/states'
 import { Button } from '@/components/ui/button'
@@ -136,7 +137,7 @@ function ActionWords({ text }: { text: string }) {
 }
 
 function PlayerHeader({ profile }: { profile: ProfileResponse }) {
-  const { player, appearances, period } = profile
+  const { player, appearances, period, market } = profile
   const fullName = [player.first_name, player.last_name].filter(Boolean).join(' ')
   const minutes = player.minutes.state === 'recorded' ? player.minutes.value ?? 0 : null
   const season = period.to_gameweek ? `${period.season}, to gameweek ${period.to_gameweek}` : period.season
@@ -159,12 +160,14 @@ function PlayerHeader({ profile }: { profile: ProfileResponse }) {
           </ul>
         )}
       </div>
-      <dl className="mt-8 grid grid-cols-[repeat(3,minmax(0,1.4fr))_repeat(3,minmax(0,1fr))] gap-3 max-[75rem]:grid-cols-3 max-[30rem]:grid-cols-2">
+      <dl className="mt-8 grid grid-cols-4 gap-3 max-[60rem]:grid-cols-2">
         <Chip label="Club" large>{player.club.name}</Chip>
         <Chip label="Minutes" large><StatValueText stat={player.minutes} /></Chip>
         <Chip label="Appearances" large><StatValueText stat={appearances} /></Chip>
+        <Chip label="Owned by" large><OwnedText stat={market.selected_by} /></Chip>
         <Chip label="Position">{POSITION_LABEL[player.position]}</Chip>
         <Chip label="Age"><StatValueText stat={player.age} /></Chip>
+        <Chip label="Fantasy price"><PriceText stat={market.price} /></Chip>
         <Chip label="Season">{season}</Chip>
       </dl>
     </header>

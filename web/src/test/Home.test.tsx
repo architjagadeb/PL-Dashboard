@@ -68,20 +68,38 @@ describe('landing page', () => {
     expect(location()).toMatch(/^\/players\/\d+\/similar$/)
   })
 
-  it('links the feature and position cards to the existing pages', () => {
+  it('shows who leads, who is in form and who is over or under their xG', async () => {
+    const api = fakeApi(makeSquad(12))
+    renderApp('/')
+    const season = await screen.findByRole('region', { name: 'Season leaders' })
+    expect(within(season).getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
+      .toEqual(['Goals', 'Assists', 'Expected goals', 'Expected assists', 'Tackles', 'Saves'])
+    await vi.waitFor(() => expect(within(season).getAllByRole('link', { name: 'Player 012' })).toHaveLength(6))
+    expect(within(season).getByRole('link', { name: 'All: Tackles, Season leaders' })).toHaveAttribute('href', '/leaders?metric=tackles')
+    const form = screen.getByRole('region', { name: 'In form' })
+    expect(within(form).getByRole('link', { name: 'All: Goals, In form' })).toHaveAttribute('href', '/leaders?metric=goals_scored&window=5')
+    const finishing = screen.getByRole('region', { name: 'Finishing' })
+    expect(await within(finishing).findByText('+12.00')).toBeInTheDocument()
+    expect(within(finishing).getByText('-12.00')).toBeInTheDocument()
+    const sent = api.calls.filter((u) => u.pathname === '/api/v1/leaders')
+    expect(sent).toHaveLength(11)
+    expect(sent.filter((u) => u.searchParams.get('window') === '5')).toHaveLength(3)
+  })
+
+  it('shows one error for the leaderboards when the API is down', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+    renderApp('/')
+    expect(await screen.findAllByRole('alert')).toHaveLength(1)
+  })
+
+  it('links the position cards to the directory', () => {
     fakeApi(makeSquad(4))
     renderApp('/')
-    const features = screen.getByRole('region', { name: 'Three ways in' })
-    expect(within(features).getByRole('link', { name: /directory/i })).toHaveAttribute('href', '/players')
-    expect(within(features).getByRole('link', { name: /compare/i })).toHaveAttribute('href', '/compare')
-    expect(within(features).getByRole('button', { name: /similar players/i })).toBeInTheDocument()
     const positions = screen.getByRole('navigation', { name: 'Browse by position' })
     expect(within(positions).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Goalkeepers', '/players?position=GKP'], ['Defenders', '/players?position=DEF'],
       ['Midfielders', '/players?position=MID'], ['Forwards', '/players?position=FWD'],
     ])
-    const steps = screen.getByRole('region', { name: 'Search, match, compare' })
-    expect(within(steps).getAllByRole('listitem')).toHaveLength(3)
   })
 
   it('offers a way to start when the shortlist is empty', () => {
@@ -99,6 +117,6 @@ describe('landing page', () => {
     expect(await within(footer).findByText('Gameweek 2 data, updated 29 Aug 2026')).toBeInTheDocument()
     expect(within(footer).getByText(/public Fantasy Premier League match data/)).toBeInTheDocument()
     expect(within(within(footer).getByRole('navigation', { name: 'Footer' })).getAllByRole('link').map((a) => a.textContent))
-      .toEqual(['Player directory', 'Compare players', 'Your shortlist'])
+      .toEqual(['Leaderboards', 'Player directory', 'Compare players', 'Your shortlist'])
   })
 })

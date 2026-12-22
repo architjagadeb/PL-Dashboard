@@ -145,6 +145,61 @@ describe('player directory', () => {
     expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
   })
 
+  it('sorts from the column headings, starting with the highest', async () => {
+    const api = fakeApi(makeSquad(12))
+    renderApp('/players')
+    await screen.findByRole('table')
+    expect(screen.getByRole('columnheader', { name: 'Player' })).toHaveAttribute('aria-sort', 'ascending')
+    await userEvent.click(screen.getByRole('button', { name: 'Goals scored' }))
+    expect(location()).toBe('/players?sort=goals_scored')
+    expect(screen.getByRole('columnheader', { name: 'Goals scored' })).toHaveAttribute('aria-sort', 'descending')
+    expect(api.playerCalls().at(-1)!.searchParams.get('sort')).toBe('goals_scored')
+    await userEvent.click(screen.getByRole('button', { name: 'Goals scored' }))
+    expect(location()).toBe('/players?sort=goals_scored&order=asc')
+    await userEvent.click(screen.getByRole('button', { name: 'Player' }))
+    expect(location()).toBe('/players')
+  })
+
+  it('shows price and the chosen statistics, as totals or per 90', async () => {
+    fakeApi(makeSquad(4))
+    renderApp('/players?col=tackles')
+    await screen.findByRole('table')
+    expect(within(rows()[1]).getAllByRole('cell').slice(2, 5).map((c) => c.textContent)).toEqual(['90', '£5.5m', '2'])
+    await userEvent.click(screen.getByRole('button', { name: 'Per 90' }))
+    expect(location()).toBe('/players?col=tackles&basis=per90')
+    expect(await screen.findByRole('columnheader', { name: 'Tackles per 90' })).toBeInTheDocument()
+    expect(within(rows()[1]).getAllByRole('cell')[4]).toHaveTextContent('1.00')
+    await userEvent.click(screen.getByRole('button', { name: 'Statistics, 1 shown' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Tackles' }))
+    expect(location()).toBe('/players?col=none&basis=per90')
+  })
+
+  it('filters by age, price, minutes and a statistic, and Clear all keeps the view', async () => {
+    const api = fakeApi(makeSquad(4))
+    renderApp('/players?minutes=900&age_from=18&age_to=23&price=7.5&min=tackles:2&min=bad&sort=tackles')
+    await screen.findByRole('table')
+    const sent = api.playerCalls().at(-1)!.searchParams
+    expect(Object.fromEntries(sent)).toMatchObject({ min_minutes: '900', age_min: '18', age_max: '23', price_max: '7.5', stat_min: 'tackles:2' })
+    expect(sent.getAll('column')).toEqual(['tackles', 'goals_scored', 'assists']) // the sorted statistic is always shown
+    const chips = screen.getByRole('list', { name: 'Active filters' })
+    for (const text of ['900+ minutes', 'Aged 18 or over', 'Aged 23 or under', '£7.5m or less']) expect(chips).toHaveTextContent(text)
+    expect(await within(chips).findByText('Tackles: 2 or more')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(location()).toMatch(/sort=tackles/)
+    expect(location()).not.toMatch(/minutes|age|price|min=/)
+  })
+
+  it('sets a filter from the panel', async () => {
+    fakeApi(makeSquad(4))
+    renderApp('/players')
+    await screen.findByRole('table')
+    await userEvent.click(screen.getByRole('button', { name: 'More filters' }))
+    await userEvent.type(await screen.findByRole('spinbutton', { name: 'Oldest age' }), '21')
+    await vi.waitFor(() => expect(location()).toBe('/players?age_to=21'))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Add a statistic minimum' }), 'tackles')
+    expect(location()).toBe('/players?age_to=21&min=tackles%3A1')
+  })
+
   it('adds players to the comparison tray and the shortlist from the rows', async () => {
     fakeApi(makeSquad(4))
     renderApp('/players')

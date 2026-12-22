@@ -129,12 +129,15 @@ describe('player profile', () => {
 })
 
 describe('player profile as cards', () => {
-  it('puts club, minutes and appearances in the header card as the large chips', async () => {
+  it('puts the player’s facts in the header card, the main four as large chips', async () => {
     fakeApi([player], { 7: makeProfile(player) })
     renderApp('/players/7')
     const header = (await screen.findByRole('heading', { level: 1, name: 'Tester' })).closest('header')!
     const chips = within(header).getAllByRole('definition').map((dd) => [dd.previousElementSibling?.textContent, dd.className.includes('text-2xl')])
-    expect(chips).toEqual([['Club', true], ['Minutes', true], ['Appearances', true], ['Position', false], ['Age', false], ['Season', false]])
+    expect(chips).toEqual([['Club', true], ['Minutes', true], ['Appearances', true], ['Owned by', true],
+      ['Position', false], ['Age', false], ['Fantasy price', false], ['Season', false]])
+    expect(header).toHaveTextContent('£5.5m')
+    expect(header).toHaveTextContent('12.3%')
   })
 
   it('shows each group as a card with its own labelled table, real zeros as 0', async () => {

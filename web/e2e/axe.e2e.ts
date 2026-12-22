@@ -24,7 +24,10 @@ const saved: Setup = (page) =>
 const PAGES: [string, string, Setup?][] = [
   ['home', '/'],
   ['home, one saved player', '/', saved],
+  ['leaders', '/leaders'],
+  ['leaders, per 90', '/leaders?metric=tackles&basis=per90&position=DEF'],
   ['directory', '/players'],
+  ['directory, sorted and filtered', '/players?basis=per90&sort=tackles&minutes=900&price=9&min=tackles:1'],
   ['directory, no match', '/players?q=zzzz'],
   ['directory, past the end', '/players?page=999'],
   ['profile', `/players/${PLAYER}`],

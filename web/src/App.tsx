@@ -3,7 +3,7 @@ import { Route, Routes } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageLoading } from '@/components/scout/states'
 import {
-  Compare, Forecast, Home, NotFound, Percentiles, PlayerLayout, Players, preloadPages, SeasonStats, Shortlist,
+  Compare, Forecast, Home, Leaders, NotFound, Percentiles, PlayerLayout, Players, preloadPages, SeasonStats, Shortlist,
   SimilarPlayers,
 } from '@/pages/lazy'
 
@@ -31,6 +31,7 @@ export default function App() {
           <Route path="forecast" element={<Page><Forecast /></Page>} />
           <Route path="similar" element={<Page><SimilarPlayers /></Page>} />
         </Route>
+        <Route path="leaders" element={<Page><Leaders /></Page>} />
         <Route path="compare" element={<Page><Compare /></Page>} />
         <Route path="shortlist" element={<Page><Shortlist /></Page>} />
         <Route path="*" element={<Page><NotFound /></Page>} />

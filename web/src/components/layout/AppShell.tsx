@@ -14,6 +14,7 @@ import { useShortlist } from '@/state/shortlist'
 import { cn } from '@/lib/utils'
 
 const NAV = [
+  { to: '/leaders', label: 'Leaders' },
   { to: '/players', label: 'Players' },
   { to: '/compare', label: 'Compare' },
   { to: '/shortlist', label: 'Shortlist' },
@@ -21,6 +22,7 @@ const NAV = [
 
 // The footer's links say a little more, so each link name on the page stays unique.
 const FOOTER_NAV = [
+  { to: '/leaders', label: 'Leaderboards' },
   { to: '/players', label: 'Player directory' },
   { to: '/compare', label: 'Compare players' },
   { to: '/shortlist', label: 'Your shortlist' },
@@ -106,7 +108,7 @@ function SiteFooter() {
       <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] gap-x-8 gap-y-4 px-8 py-10 text-sm max-[60rem]:grid-cols-1 max-[60rem]:px-6">
         <div className="space-y-1 text-muted-foreground">
           <p>Runs on this computer only, from public Fantasy Premier League match data.</p>
-          <p>Private, local use only. Statistics show resemblance in data, not tactical role or quality.</p>
+          <p>Private, local use only. Leaderboards rank one statistic at a time, never overall quality.</p>
           {data && (
             <p className="tabular-nums">
               {gw ? `Gameweek ${gw} data` : 'Data'}, updated {formatDate(data.meta.data_as_of)}
@@ -143,7 +145,7 @@ function Wordmark() {
   )
 }
 
-/** The three sections, centred, with a lime rule that slides to the current one. */
+/** The sections, centred, with a lime rule that slides to the current one. */
 function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
   const listRef = useRef<HTMLUListElement>(null)
   const barRef = useRef<HTMLSpanElement>(null)

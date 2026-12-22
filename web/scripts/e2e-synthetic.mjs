@@ -12,7 +12,7 @@
 // serves the synthetic database, and screenshots go to the system temp folder, outside the repo.
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -27,8 +27,17 @@ const OUT = path.join(tmpdir(), 'pl-dashboard-e2e', new Date().toISOString().rep
 const PLAYER = '9' // a synthetic player with a similar-players list
 
 const args = process.argv.slice(2)
-const rebuild = args.includes('--rebuild')
 const playwrightArgs = args.filter((a) => a !== '--rebuild')
+
+/** True when a migration or the builder is newer than the cached database: the API would refuse it. */
+function outOfDate() {
+  if (!existsSync(DB)) return true
+  const built = statSync(DB).mtimeMs
+  const migrations = path.join(ROOT, 'backend/database/migrations')
+  return [path.join(WEB, 'e2e/synthetic/build_db.py'), ...readdirSync(migrations).map((f) => path.join(migrations, f))]
+    .some((file) => statSync(file).mtimeMs > built)
+}
+const rebuild = args.includes('--rebuild') || outOfDate()
 
 const children = []
 let stopping = false
@@ -105,7 +114,7 @@ process.on('SIGINT', () => stop(130))
 process.on('SIGTERM', () => stop(143))
 
 try {
-  if (rebuild || !existsSync(DB)) {
+  if (rebuild) {
     log(`building the synthetic database in ${CACHE}`)
     const code = await run('uv', ['run', 'python', 'web/e2e/synthetic/build_db.py', CACHE], {
       cwd: ROOT, env: { ...process.env, PYTHONPATH: ROOT },

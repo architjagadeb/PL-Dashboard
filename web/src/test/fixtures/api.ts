@@ -1,4 +1,4 @@
-import type { ComparisonResponse, DirectoryResponse, ForecastResponse, PercentilesResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarOptions, SimilarResponse } from '@/api/types'
+import type { Basis, ComparisonResponse, DirectoryItem, DirectoryResponse, ForecastResponse, LeadersResponse, Market, MetricOption, PercentilesResponse, PlayerSummary, ProfileResponse, ReferenceResponse, SeasonStat, SimilarOptions, SimilarResponse } from '@/api/types'
 import { makePlayer } from '@/test/fixtures/players'
 
 // A fake local API over synthetic players, filtering like backend/api/directory.py. Test-only.
@@ -13,6 +13,15 @@ export const REFERENCE: ReferenceResponse = {
   meta: META,
   clubs: CLUBS,
   positions: [{ code: 'GKP', label: 'Goalkeeper' }, { code: 'DEF', label: 'Defender' }, { code: 'MID', label: 'Midfielder' }, { code: 'FWD', label: 'Forward' }],
+  metrics: [
+    { metric_id: 'minutes', label: 'Minutes played', unit: 'minutes', per_90: false },
+    { metric_id: 'goals_scored', label: 'Goals scored', unit: 'count', per_90: true },
+    { metric_id: 'assists', label: 'Assists', unit: 'count', per_90: true },
+    { metric_id: 'tackles', label: 'Tackles', unit: 'count', per_90: true },
+    { metric_id: 'expected_goals', label: 'Expected Goals', unit: 'xG', per_90: true },
+    { metric_id: 'expected_assists', label: 'Expected Assists', unit: 'xG', per_90: true },
+    { metric_id: 'goals_minus_expected', label: 'Goals minus xG', unit: 'xG', per_90: true },
+  ],
 }
 
 export const SIMILAR_OPTIONS: SimilarOptions = {
@@ -30,6 +39,34 @@ export function makeSquad(n: number): PlayerSummary[] {
     minutes: i === 2 ? { value: null, state: 'missing' } : { value: 90 * i, state: 'recorded' },
     lifecycle_status: i % 10 === 9 ? 'inactive' : 'active',
   }))
+}
+
+export const MARKET: Market = { price: { value: 5.5, state: 'recorded' }, selected_by: { value: 12.3, state: 'recorded' } }
+
+/** A directory row: every statistic is the player's number, and half of it per 90. */
+export function makeItem(player: PlayerSummary, columns: string[] = []): DirectoryItem {
+  const n = Number(player.player_id)
+  return { ...player, market: MARKET, stats: columns.map((metric_id) => ({ metric_id, total: { value: n, state: 'recorded' }, per_90: { value: n / 2, state: 'recorded' } })) }
+}
+
+/** The active players in reverse order of ID, whose number is the value. */
+function makeLeaders(players: PlayerSummary[], url: URL): LeadersResponse {
+  const q = url.searchParams
+  const id = q.get('metric')!
+  const metric: MetricOption = REFERENCE.metrics.find((m) => m.metric_id === id) ?? { metric_id: id, label: id, unit: 'count', per_90: true }
+  const basis = (q.get('basis') ?? 'total') as Basis
+  const window = q.get('window')
+  const pos = q.getAll('position')
+  const order = q.get('order') === 'asc' ? 'asc' : 'desc'
+  const hits = players.filter((p) => p.lifecycle_status === 'active' && (!pos.length || pos.includes(p.position))).reverse()
+  return {
+    meta: META, metric, basis, order,
+    period: { kind: window ? 'gameweek_range' : 'current_season', season: '2026/27', from_gameweek: 1, to_gameweek: 2 },
+    min_minutes: Number(q.get('min_minutes') ?? (basis === 'per_90' ? 900 : 0)), ranked: hits.length,
+    items: hits.slice(0, Number(q.get('limit') ?? 10)).map((player, i) => ({
+      place: i + 1, player, value: { value: order === 'asc' ? -Number(player.player_id) : Number(player.player_id), state: 'recorded' }, minutes: 90,
+    })),
+  }
 }
 
 const json = (body: unknown, status = 200) =>
@@ -58,6 +95,7 @@ export function fakeApi(
       return json(makeComparison(ids.map((id) => profiles[id])))
     }
     if (url.pathname === '/api/v1/reference') return json(REFERENCE)
+    if (url.pathname === '/api/v1/leaders') return json(makeLeaders(players, url))
     if (url.pathname === '/api/v1/lookup/players') {
       const ids = [...new Set(url.searchParams.getAll('player_id'))]
       const byId = new Map(players.map((p) => [p.player_id, p]))
@@ -103,7 +141,8 @@ export function fakeApi(
         && (!clubs.length || clubs.includes(p.club.club_id)))
       const items = hits.slice(offset, offset + limit)
       const body: DirectoryResponse = {
-        meta: META, total: hits.length, excluded_missing_count: 0, items,
+        meta: META, total: hits.length, excluded_missing_count: 0,
+        items: items.map((p) => makeItem(p, url.searchParams.getAll('column'))),
         empty_reason: items.length ? null : hits.length
           ? { code: 'offset_beyond_results', message: `There are ${hits.length} matching players; the offset is past the end.` }
           : { code: 'no_players_match', message: 'No players match the search and filters.' },
@@ -140,8 +179,8 @@ export function makeProfile(player: PlayerSummary, over: Partial<ProfileResponse
     meta: META, player,
     period: { kind: 'current_season', season: '2026/27', from_gameweek: 1, to_gameweek: 2 },
     appearances: { value: 2, state: 'recorded' },
-    season_stats, percentiles: [],
-    notices: [{ code: 'percentiles_not_available', message: 'Position-relative percentiles are not available yet.' }],
+    season_stats, percentiles: [], market: MARKET,
+    notices: [],
     ...over,
   }
 }
@@ -238,6 +277,14 @@ export function makeAbstained(query: PlayerSummary): SimilarResponse {
   })
 }
 
+/** Like the API: the one highest value leads; none for minutes, ties and missing values. */
+function lead(profiles: ProfileResponse[], i: number, basis: Basis): string | null {
+  const values = profiles.map((p) => p.season_stats[i][basis].value)
+  if (profiles[0].season_stats[i].metric_id === 'minutes' || values.includes(null)) return null
+  const top = Math.max(...(values as number[]))
+  return values.filter((v) => v === top).length === 1 ? profiles[values.indexOf(top)].player.player_id : null
+}
+
 /** A comparison built from synthetic profiles, like backend/api/comparison.py. */
 export function makeComparison(profiles: ProfileResponse[]): ComparisonResponse {
   const first = profiles[0].season_stats
@@ -246,6 +293,8 @@ export function makeComparison(profiles: ProfileResponse[]): ComparisonResponse 
     players: profiles.map((p) => p.player),
     period: profiles[0].period,
     metrics: first.map((stat, i) => ({
+      lower_leads: stat.metric_id === 'yellow_cards',
+      leader_total: lead(profiles, i, 'total'), leader_per_90: lead(profiles, i, 'per_90'),
       metric_id: stat.metric_id, label: stat.label, unit: stat.unit,
       values: profiles.map((p) => ({
         player_id: p.player.player_id, total: p.season_stats[i].total, per_90: p.season_stats[i].per_90,
@@ -257,7 +306,7 @@ export function makeComparison(profiles: ProfileResponse[]): ComparisonResponse 
           message: 'The players are in different position groups.' }]
       : [],
     notices: [
-      { code: 'descriptive_comparison', message: 'This comparison shows each player\'s values side by side. It does not rate the players.' },
+      { code: 'descriptive_comparison', message: 'A lead means being ahead on that one statistic. It does not rate the players overall.' },
       { code: 'percentiles_not_available', message: 'Position-relative percentiles are not available yet.' },
     ],
   }

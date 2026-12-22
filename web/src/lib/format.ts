@@ -1,4 +1,5 @@
-import type { StatValue } from '@/api/types'
+import type { Basis, MetricOption, StatValue } from '@/api/types'
+import { PER_90_DECIMALS, totalDecimals } from '@/lib/stat-groups'
 
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
@@ -44,4 +45,16 @@ export const STATE_REASON: Record<Exclude<StatValue['state'], 'recorded'>, strin
   missing: 'Missing from the data',
   not_recorded: 'Not recorded by the data provider this season',
   undefined: 'Not defined: no minutes played',
+}
+
+/** "£10.5m" from millions of pounds. */
+export const formatPrice = (millions: number) => `£${millions.toFixed(1)}m`
+
+export const GOALS_MINUS_XG = 'goals_minus_expected'
+
+/** A value with the decimals its statistic and basis call for; goals minus xG always shows its sign. */
+export function formatRanked(stat: StatValue, metric: Pick<MetricOption, 'metric_id' | 'unit'>, basis: Basis): string {
+  if (stat.value === null) return ''
+  const text = formatNumber(stat.value, basis === 'per_90' ? PER_90_DECIMALS : totalDecimals(metric.unit))
+  return metric.metric_id === GOALS_MINUS_XG && stat.value > 0 ? `+${text}` : text
 }

@@ -40,7 +40,7 @@ describe('compare page', () => {
     expect(api.bodies.at(-1)).toEqual({ player_ids: ['1', '2'] })
     expect(screen.getAllByRole('rowheader')).toHaveLength(26)
     expect(screen.getByRole('button', { name: 'Per 90' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(row('Goals scored')).getAllByRole('cell').map((x) => x.textContent)).toEqual(['0.50', '0.25'])
+    expect(within(row('Goals scored')).getAllByRole('cell').map((x) => x.textContent)).toEqual(['0.50Leads', '0.25'])
     expect(screen.getByText('Season 2026/27, to gameweek 2')).toBeInTheDocument()
     expect(document.title).toBe('Compare, PL-Dashboard')
   })
@@ -51,7 +51,7 @@ describe('compare page', () => {
     await screen.findByRole('table')
     await userEvent.click(screen.getByRole('button', { name: 'Season total' }))
     expect(location()).toBe('/compare?ids=1,2&view=total')
-    expect(within(row('Goals scored')).getAllByRole('cell').map((x) => x.textContent)).toEqual(['1', '2'])
+    expect(within(row('Goals scored')).getAllByRole('cell').map((x) => x.textContent)).toEqual(['1', '2Leads'])
   })
 
   it('shows minutes as a season total even in the per-90 view', async () => {
@@ -62,19 +62,31 @@ describe('compare page', () => {
       .toEqual(['1,200 min', '300 min'])
   })
 
-  it('never declares a winner: no lime, no ranking, neutral bars only where every value is available', async () => {
+  it('marks the leader of a row in words, with bars only where every value is available', async () => {
     fakeApi([a, b], profiles())
     const { container } = renderApp('/compare?ids=1,2')
     await screen.findByRole('table')
     const goals = row('Goals scored')
-    const bars = goals.querySelectorAll('.bg-bar')
+    const bars = goals.querySelectorAll('[style*="width"]')
     expect(bars).toHaveLength(2)
     expect((bars[0] as HTMLElement).style.width).toBe('100%')
     expect((bars[1] as HTMLElement).style.width).toBe('50%')
-    expect(row('Assists').querySelectorAll('.bg-bar')).toHaveLength(0)
+    expect(row('Assists').querySelectorAll('[style*="width"]')).toHaveLength(0)
     expect(within(row('Assists')).getByText(/missing from the data/i)).toBeInTheDocument()
     expect(container.querySelector('table .bg-primary, table .text-primary')).toBeNull()
-    expect(screen.getByRole('region', { name: /notes on this comparison/i })).toHaveTextContent('does not rate the players')
+    expect(screen.getByRole('region', { name: /notes on this comparison/i })).toHaveTextContent('does not rate the players overall')
+  })
+
+  it('says who leads on what, by name, and never who is better', async () => {
+    fakeApi([a, b], profiles())
+    renderApp('/compare?ids=1,2')
+    const leads = await screen.findByRole('region', { name: 'Who leads on what' })
+    const [one, two] = within(leads).getAllByRole('listitem')
+    expect(one).toHaveTextContent('Leads on 1 of 1')
+    expect(one).toHaveTextContent('Goals scored')
+    expect(two).toHaveTextContent('Leads on 0 of 1')
+    expect(leads).not.toHaveTextContent(/better|best|winner/i)
+    expect(within(row('Yellow cardsLower leads')).queryByText('Leads')).not.toBeInTheDocument() // a tie
   })
 
   it('names the players each comparability flag applies to', async () => {

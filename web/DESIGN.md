@@ -300,6 +300,19 @@ Each step: Vitest tests with mocked API data (no real data), type-check, build, 
 (`sloplint --scope app`). Hallmark's render checks take screenshots; to respect BR-11 they run only against the
 API serving the synthetic test database, never the real one, and the screenshots are not kept.
 
+## 13. Discovery (2026-12-22)
+
+- **Home** opens on live content: six season leaders, form over the last five gameweeks, and goals against xG.
+  Each card is a top five that links to its full table. The feature and step sections are gone.
+- **Leaders** (`/leaders`): one statistic at a time. The line under the title always states the statistic, basis,
+  period, minimum minutes and how many players are ranked. Tied players share a place.
+- **Players:** every column heading sorts; up to four statistic columns; ranges and statistic minimums in a
+  popover. All of it is in the URL, and "Clear all" clears the filters but keeps the columns and sorting.
+- **Compare:** the leader of each row is bolder, has the bright bar and carries the word "Leads". The summary
+  says "Leads on 6 of 11" and names the statistics. It never says who is better.
+- **Percentile scale:** `--scale-1` to `--scale-5`, one steel hue from dim to bright, in steps of 20, always with
+  the number. Never red to green, never lime.
+
 ## 11. Decisions for the owner
 
 1. Dark-only V1 in the Vantage palette (recommended), or a light theme first?

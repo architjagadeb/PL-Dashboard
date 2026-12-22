@@ -3,6 +3,7 @@ import { ChartNoAxesColumn } from 'lucide-react'
 import { usePercentiles } from '@/api/hooks'
 import type { PercentileItem, PercentilesResponse } from '@/api/types'
 import { NoticeList } from '@/components/scout/Notice'
+import { PercentileChip, PercentileScale } from '@/components/scout/PercentileChip'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/scout/states'
 import { formatNumber } from '@/lib/format'
 import { POSITION_PLURAL } from '@/lib/labels'
@@ -12,7 +13,7 @@ import { useProfile } from '@/pages/player/context'
 
 /**
  * Where the player sits among players of the same position, one statistic at a time
- * (ML_PERCENTILES section 4): counts in words first, one neutral drawing for every statistic, and
+ * (ML_PERCENTILES section 4): counts in words, the percentile on one dim-to-bright scale, and
  * nothing that adds statistics together or marks a value as good or bad.
  */
 export function Percentiles() {
@@ -49,6 +50,7 @@ function PercentileCards({ data }: { data: PercentilesResponse }) {
           In each drawing, every line is one player, ordered from the lowest per-90 value on the left to the highest on
           the right. The tall lines are this player and anyone with the same value.
         </p>
+        <PercentileScale />
       </div>
       <NoticeList notices={data.notices} className="rounded-lg border bg-card px-4 [&>p:first-child]:border-t-0" />
       <div className="columns-2 gap-4 max-[60rem]:columns-1">
@@ -85,6 +87,8 @@ function Row({ item }: { item: PercentileItem }) {
         <p className="shrink-0 text-2xl leading-tight font-medium tabular-nums">
           {formatNumber(item.per_90, PER_90_DECIMALS)}
           <span className="text-sm font-normal text-muted-foreground"> per 90</span>
+          {/* On zero the wording counts who else has none; a percentile would say less. */}
+          {item.per_90 > 0 && <PercentileChip percentile={item.percentile} className="ml-3 align-middle" />}
         </p>
       </div>
       <PoolLines item={item} />

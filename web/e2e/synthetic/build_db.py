@@ -92,6 +92,7 @@ def build(out: Path) -> Path:
             leaving = rng.random() < 0.04
             players[pid] = {"code": 50000 + pid, "first_name": first, "second_name": last, "web_name": last,
                             "team": team["id"], "element_type": etype, "status": "u" if leaving else "a",
+                            "now_cost": 40 + (pid * 7) % 75, "selected_by_percent": f"{(pid * 37) % 500 / 10:.1f}",
                             "birth_date": f"{rng.randint(1992, 2006)}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}"}
             rows = []
             regular = rng.random()

@@ -13,7 +13,7 @@ export const STAT_GROUPS: StatGroup[] = [
   { id: 'playing-time', title: 'Playing time', codes: ['minutes', 'starts'] },
   {
     id: 'attacking', title: 'Attacking',
-    codes: ['goals_scored', 'assists', 'expected_goals', 'expected_assists', 'expected_goal_involvements', 'penalties_missed'],
+    codes: ['goals_scored', 'assists', 'expected_goals', 'goals_minus_expected', 'expected_assists', 'expected_goal_involvements', 'penalties_missed'],
   },
   {
     id: 'defending', title: 'Defending',

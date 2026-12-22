@@ -62,7 +62,7 @@ def percentiles_section(data: frames.MLData, threshold: int) -> dict:
     players: dict[str, list] = {}
     for _, r in table.iterrows():
         players.setdefault(str(r["player_id"]), []).append({
-            "statistic": r["statistic"], "per90": _num(r["per90"]), "percentile": round(float(r["percentile"]), 1),
+            "statistic": r["statistic"], "per90": _num(r["per90"]), "percentile": round(float(r["percentile"]), 4),
             "pool_size": int(r["pool_size"]), "lower": int(r["lower"]), "equal": int(r["equal"]),
             "label": pc.label(r, threshold)})
     return {"model_version": PERCENTILES_VERSION, "method": "mid-rank percentile within position pool",

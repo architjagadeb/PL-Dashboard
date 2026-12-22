@@ -48,11 +48,26 @@ export interface Period {
   to_gameweek: number | null
 }
 
+export type Basis = 'total' | 'per_90'
+export type Order = 'asc' | 'desc'
+
+/** Fantasy price (millions of pounds) and the percentage of managers who own the player. */
+export interface Market {
+  price: StatValue
+  selected_by: StatValue
+}
+
+export interface DirectoryItem extends PlayerSummary {
+  market: Market
+  /** The statistics asked for with `column`, in that order. */
+  stats: { metric_id: string; total: StatValue; per_90: StatValue }[]
+}
+
 export interface DirectoryResponse {
   meta: Meta
   total: number
   excluded_missing_count: number
-  items: PlayerSummary[]
+  items: DirectoryItem[]
   empty_reason: Notice | null
 }
 
@@ -61,6 +76,16 @@ export interface DirectoryQuery {
   position?: Position[]
   club?: string[]
   include_inactive?: boolean
+  sort?: string
+  order?: Order
+  basis?: Basis
+  min_minutes?: number
+  age_min?: number
+  age_max?: number
+  price_max?: number
+  column?: string[]
+  /** `metric_id:number`, on `basis`. */
+  stat_min?: string[]
   limit?: number
   offset?: number
 }
@@ -80,6 +105,7 @@ export interface ProfileResponse {
   appearances: StatValue
   season_stats: SeasonStat[]
   percentiles: unknown[]
+  market: Market
   notices: Notice[]
 }
 
@@ -139,6 +165,11 @@ export interface ComparedMetric {
   label: string
   unit: string
   values: { player_id: string; total: StatValue; per_90: StatValue; percentile: StatValue }[]
+  /** The lower value leads (cards, goals conceded, …). */
+  lower_leads: boolean
+  /** The one player ahead; null for a tie, a missing value, or a statistic with no meaningful lead. */
+  leader_total: string | null
+  leader_per_90: string | null
 }
 
 export interface ComparisonResponse {
@@ -154,6 +185,38 @@ export interface ReferenceResponse {
   meta: Meta
   clubs: Club[]
   positions: { code: Position; label: string }[]
+  metrics: MetricOption[]
+}
+
+/** A statistic players can be sorted, filtered and ranked by. */
+export interface MetricOption {
+  metric_id: string
+  label: string
+  unit: string
+  per_90: boolean
+}
+
+export interface LeadersQuery {
+  metric: string
+  basis?: Basis
+  order?: Order
+  position?: Position[]
+  /** The latest N final gameweeks; the season when left out. */
+  window?: number
+  min_minutes?: number
+  limit?: number
+}
+
+/** GET /leaders: one statistic, one order. */
+export interface LeadersResponse {
+  meta: Meta
+  metric: MetricOption
+  basis: Basis
+  order: Order
+  period: Period
+  min_minutes: number
+  ranked: number
+  items: { place: number; player: PlayerSummary; value: StatValue; minutes: number }[]
 }
 
 /** GET /lookup/players (API_DESIGN 5.5): unknown IDs are listed, not an error. */

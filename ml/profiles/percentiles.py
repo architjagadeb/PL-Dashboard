@@ -118,7 +118,7 @@ def label(row: pd.Series | dict, min_minutes: int, context: str = "") -> str:
     else:
         text = f"{row['per90']:.2f} {stat} per 90: more than {lower} of {group}"
         text += f", the same as {equal - 1}" if equal > 1 else ""
-        text += f" (percentile {row['percentile']:.0f} in this group)."
+        text += f" (percentile {int(row['percentile'] + 0.5)} in this group)."  # half up, as the web shows it
     if n < SMALL_POOL:
         text += f" Small group ({n} players): one place moves the percentile by {100 / n:.0f} points."
     return text

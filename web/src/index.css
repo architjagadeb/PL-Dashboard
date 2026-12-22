@@ -38,6 +38,12 @@
     --ring: oklch(89% 0.19 126);
     --destructive: oklch(72% 0.15 25);
     --bar: oklch(70% 0.04 232);
+    /* Percentile scale: one hue, dim to bright. Always beside the number; never red to green. */
+    --scale-1: oklch(28% 0.03 232);
+    --scale-2: oklch(38% 0.045 232);
+    --scale-3: oklch(64% 0.06 232);
+    --scale-4: oklch(78% 0.055 232);
+    --scale-5: oklch(92% 0.03 232);
     --radius: 4px;
 }
 
@@ -62,6 +68,11 @@
     --color-ink-2: var(--ink-2);
     --color-bar: var(--bar);
     --color-destructive: var(--destructive);
+    --color-scale-1: var(--scale-1);
+    --color-scale-2: var(--scale-2);
+    --color-scale-3: var(--scale-3);
+    --color-scale-4: var(--scale-4);
+    --color-scale-5: var(--scale-5);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);

@@ -5,7 +5,9 @@ import { ApiError } from '@/api/client'
 import { useComparison } from '@/api/hooks'
 import type { ComparedMetric, ComparisonResponse, PlayerSummary, StatValue } from '@/api/types'
 import { Notice } from '@/components/scout/Notice'
+import { PercentileChip } from '@/components/scout/PercentileChip'
 import { PlayerCell } from '@/components/scout/PlayerCell'
+import { Segments } from '@/components/scout/Segments'
 import { StatValueText } from '@/components/scout/StatValueText'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/scout/states'
 import { Button } from '@/components/ui/button'
@@ -47,13 +49,12 @@ export function Compare() {
           {comparison.data && <p className="text-ink-2">{periodText(comparison.data)}</p>}
         </div>
         {ready && (
-          <div role="group" aria-label="Values shown" className="flex gap-1 rounded-full border border-input p-0.5">
-            {(['per90', 'total'] as const).map((v) => (
-              <Button key={v} size="sm" variant={view === v ? 'secondary' : 'ghost'} aria-pressed={view === v} onClick={() => go(ids, v)}>
-                {v === 'per90' ? 'Per 90' : 'Season total'}
-              </Button>
-            ))}
-          </div>
+          <Segments
+            label="Values shown"
+            value={view}
+            onChange={(v) => go(ids, v)}
+            options={[{ value: 'per90', label: 'Per 90' }, { value: 'total', label: 'Season total' }]}
+          />
         )}
       </header>
 
@@ -102,7 +103,7 @@ function Picking({ ids, onAdd, onRemove }: { ids: string[]; onAdd: (p: PlayerSum
         </div>
       }
     >
-      Values are shown side by side; nothing is ranked or scored.
+      See who leads on each statistic, side by side.
     </EmptyState>
   )
 }
@@ -149,6 +150,8 @@ function Result({ data, view, onAdd, onRemove }: {
         {notes.map((n) => <Notice key={n.key}>{n.text}</Notice>)}
       </section>
 
+      <Leads data={data} view={view} />
+
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[44rem] border-collapse text-left">
           <caption className="sr-only">
@@ -191,7 +194,39 @@ function Result({ data, view, onAdd, onRemove }: {
   )
 }
 
-/** One statistic across the players: values side by side, with neutral bars sized to the row's largest value. */
+/** Who is ahead on what: always the statistics by name, never a combined verdict. */
+function Leads({ data, view }: { data: ComparisonResponse; view: View }) {
+  const led = data.metrics.map((m) => ({ label: m.label, by: leaderOf(m, view) })).filter((m) => m.by !== null)
+  if (led.length === 0) return null
+  return (
+    <section aria-labelledby="leads-title">
+      <h2 id="leads-title" className="text-section font-semibold">Who leads on what</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {view === 'per90' ? 'Per 90' : 'Season totals'}, over the {led.length} statistics with one clear leader.
+      </p>
+      <ul className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-4">
+        {data.players.map((p) => {
+          const own = led.filter((m) => m.by === p.player_id)
+          return (
+            <li key={p.player_id} className="rounded-lg border bg-card p-5">
+              <h3 className="font-medium">
+                {p.display_name} <span className="text-sm font-normal text-muted-foreground">{p.club.short_name}</span>
+              </h3>
+              <p className="mt-1 text-2xl font-medium tabular-nums">
+                Leads on {own.length} of {led.length}
+              </p>
+              {own.length > 0 && <p className="mt-2 text-sm text-ink-2">{own.map((m) => m.label).join(', ')}</p>}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+const leaderOf = (m: ComparedMetric, view: View) => (view === 'total' ? m.leader_total : m.leader_per_90)
+
+/** One statistic across the players: values side by side, the leader's marked, with bars sized to the row's largest value. */
 function MetricRow({ metric, view }: { metric: ComparedMetric; view: View }) {
   // Per 90 is not meaningful for minutes, so that row always shows the season total.
   const useTotal = view === 'total' || NOT_PER_90.has(metric.metric_id)
@@ -200,23 +235,33 @@ function MetricRow({ metric, view }: { metric: ComparedMetric; view: View }) {
   const figures = values.map((v) => (v.state === 'recorded' ? v.value : null))
   // Bars only when every value is a recorded, non-negative figure and at least one is above zero.
   const max = figures.every((x): x is number => x !== null && x >= 0) ? Math.max(...(figures as number[])) : 0
+  const leader = leaderOf(metric, view)
   const label = NOT_PER_90.has(metric.metric_id) && view === 'per90' ? `${metric.label} (season total)` : metric.label
 
   return (
     <tr className="border-b">
-      <th scope="row" className="sticky left-0 bg-background py-2.5 pr-6 font-normal text-ink-2">{label}</th>
-      {values.map((v, i) => (
-        <td key={metric.values[i].player_id} className="py-2.5 pr-6">
-          <div className="flex items-center gap-3">
-            <StatValueText stat={v} decimals={decimals} unit={useTotal ? metric.unit : undefined} className="w-20 shrink-0 text-right" />
-            {max > 0 && (
-              <span aria-hidden className="h-1.5 w-full max-w-32 rounded-sm bg-muted">
-                <span className={cn('block h-full rounded-sm bg-bar')} style={{ width: `${((figures[i] as number) / max) * 100}%` }} />
-              </span>
-            )}
-          </div>
-        </td>
-      ))}
+      <th scope="row" className="sticky left-0 bg-background py-2.5 pr-6 font-normal text-ink-2">
+        {label}
+        {metric.lower_leads && view === 'per90' && <span className="block text-sm text-muted-foreground">Lower leads</span>}
+      </th>
+      {values.map((v, i) => {
+        const leads = metric.values[i].player_id === leader
+        const percentile = useTotal ? null : metric.values[i].percentile.value
+        return (
+          <td key={metric.values[i].player_id} data-leads={leads || undefined} className="py-2.5 pr-6">
+            <div className="flex items-center gap-3">
+              <StatValueText stat={v} decimals={decimals} unit={useTotal ? metric.unit : undefined} className={cn('w-20 shrink-0 text-right', leads ? 'text-lg font-semibold' : 'text-ink-2')} />
+              {max > 0 && (
+                <span aria-hidden className="h-1.5 w-full max-w-32 rounded-sm bg-muted">
+                  <span className={cn('block h-full rounded-sm', leads ? 'bg-foreground' : 'bg-bar')} style={{ width: `${((figures[i] as number) / max) * 100}%` }} />
+                </span>
+              )}
+              {percentile !== null && <PercentileChip percentile={percentile} />}
+              {leads && <span className="text-sm text-ink-2">Leads</span>}
+            </div>
+          </td>
+        )
+      })}
     </tr>
   )
 }

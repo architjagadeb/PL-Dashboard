@@ -1,18 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Search, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Search, SlidersHorizontal, X } from 'lucide-react'
 import { usePlayers, useReference } from '@/api/hooks'
-import type { Position } from '@/api/types'
+import type { MetricOption, Position } from '@/api/types'
+import { PriceText } from '@/components/scout/MarketText'
 import { PlayerCell } from '@/components/scout/PlayerCell'
 import { RowActions } from '@/components/scout/RowActions'
+import { Segments } from '@/components/scout/Segments'
 import { StatValueText } from '@/components/scout/StatValueText'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/scout/states'
 import { Button } from '@/components/ui/button'
-import { formatNumber } from '@/lib/format'
+import { formatNumber, formatPrice, GOALS_MINUS_XG } from '@/lib/format'
+import { PER_90_DECIMALS, totalDecimals } from '@/lib/stat-groups'
 import { useDocumentTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
 import { ClubPicker } from '@/pages/players/ClubPicker'
-import { type DirectoryState, hasFilters, PAGE_SIZE, readParams, toQuery, writeParams } from '@/pages/players/params'
+import { defaultOrder, type DirectoryState, hasFilters, PAGE_SIZE, readParams, toQuery, withoutFilters, writeParams } from '@/pages/players/params'
+import { ColumnPicker, RangeFilters } from '@/pages/players/Popovers'
 
 const POSITIONS: Position[] = ['GKP', 'DEF', 'MID', 'FWD']
 const PLURAL: Record<Position, string> = { GKP: 'Goalkeepers', DEF: 'Defenders', MID: 'Midfielders', FWD: 'Forwards' }
@@ -24,7 +28,6 @@ export function Players() {
   const state = readParams(params)
   const players = usePlayers(toQuery(state))
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const filterCount = state.positions.length + state.clubs.length + (state.includeInactive ? 1 : 0)
   const reference = useReference()
 
   /** Any filter change returns to page 1; typing replaces history, clicks push. */
@@ -32,13 +35,30 @@ export function Players() {
     setParams(writeParams({ ...state, page: 1, ...change }), { replace })
   }
 
+  const clear = () => setParams(writeParams(withoutFilters(state)))
+  const sortBy = (sort: string) =>
+    update({ sort, order: sort === state.sort ? (state.order === 'asc' ? 'desc' : 'asc') : defaultOrder(sort) })
+
+  const metrics = reference.data?.metrics ?? []
+  const metric = (id: string): MetricOption => metrics.find((m) => m.metric_id === id) ?? { metric_id: id, label: id.replaceAll('_', ' '), unit: 'count', per_90: true }
+  const per90 = state.basis === 'per_90'
   const clubName = (id: string) => reference.data?.clubs.find((c) => c.club_id === id)?.name ?? `Club ${id}`
   const chips = [
     ...(state.q.trim() ? [{ key: 'q', label: `Name contains “${state.q.trim()}”`, clear: () => update({ q: '' }) }] : []),
     ...state.positions.map((p) => ({ key: p, label: PLURAL[p], clear: () => update({ positions: state.positions.filter((x) => x !== p) }) })),
     ...state.clubs.map((c) => ({ key: `club-${c}`, label: clubName(c), clear: () => update({ clubs: state.clubs.filter((x) => x !== c) }) })),
+    ...(state.minMinutes !== null ? [{ key: 'minutes', label: `${formatNumber(state.minMinutes)}+ minutes`, clear: () => update({ minMinutes: null }) }] : []),
+    ...(state.ageMin !== null ? [{ key: 'age-min', label: `Aged ${state.ageMin} or over`, clear: () => update({ ageMin: null }) }] : []),
+    ...(state.ageMax !== null ? [{ key: 'age-max', label: `Aged ${state.ageMax} or under`, clear: () => update({ ageMax: null }) }] : []),
+    ...(state.priceMax !== null ? [{ key: 'price', label: `${formatPrice(state.priceMax)} or less`, clear: () => update({ priceMax: null }) }] : []),
+    ...state.minimums.map((m) => ({
+      key: `min-${m.metric}`, label: `${metric(m.metric).label}${per90 ? ' per 90' : ''}: ${m.value} or more`,
+      clear: () => update({ minimums: state.minimums.filter((x) => x.metric !== m.metric) }),
+    })),
     ...(state.includeInactive ? [{ key: 'inactive', label: 'Including players no longer listed', clear: () => update({ includeInactive: false }) }] : []),
   ]
+
+  const filterCount = chips.length - (state.q.trim() ? 1 : 0)
 
   const data = players.data
   const first = data && data.items.length ? (state.page - 1) * PAGE_SIZE + 1 : 0
@@ -95,6 +115,7 @@ export function Players() {
             disabled={reference.isPending}
             unavailable={reference.isError}
           />
+          <RangeFilters state={state} metrics={metrics} onChange={update} />
           <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-ink-2">
             <input
               type="checkbox"
@@ -125,10 +146,19 @@ export function Players() {
               </li>
             ))}
             <li>
-              <Button variant="link" size="sm" onClick={() => setParams(new URLSearchParams())}>Clear all</Button>
+              <Button variant="link" size="sm" onClick={clear}>Clear all</Button>
             </li>
           </ul>
         )}
+        <div className="flex flex-wrap items-center gap-3">
+          <ColumnPicker state={state} metrics={metrics} onChange={update} />
+          <Segments
+            label="Statistics as"
+            value={state.basis}
+            onChange={(basis) => update({ basis })}
+            options={[{ value: 'total', label: 'Season total' }, { value: 'per_90', label: 'Per 90' }]}
+          />
+        </div>
       </section>
 
       {players.isPending ? (
@@ -144,7 +174,7 @@ export function Players() {
           <EmptyState
             figure="loupe"
             title="No players match"
-            action={hasFilters(state) ? <Button onClick={() => setParams(new URLSearchParams())}>Clear all filters</Button> : undefined}
+            action={hasFilters(state) ? <Button onClick={clear}>Clear all filters</Button> : undefined}
           >
             {hasFilters(state) ? 'Try a shorter name or fewer filters.' : 'There are no players in the current dataset.'}
           </EmptyState>
@@ -155,24 +185,43 @@ export function Players() {
             aria-busy={players.isFetching}
             className={cn('relative overflow-x-auto transition-opacity duration-220 motion-reduce:transition-none', players.isPlaceholderData && 'opacity-60')}
           >
-            <table className="w-full min-w-[44rem] border-collapse text-left">
-              <caption className="sr-only">Players matching the filters, by name</caption>
+            <table className="w-full border-collapse text-left" style={{ minWidth: `${46 + state.columns.length * 7}rem` }}>
+              <caption className="sr-only">
+                Players matching the filters, by {sortLabel(state, metric)}
+              </caption>
               <thead>
-                <tr className="border-b text-sm text-muted-foreground">
-                  <th scope="col" className="sticky left-0 z-10 bg-background py-2 pr-6 font-normal">Player</th>
-                  <th scope="col" className="w-24 py-2 pr-6 text-right font-normal">Age</th>
-                  <th scope="col" className="w-32 py-2 pr-6 text-right font-normal">Minutes</th>
-                  <th scope="col" className="w-64 py-2 font-normal"><span className="sr-only">Actions</span></th>
+                <tr className="border-b align-bottom text-sm text-muted-foreground">
+                  <SortHeader id="name" state={state} onSort={sortBy} className="sticky left-0 z-10 bg-background">Player</SortHeader>
+                  <SortHeader id="age" state={state} onSort={sortBy} right className="w-20">Age</SortHeader>
+                  <SortHeader id="minutes" state={state} onSort={sortBy} right className="w-24">Minutes</SortHeader>
+                  <SortHeader id="price" state={state} onSort={sortBy} right className="w-24">Price</SortHeader>
+                  {state.columns.map((c) => (
+                    <SortHeader key={c} id={c} state={state} onSort={sortBy} right className="w-32">
+                      {metric(c).label}{per90 && ' per 90'}
+                    </SortHeader>
+                  ))}
+                  <th scope="col" className="w-56 py-2 font-normal"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((player) => (
                   <tr key={player.player_id} className="group border-b">
-                    <td className="sticky left-0 z-10 max-w-0 bg-background py-2.5 pr-6 transition-colors duration-120 group-hover:bg-card motion-reduce:transition-none max-[60rem]:max-w-56 max-[60rem]:min-w-48">
+                    <td className="sticky left-0 z-10 max-w-0 bg-background py-2.5 pr-6 transition-colors duration-120 group-hover:bg-card motion-reduce:transition-none max-[75rem]:max-w-56 max-[75rem]:min-w-40">
                       <PlayerCell player={player} />
                     </td>
                     <td className="py-2.5 pr-6 text-right"><StatValueText stat={player.age} /></td>
                     <td className="py-2.5 pr-6 text-right"><StatValueText stat={player.minutes} /></td>
+                    <td className="py-2.5 pr-6 text-right"><PriceText stat={player.market.price} /></td>
+                    {player.stats.map((s) => {
+                      const value = per90 ? s.per_90 : s.total
+                      const signed = s.metric_id === GOALS_MINUS_XG && (value.value ?? 0) > 0
+                      return (
+                        <td key={s.metric_id} className={cn('py-2.5 pr-6 text-right', s.metric_id === state.sort && 'font-medium')}>
+                          {signed && '+'}
+                          <StatValueText stat={value} decimals={per90 ? PER_90_DECIMALS : totalDecimals(metric(s.metric_id).unit)} />
+                        </td>
+                      )
+                    })}
                     <td className="py-2.5"><RowActions player={player} /></td>
                   </tr>
                 ))}
@@ -200,6 +249,43 @@ export function Players() {
         </>
       ) : null}
     </div>
+  )
+}
+
+const PLAIN_LABEL: Record<string, string> = { name: 'name', age: 'age', minutes: 'minutes', price: 'price', selected_by: 'ownership' }
+
+function sortLabel(state: DirectoryState, metric: (id: string) => MetricOption) {
+  const what = PLAIN_LABEL[state.sort] ?? `${metric(state.sort).label}${state.basis === 'per_90' ? ' per 90' : ''}`
+  if (state.sort === 'name') return state.order === 'asc' ? what : `${what}, Z to A`
+  return `${what}, ${state.order === 'desc' ? 'highest' : 'lowest'} first`
+}
+
+/** A column heading that sorts: first click starts at the useful end, the next one turns it round. */
+function SortHeader({ id, state, onSort, right = false, className, children }: {
+  id: string
+  state: DirectoryState
+  onSort: (id: string) => void
+  right?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  const on = state.sort === id
+  const Arrow = state.order === 'asc' ? ArrowUp : ArrowDown
+  return (
+    <th scope="col" aria-sort={on ? (state.order === 'asc' ? 'ascending' : 'descending') : undefined} className={cn('py-1 pr-6 font-normal', className)}>
+      <button
+        type="button"
+        onClick={() => onSort(id)}
+        className={cn(
+          'flex min-h-8 w-full items-end gap-1 rounded-sm py-1 transition-colors duration-120 hover:text-foreground motion-reduce:transition-none pointer-coarse:min-h-11',
+          right ? 'justify-end text-right' : 'text-left',
+          on && 'text-foreground',
+        )}
+      >
+        {on && <Arrow aria-hidden className="mb-0.5 size-3.5 shrink-0" />}
+        <span>{children}</span>
+      </button>
+    </th>
   )
 }
 
