@@ -152,7 +152,7 @@ function LedgerHeader({ data, labels }: { data: SimilarResponse; labels: Record<
       )}
       {features.length > 0 && (
         <details className="group text-sm">
-          <summary className="cursor-pointer rounded-sm text-muted-foreground hover:text-foreground">
+          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
             Statistics compared
           </summary>
           <p className="mt-1 text-ink-2">{features.join(', ')}.</p>
@@ -343,7 +343,7 @@ function Reasons({ title, items, empty, outline = false }: { title: string; item
 function Contributions({ result, query }: { result: SimilarResult; query: string }) {
   return (
     // Focusable so keyboard users can scroll it on narrow screens; it holds no links or buttons.
-    <div tabIndex={0} role="region" aria-label="Where the distance comes from" className="relative overflow-x-auto rounded-sm">
+    <div tabIndex={0} role="region" aria-label="Where the distance comes from" className="relative overflow-x-auto">
     <table className="w-full max-w-3xl min-w-[34rem] border-collapse text-left text-sm">
       <caption className="mb-2 text-left text-muted-foreground">
         Where the distance comes from: each statistic&apos;s share of the difference, with both players&apos; per-90 values

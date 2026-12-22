@@ -52,10 +52,10 @@ export function PlayerMap() {
   })
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 [&>section]:pt-6">
       <header>
-        <h1 className="text-title font-semibold">Player map</h1>
-        <p className="text-ink-2">Any two statistics per 90, one position at a time. Your shortlist is outlined.</p>
+        <h1 className="text-title">Player map</h1>
+        <p className="mt-2 text-ink-2">Any two statistics per 90, one position at a time. Your shortlist is outlined.</p>
       </header>
       <div className="flex flex-wrap items-center gap-3">
         <Segments
@@ -83,7 +83,7 @@ export function PlayerMap() {
         <>
           <Scatter points={points} x={x} y={y} typeNames={names} />
           {types && <Types data={types} group={group} />}
-          <details className="rounded-xl border bg-card px-6 py-4 max-[60rem]:px-4">
+          <details>
             <summary className="cursor-pointer py-1 font-medium">All {points.length} players as a table</summary>
             <PointTable points={points} x={x} y={y} names={names} />
           </details>
@@ -97,7 +97,7 @@ function Types({ data, group }: { data: TypesResponse; group: string }) {
   if (data.status !== 'ok') {
     return (
       <section aria-labelledby="types-title">
-        <h2 id="types-title" className="text-section font-semibold">No player types for {group}</h2>
+        <h2 id="types-title" className="text-section">No player types for {group}</h2>
         <p className="mt-1 max-w-prose text-ink-2">{data.reason}</p>
       </section>
     )
@@ -105,15 +105,15 @@ function Types({ data, group }: { data: TypesResponse; group: string }) {
   return (
     <section aria-labelledby="types-title" className="space-y-4">
       <div>
-        <h2 id="types-title" className="text-section font-semibold">Player types</h2>
+        <h2 id="types-title" className="text-section">Player types</h2>
         <p className="mt-1 max-w-prose text-ink-2">
           Among {data.pool_size} {group} with {data.min_minutes}+ minutes, the numbers fall into {data.types.length} groups.
         </p>
       </div>
-      <ul className="grid grid-cols-[repeat(auto-fit,minmax(18rem,1fr))] gap-4">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(18rem,1fr))] gap-x-12 gap-y-6">
         {data.types.map((t, i) => (
-          <li key={t.id} className="rounded-lg border bg-card p-5">
-            <h3 className="flex items-center gap-3 font-medium"><Mark type={i} />Type {t.id}, {t.players} players</h3>
+          <li key={t.id}>
+            <h3 className="flex items-center gap-3 text-lg"><Mark type={i} />Type {t.id}, {t.players} players</h3>
             <p className="mt-2 text-ink-2">{typeWords(t)}</p>
           </li>
         ))}

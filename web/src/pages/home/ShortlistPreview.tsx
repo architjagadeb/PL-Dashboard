@@ -24,7 +24,7 @@ export function ShortlistPreview() {
         {entries.length > 0 && (
           <Link
             to="/shortlist"
-            className="flex h-11 items-center rounded-sm text-sm text-ink-2 underline-offset-4 hover:text-foreground hover:underline"
+            className="flex h-11 items-center text-sm text-ink-2 underline-offset-4 hover:text-foreground hover:underline"
           >
             All {entries.length} saved
           </Link>

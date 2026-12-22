@@ -109,7 +109,7 @@ export function ColumnPicker({ state, metrics, onChange }: { state: DirectorySta
             const on = state.columns.includes(m.metric_id)
             return (
               <label key={m.metric_id} className="flex min-h-9 cursor-pointer items-center gap-2.5 px-2 text-sm hover:bg-muted has-disabled:cursor-not-allowed has-disabled:text-muted-foreground pointer-coarse:min-h-11">
-                <input type="checkbox" checked={on} disabled={!on && full} onChange={() => toggle(m.metric_id)} className="size-4 accent-primary" />
+                <input type="checkbox" checked={on} disabled={!on && full} onChange={() => toggle(m.metric_id)} className="size-4 accent-mark" />
                 {m.label}
               </label>
             )

@@ -59,8 +59,8 @@ export function Shortlist() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-title font-semibold">Shortlist</h1>
-          <p className="text-ink-2">
+          <h1 className="text-title">Shortlist</h1>
+          <p className="mt-2 text-ink-2">
             {entries.length === 1 ? '1 saved player' : `${entries.length} saved players`}, kept in this browser only.
           </p>
         </div>
@@ -134,7 +134,7 @@ export function Shortlist() {
                               aria-label={`Choose ${name} to compare`}
                               checked={chosen.includes(entry.player_id)}
                               onChange={() => toggle(entry.player_id)}
-                              className="size-4 accent-primary"
+                              className="size-4 accent-mark"
                             />
                           )}
                         </span>

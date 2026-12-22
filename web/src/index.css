@@ -2,6 +2,9 @@
  * nav: top bar, wordmark, sections, search · footer: data line beside the sections · imagery: none · signature: a name crossing from paper onto the blue field
  * axes: light/grotesk-sans/cool · posture: full-palette (field, mark, ink) · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: E, the crossing name had to survive names of 4 to 26 letters; its size and the field's edge are worked out from the name's length */
+/* Hallmark · waivers: 54 FanHome (the h1 is inside Overprint) */
+/* Hallmark · dropped n · the test hook n lived in the unit test of the removed count-up */
+/* Hallmark · dropped the drawn pitch, the changing hero word, icons in round tiles · Grid has no place for ornament */
 
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -185,6 +188,16 @@
         font-size: var(--size-narrow);
         line-height: 0.92;
         letter-spacing: -0.045em;
+    }
+    /* A field at the right of the page's container that runs off the edge of the screen. */
+    .field-right { position: relative; }
+    .field-right::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        left: 100%;
+        width: 50vw;
+        background: var(--field);
     }
     .overprint-side { margin-inline: -1.5rem; padding: 1.5rem; }
     @media (min-width: 60rem) {

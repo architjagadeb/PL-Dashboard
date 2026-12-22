@@ -68,9 +68,9 @@ export function Players() {
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-title font-semibold">Players</h1>
+        <h1 className="text-title">Players</h1>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {data && data.items.length > 0 && (
             <>Showing <span className="tabular-nums">{formatNumber(first)}</span> to{' '}
@@ -81,7 +81,7 @@ export function Players() {
       </header>
 
       <section aria-label="Filters" className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <NameSearch value={state.q} onChange={(q) => update({ q }, true)} />
           <Button
             variant="outline"
@@ -94,13 +94,14 @@ export function Players() {
             {filterCount ? `Filters, ${filterCount}` : 'Filters'}
           </Button>
           <div id="directory-filters" className={cn('contents', !filtersOpen && 'max-[60rem]:hidden')}>
-          <div role="group" aria-label="Position" className="flex flex-wrap gap-1">
+          <div role="group" aria-label="Position" className="flex w-fit flex-wrap bg-muted">
             {POSITIONS.map((p) => {
               const on = state.positions.includes(p)
               return (
                 <Button
                   key={p}
-                  variant={on ? 'secondary' : 'ghost'}
+                  variant="ghost"
+                  className={cn('px-3', on && 'text-foreground')}
                   aria-pressed={on}
                   title={PLURAL[p]}
                   onClick={() => update({ positions: on ? state.positions.filter((x) => x !== p) : [...state.positions, p] })}
@@ -118,12 +119,19 @@ export function Players() {
             unavailable={reference.isError}
           />
           {scout && <RangeFilters state={state} metrics={metrics} onChange={update} />}
+          {scout && <ColumnPicker state={state} metrics={metrics} onChange={update} />}
+          {scout && <Segments
+            label="Statistics as"
+            value={state.basis}
+            onChange={(basis) => update({ basis })}
+            options={[{ value: 'total', label: 'Season total' }, { value: 'per_90', label: 'Per 90' }]}
+          />}
           {scout && <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-ink-2">
             <input
               type="checkbox"
               checked={state.includeInactive}
               onChange={(e) => update({ includeInactive: e.target.checked })}
-              className="size-4 accent-primary"
+              className="size-4 accent-mark"
             />
             Include players no longer listed
           </label>}
@@ -135,13 +143,13 @@ export function Players() {
         {chips.length > 0 && (
           <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
             {chips.map((chip) => (
-              <li key={chip.key} className="flex h-8 items-center gap-1 rounded-full bg-muted pl-3 pr-1 text-sm">
+              <li key={chip.key} className="flex h-8 items-center gap-1 bg-muted pl-3 pr-1 text-sm">
                 {chip.label}
                 <button
                   type="button"
                   aria-label={`Remove filter: ${chip.label}`}
                   onClick={chip.clear}
-                  className="relative grid size-6 place-items-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-input hover:text-foreground motion-reduce:transition-none after:absolute after:-inset-2 after:content-['']"
+                  className="relative grid size-6 place-items-center text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground motion-reduce:transition-none after:absolute after:-inset-2 after:content-['']"
                 >
                   <X aria-hidden className="size-3.5" />
                 </button>
@@ -152,15 +160,6 @@ export function Players() {
             </li>
           </ul>
         )}
-        {scout && <div className="flex flex-wrap items-center gap-3">
-          <ColumnPicker state={state} metrics={metrics} onChange={update} />
-          <Segments
-            label="Statistics as"
-            value={state.basis}
-            onChange={(basis) => update({ basis })}
-            options={[{ value: 'total', label: 'Season total' }, { value: 'per_90', label: 'Per 90' }]}
-          />
-        </div>}
       </section>
 
       {players.isPending ? (
@@ -207,8 +206,8 @@ export function Players() {
               </thead>
               <tbody>
                 {data.items.map((player) => (
-                  <tr key={player.player_id} className="group border-b">
-                    <td className="sticky left-0 z-10 max-w-0 bg-background py-2.5 pr-6 transition-colors duration-120 group-hover:bg-card motion-reduce:transition-none max-[75rem]:max-w-56 max-[75rem]:min-w-40">
+                  <tr key={player.player_id} className="group border-b hover:bg-muted">
+                    <td className="sticky left-0 z-10 max-w-0 bg-background py-2.5 pr-6 transition-colors duration-120 group-hover:bg-muted motion-reduce:transition-none max-[75rem]:max-w-56 max-[75rem]:min-w-40">
                       <PlayerCell player={player} />
                     </td>
                     <td className="py-2.5 pr-6 text-right"><StatValueText stat={player.age} /></td>
@@ -279,7 +278,7 @@ function SortHeader({ id, state, onSort, right = false, className, children }: {
         type="button"
         onClick={() => onSort(id)}
         className={cn(
-          'flex min-h-8 w-full items-end gap-1 rounded-sm py-1 transition-colors duration-120 hover:text-foreground motion-reduce:transition-none pointer-coarse:min-h-11',
+          'flex min-h-8 w-full items-end gap-1 py-1 transition-colors duration-120 hover:text-foreground motion-reduce:transition-none pointer-coarse:min-h-11',
           right ? 'justify-end text-right' : 'text-left',
           on && 'text-foreground',
         )}
@@ -314,7 +313,7 @@ function NameSearch({ value, onChange }: { value: string; onChange: (q: string) 
   }
 
   return (
-    <label className="relative block w-full max-w-xs">
+    <label className="relative block w-52 max-[60rem]:w-full max-[60rem]:max-w-xs">
       <span className="sr-only">Search by name</span>
       <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <input
@@ -324,7 +323,7 @@ function NameSearch({ value, onChange }: { value: string; onChange: (q: string) 
         value={text}
         onChange={(e) => change(e.target.value)}
         placeholder="Search by name"
-        className="h-9 w-full rounded-sm border border-input bg-card pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+        className="h-9 w-full border-b border-input bg-muted pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
       />
     </label>
   )

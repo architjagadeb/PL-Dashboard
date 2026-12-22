@@ -7,7 +7,7 @@
  * - leaves content visible when scripts or animations do not run (it animates *from* hidden).
  * Unit tests run with motion off, so they always read the final state.
  */
-import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 
@@ -15,17 +15,6 @@ gsap.registerPlugin(useGSAP)
 
 const QUERY = '(prefers-reduced-motion: reduce)'
 const EASE = 'power3.out'
-
-function subscribe(onChange: () => void) {
-  const media = window.matchMedia(QUERY)
-  media.addEventListener('change', onChange)
-  return () => media.removeEventListener('change', onChange)
-}
-
-/** True when the user asks for reduced motion; follows changes live. */
-export function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => false)
-}
 
 let motionInTests = false
 /** Tests only: let animations run in a unit test, to check the reduced-motion fallback itself. */

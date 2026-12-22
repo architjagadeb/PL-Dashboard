@@ -16,7 +16,7 @@ export function PlayerCell({ player, link = true, className }: {
         {link ? (
           <Link
             to={`/players/${encodeURIComponent(player.player_id)}`}
-            className="truncate rounded-sm font-medium text-foreground underline-offset-4 hover:underline"
+            className="truncate font-medium text-foreground underline-offset-4 hover:underline"
           >
             {player.display_name}
           </Link>

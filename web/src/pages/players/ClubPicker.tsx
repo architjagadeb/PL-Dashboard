@@ -65,7 +65,7 @@ export function ClubPicker({ clubs, selected, onChange, disabled, unavailable }:
                       type="checkbox"
                       checked={selected.includes(club.club_id)}
                       onChange={() => toggle(club.club_id)}
-                      className="size-4 accent-primary"
+                      className="size-4 accent-mark"
                     />
                     <span className="flex-1">{club.name}</span>
                     <span className="text-muted-foreground">{club.short_name}</span>

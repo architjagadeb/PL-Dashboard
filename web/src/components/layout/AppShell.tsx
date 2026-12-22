@@ -74,7 +74,7 @@ export function AppShell() {
     <div className="flex min-h-svh flex-col overflow-x-clip">
       <a
         href="#main"
-        className="sr-only z-50 rounded-sm bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
+        className="sr-only z-50 bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
       >
         Skip to content
       </a>
@@ -135,7 +135,7 @@ function SiteFooter() {
           <ul className="flex flex-wrap gap-x-1">
             {FOOTER_NAV.map((item) => (
               <li key={item.to}>
-                <Link to={item.to} className="flex h-11 items-center rounded-sm px-3 whitespace-nowrap text-ink-2 hover:text-foreground">
+                <Link to={item.to} className="flex h-11 items-center px-3 whitespace-nowrap text-ink-2 hover:text-foreground">
                   {item.label}
                 </Link>
               </li>
@@ -201,7 +201,7 @@ function MainNav({ saved, pathname }: { saved: number; pathname: string }) {
               aria-label={item.to === '/shortlist' ? shortlistLabel(saved) : undefined}
               className={({ isActive }) =>
                 cn(
-                  'flex h-11 items-center gap-2 rounded-sm px-3 text-sm transition-colors duration-120 ease-out motion-reduce:transition-none',
+                  'flex h-11 items-center gap-2 px-3 text-sm transition-colors duration-120 ease-out motion-reduce:transition-none',
                   isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
             >
