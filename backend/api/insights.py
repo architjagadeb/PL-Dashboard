@@ -68,6 +68,29 @@ def percentiles(artifact: Artifact | None, pid: int, position: str, minutes: flo
     return {**out, "status": "ok", "reason": None, "items": items, "withheld": withheld}
 
 
+TYPES_NAME = "player-types"
+TYPES_NOTE = {"code": "types_meaning",
+              "message": "Types group players with similar numbers. They are not tactical roles, and no type is better "
+                         "than another."}
+
+
+def types(artifact: Artifact | None, position: str, labels: dict, serving_version) -> dict:
+    """One position's player types, or why it has none."""
+    out = {"position": position, "status": "unavailable", "reason": UNAVAILABLE, "model": None, "min_minutes": None,
+           "pool_size": None, "checks": None, "types": [], "members": {}, "notices": [TYPES_NOTE]}
+    sec = artifact.body.get("types") if artifact else None
+    if sec is None:
+        return out
+    info = model_info(artifact, "types", TYPES_NAME, serving_version)
+    pos = sec["positions"][position]
+    found = [{"id": t["id"], "players": t["players"],
+              "statistics": [{"metric_id": s, "label": labels.get(s, s), "per_90": v, "group_per_90": pos["pool_per_90"][s],
+                              "difference": t["difference"][s]} for s, v in t["per_90"].items()]} for t in pos["types"]]
+    return {**out, "status": pos["status"], "reason": pos["reason"], "model": info, "min_minutes": sec["min_minutes"],
+            "pool_size": pos["pool_size"], "checks": pos["checks"], "types": found, "members": pos["members"],
+            "notices": [TYPES_NOTE, *staleness_notice(info)]}
+
+
 def forecast(artifact: Artifact | None, pid: int, position: str, active: bool, labels: dict,
              serving_version) -> dict:
     out = {"player_id": str(pid), "position": position, "model": None, "origin_gameweek": None, "gameweeks": [],

@@ -191,7 +191,8 @@ The harness enforces this. Otherwise a model can memorise identities and score f
 
   It is still judged by the decision rule like everything else.
 - **Steps 3 and 4** (learned weights with XGBoost; Gaussian Mixture profiles and percentiles) wait for the re-run and for library approval.
-- **Position percentiles: built 2026-12-19** with NumPy only, ahead of the rest of step 4. Rules, statistics and labels are in analytics/ML_PERCENTILES.md. They are not in the UI (decision 4). Gaussian Mixture profiles still wait.
+- **Position percentiles: built 2026-12-19** with NumPy only, ahead of the rest of step 4. Rules, statistics and labels are in analytics/ML_PERCENTILES.md. They are not in the UI (decision 4).
+- **Gaussian Mixture profiles: built 2026-12-22**, ahead of the re-run, on the owner's approval. Only midfielders pass the stability checks. See analytics/ML_PLAYER_TYPES.md. Their use as an extra similarity is not tested.
 
 **V1.1 decision (owner, 2026-12-19).**
 - 900 minutes stays the default.

@@ -87,6 +87,43 @@ class ForecastResponse(BaseModel):
     notices: list[Notice]
 
 
+class TypeStatistic(BaseModel):
+    metric_id: str
+    label: str
+    per_90: float               # the type's mean
+    group_per_90: float         # the mean of everyone in the pool
+    difference: float           # between the two, in the pool's standard deviations
+
+
+class PlayerType(BaseModel):
+    id: str                     # a letter, largest type first; never a role or a grade
+    players: int
+    statistics: list[TypeStatistic]
+
+
+class TypeChecks(BaseModel):
+    """Adjusted Rand index: 1 is full agreement, 0 is what chance gives."""
+    refit: float                # refitted without a fifth of the players
+    halves: float               # odd gameweeks against even ones
+    halves_players: int
+    min_refit: float
+    min_halves: float
+
+
+class TypesResponse(BaseModel):
+    meta: Meta
+    position: str
+    status: Literal["ok", "not_offered", "unavailable"]
+    reason: str | None
+    model: InsightModel | None
+    min_minutes: int | None
+    pool_size: int | None
+    checks: TypeChecks | None
+    types: list[PlayerType]
+    members: dict[str, list[float]]   # player_id -> membership of each type, in order
+    notices: list[Notice]
+
+
 class SimilarOptions(BaseModel):
     """What the "Include players with fewer minutes" switch would use (PROPOSAL_FEWER_MINUTES_TOGGLE 2)."""
     meta: Meta

@@ -24,7 +24,7 @@ from pathlib import Path
 SCHEMA = 1
 PREFIX = "insights-"
 REQUIRED = ("schema", "created_utc", "dataset_version", "data_gameweek", "percentiles", "forecast")
-KEEP = 10
+KEEP = 10     # "types" (player types) is optional, so artifacts from before it are still served
 
 
 def default_dir(database: Path) -> Path:

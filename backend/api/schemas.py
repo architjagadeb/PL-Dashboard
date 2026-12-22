@@ -175,6 +175,27 @@ class SimilarResponse(BaseModel):
     notices: list[Notice]
 
 
+class GameweekMatch(BaseModel):
+    opponent: str
+    venue: Literal["home", "away"]
+
+
+class GameweekItem(BaseModel):
+    gameweek: int
+    status: Literal["played", "did_not_play", "no_match"]
+    matches: list[GameweekMatch]           # two in a double gameweek
+    values: dict[str, float | None]        # by metric_id, empty unless played; null is missing
+
+
+class GameweeksResponse(BaseModel):
+    """One player's season, gameweek by gameweek."""
+    meta: Meta
+    player_id: str
+    period: Period
+    metrics: list[MetricOption]
+    items: list[GameweekItem]
+
+
 class NextItem(BaseModel):
     player: PlayerSummary
     overall_rank: int          # place among everyone compared, whatever their age

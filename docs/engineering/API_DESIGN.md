@@ -393,6 +393,14 @@ Fan mode's "Who's the next …?" (owner decision, 2026-12-22): the active player
 - Players with no birth date are left out and counted in `unknown_age`.
 - `status` is `abstained`, with a `reason`, when the star cannot be compared.
 
+## 5.12 `GET /api/v1/players/{player_id}/gameweeks`
+
+One item per final gameweek, for the Trends tab. `status` is `played`, `did_not_play` (listed, no minutes) or `no_match` (a blank gameweek, or not yet at a club). `matches` has the opponent and venue, two in a double gameweek, whose values are added up. `values` is by `metric_id`: empty unless played, and `null` where the data is missing.
+
+## 5.13 `GET /api/v1/types?position=MID`
+
+A position's player types from the insight artifact (analytics/ML_PLAYER_TYPES.md). `status` is `ok`, `not_offered` (with a `reason`) or `unavailable` (an artifact from before types). `checks` holds the two agreement scores and their pass marks. `members` maps `player_id` to its share of each type, in the order of `types`.
+
 ---
 
 # 6. States
@@ -559,6 +567,7 @@ C8 maps C4, C5 and C6 contracts into its own Pydantic API models at this boundar
 | 0.1 | 2026-12-18 | 5.5: `/lookup/players` implemented for browser-local shortlists; maximum 100 IDs per request in V1 |
 | 0.1 | 2026-12-22 | 5.2 `metrics`; 5.3 sorting, filters, columns and `market`; 5.9 leaders and percentiles; 5.10 `/leaders` |
 | 0.1 | 2026-12-22 | 5.11 `/players/{id}/next` (fan mode) |
+| 0.1 | 2026-12-22 | 5.12 `/players/{id}/gameweeks`; 5.13 `/types` (scout mode) |
 
 ---
 

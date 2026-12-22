@@ -38,6 +38,7 @@ class ReadModel:
     # Added for the directory and leaderboards; not used by similarity.
     market: pd.DataFrame | None = None      # index player_id: price (millions of pounds), selected_by (percent)
     snapshot: Snapshot | None = None        # match rows, for totals over the latest gameweeks
+    opponents: pd.Series | None = None      # index (player_id, fixture_id): the opponent's short name
 
     def window_totals(self, gameweeks: int) -> pd.DataFrame:
         """Totals over the latest ``gameweeks`` final gameweeks, with season_totals' missing-value rules."""
@@ -53,7 +54,7 @@ def _read_only(path: Path) -> sqlite3.Connection:
     return sqlite3.connect("file:" + urllib.parse.quote(str(path.resolve())) + "?mode=ro", uri=True, autocommit=True)
 
 
-def _names(path: Path) -> tuple[int, str, pd.DataFrame]:
+def _names(path: Path) -> tuple[int, str, pd.DataFrame, pd.Series]:
     conn = _read_only(path)
     try:
         conn.execute("BEGIN")
@@ -66,13 +67,17 @@ def _names(path: Path) -> tuple[int, str, pd.DataFrame]:
             " ps.price_tenths / 10.0 AS price, ps.selected_by_percent AS selected_by"
             " FROM player_season AS ps JOIN player AS p ON p.player_id = ps.player_id"
             " JOIN club AS c ON c.club_id = ps.club_id WHERE ps.season_id = ?", conn, params=(row[1],))
-        return int(row[0]), row[1], names.set_index("player_id")
+        opponents = pd.read_sql_query(
+            "SELECT pmc.player_id, pmc.fixture_id, c.short_name AS opponent FROM player_match_club AS pmc"
+            " JOIN club AS c ON c.club_id = pmc.opponent_club_id WHERE pmc.season_id = ?", conn, params=(row[1],))
+        return (int(row[0]), row[1], names.set_index("player_id"),
+                opponents.set_index(["player_id", "fixture_id"])["opponent"].sort_index())
     finally:
         conn.close()
 
 
 def load(database: Path = DEFAULT_DATABASE) -> ReadModel:
-    version, season, names = _names(database)
+    version, season, names, opponents = _names(database)
     snapshot = read_snapshot(database, replace(EdaConfig(), dataset_version=version, season_id=season,
                                                include_inactive=True))
     if snapshot.dataset["version"] != version:  # an update finished between the two reads
@@ -88,4 +93,4 @@ def load(database: Path = DEFAULT_DATABASE) -> ReadModel:
     not_recorded = frozenset(a.loc[(a["season_id"] == season) & (a["is_recorded"] == 0), "statistic_code"])
     return ReadModel(snapshot.dataset, players, labels, totals[["appearances", *snapshot.stat_codes]],
                      snapshot.statistics.reset_index(drop=True), not_recorded,
-                     names[["price", "selected_by"]].astype(float).reindex(players.index), snapshot)
+                     names[["price", "selected_by"]].astype(float).reindex(players.index), snapshot, opponents)

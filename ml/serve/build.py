@@ -14,6 +14,8 @@ What it contains, and only this (owner rules, 2026-12-19):
   - "chance he plays" in each of the 3 gameweeks: part 1 of the two-part model (decision 8).
   Nothing for CBI, recoveries, tackles, saves, goals or assists.
 
+- player types: a Gaussian mixture per position, only where it passes its checks (ml/profiles/types.py).
+
 The quantile model runs without FPL fixture difficulty: it added nothing in the backtest (identical
 MAE without it) and the archived values may have been revised after early gameweeks.
 
@@ -43,9 +45,11 @@ from ml.forecast import features as feat
 from ml.forecast import models as m
 from ml.forecast import twopart as tp
 from ml.profiles import percentiles as pc
+from ml.profiles import types as ty
 
 PERCENTILES_VERSION = "1.0"
 FORECAST_VERSION = "1.0"
+TYPES_VERSION = "1.0"
 TARGETS = ("minutes", "expected_goals", "expected_assists")
 DROP = ("window_difficulty",)
 FIRST_CALIBRATION_ORIGIN = m.FIRST_TRAIN_ORIGIN + b.HORIZON
@@ -70,6 +74,14 @@ def percentiles_section(data: frames.MLData, threshold: int) -> dict:
             "positions": {p: {"pool_size": v.players, "statistics": list(v.stats), "withheld": v.withheld}
                           for p, v in pools.items()},
             "players": players}
+
+
+def types_section(data: frames.MLData, min_minutes: int) -> dict:
+    gws = data.final_gameweeks
+    rates, odd, even = (frames.per90(data, w) for w in (gws, [g for g in gws if g % 2], [g for g in gws if g % 2 == 0]))
+    return {"model_version": TYPES_VERSION, "method": "Gaussian mixture per position, chosen by BIC",
+            "min_minutes": min_minutes,
+            "positions": {p: ty.position_types(rates, odd, even, p, min_minutes) for p in pc.POSITIONS}}
 
 
 def forecast_section(gw: pd.DataFrame, matches: pd.DataFrame, sched: pd.DataFrame, origin: int) -> dict:
@@ -110,7 +122,8 @@ def build(database: Path, archive: Path | None, now: datetime | None = None) -> 
     return {"schema": store.SCHEMA, "created_utc": created, "dataset_version": int(data.dataset["version"]),
             "season_id": season, "data_gameweek": origin,
             "percentiles": percentiles_section(data, SimilaritySettings().min_minutes),
-            "forecast": forecast_section(gw, data.matches, sched, origin)}
+            "forecast": forecast_section(gw, data.matches, sched, origin),
+            "types": types_section(data, SimilaritySettings().floor_min_minutes)}
 
 
 def main(argv: list[str] | None = None) -> int:

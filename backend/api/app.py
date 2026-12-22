@@ -18,17 +18,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.api import directory, leaders, next_star, profile
+from backend.api import directory, gameweeks, leaders, next_star, profile
 from backend.api import metrics as metric_view
 from backend.api import comparison as comparison_view
 from backend.api import reference as reference_view
 from backend.api import insights as insights_view
 from backend.api import similar as similar_view
-from backend.api.insight_schemas import ForecastResponse, PercentilesResponse, SimilarOptions
+from backend.api.insight_schemas import ForecastResponse, PercentilesResponse, SimilarOptions, TypesResponse
 from backend.insights.store import InsightStore, default_dir
 from backend.api.data import DataSource, NoDataset, StoreUnavailable
 from backend.api.schemas import (Abstention, LookupResponse, Club, ComparisonRequest, ComparisonResponse, Confidence, Contribution,
-                                 ColumnValue, DirectoryItem, DirectoryResponse, EmptyReason, Explanation, LeaderItem,
+                                 ColumnValue, DirectoryItem, DirectoryResponse, EmptyReason, Explanation, GameweeksResponse, LeaderItem,
                                  LeadersResponse, Market, Meta, MetricOption, NextItem, NextResponse, Period, PlayerSummary, Pool,
                                  ProfileResponse, ReferenceResponse, SimilarResponse, SimilarResult, SimilarityMeta,
                                  StatValue)
@@ -337,6 +337,21 @@ def create_app(database: Path = DEFAULT_DATABASE, *, allowed_hosts: set[str] | N
         body = insights_view.forecast(insight_store.current(), pid, r["position"], r["lifecycle_status"] == "active",
                                       ds.model.labels, ds.meta["dataset_version"])
         return ForecastResponse(meta=Meta(**ds.meta), **body)
+
+    @app.get("/api/v1/players/{player_id}/gameweeks", response_model=GameweeksResponse,
+             responses={404: {"description": "Unknown player (problem details, code player_not_found)"}})
+    def player_gameweeks(player_id: Annotated[str, P(max_length=64)]):
+        ds, pid = player_or_404(player_id)
+        if pid is None:
+            return NOT_FOUND()
+        return GameweeksResponse(meta=Meta(**ds.meta), player_id=str(pid), period=Period(**profile.period(ds.model)),
+                                 metrics=metric_view.options(ds.model), items=gameweeks.season(ds.model, pid))
+
+    @app.get("/api/v1/types", response_model=TypesResponse)
+    def player_types(position: Literal["GKP", "DEF", "MID", "FWD"]):
+        ds = source.current()
+        return TypesResponse(meta=Meta(**ds.meta), **insights_view.types(
+            insight_store.current(), position, ds.model.labels, ds.meta["dataset_version"]))
 
     @app.post("/api/v1/comparison", response_model=ComparisonResponse,
               responses={404: {"description": "Unknown player IDs (problem details, code player_not_found)"}})
