@@ -109,7 +109,7 @@ uv run python -m backend.api
 
 Start the website as above. On a Mac, `uv run python -m backend.ingestion.schedule install` runs the update every day at 06:00. While a gameweek is still being confirmed, an update is rejected and the last good data stays in place.
 
-The API accepts connections only from your own computer.
+The API accepts connections only from your own computer, unless you start it with `--public HOST`.
 
 ## How it fits together
 

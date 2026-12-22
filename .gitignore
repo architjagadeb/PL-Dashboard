@@ -50,3 +50,7 @@ mlruns/
 
 # Stage 7 insight artifacts (per-player FPL-derived percentiles and forecasts, BR-11)
 data/insights/
+
+# The folder uploaded to the public host, built by scripts/build_site.py (holds FPL data): never commit
+.site/
+.vercel/

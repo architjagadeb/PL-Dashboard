@@ -115,7 +115,7 @@ describe('landing page', () => {
     renderApp('/')
     const footer = screen.getByRole('contentinfo')
     expect(await within(footer).findByText('Gameweek 2 data, updated 29 Aug 2026')).toBeInTheDocument()
-    expect(within(footer).getByText(/public Fantasy Premier League match data/)).toBeInTheDocument()
+    expect(within(footer).getByText(/An unofficial fan project, not connected to the Premier League/)).toBeInTheDocument()
     expect(within(within(footer).getByRole('navigation', { name: 'Footer' })).getAllByRole('link').map((a) => a.textContent))
       .toEqual(['The next star', 'Leaderboards', 'Player directory', 'Compare players', 'Player map', 'Your shortlist'])
   })

@@ -123,8 +123,8 @@ function SiteFooter() {
     <footer className="bg-muted">
       <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] gap-x-8 gap-y-4 px-8 py-10 text-sm max-[60rem]:grid-cols-1 max-[60rem]:px-6">
         <div className="space-y-1 text-muted-foreground">
-          <p>Runs on this computer only, from public Fantasy Premier League match data.</p>
-          <p>Private, local use only. Leaderboards rank one statistic at a time, never overall quality.</p>
+          <p>An unofficial fan project, not connected to the Premier League or its clubs. Data: Fantasy Premier League.</p>
+          <p>Leaderboards rank one statistic at a time, never overall quality. Your shortlist stays in your browser.</p>
           {data && (
             <p className="tabular-nums">
               {gw ? `Gameweek ${gw} data` : 'Data'}, updated {formatDate(data.meta.data_as_of)}
