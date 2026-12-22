@@ -94,7 +94,9 @@ def test_no_settings_stop_the_build(tmp_path):
 
 def test_the_website_and_the_api_must_agree(tmp_path):
     on, js = build_site.Accounts("https://p.supabase.co"), tmp_path / "a.js"
+    library = "k.startsWith(`sb_publishable_`)||k.startsWith(`sb_secret_`)"
     for code, accounts, fits in ((f"'{on.url}','sb_publishable_x'", on, True), ("", on, False), ("", build_site.Accounts(), True),
+                                 (f"'{on.url}','sb_publishable_x',{library}", on, True), (library, build_site.Accounts(), True),
                                  ("'sb_publishable_x'", build_site.Accounts(), False), (f"'{on.url}','sb_secret_x'", on, False)):
         js.write_text(code)
         if fits:

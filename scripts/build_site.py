@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import os
 import json
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -97,11 +98,12 @@ def read_accounts(path: Path) -> Accounts:
 def check_website(dist: Path, accounts: Accounts) -> None:
     """The website and the API must agree on whether there are accounts, and with whom."""
     code = "".join(p.read_text(encoding="utf-8") for p in dist.rglob("*.js"))
-    if "sb_secret_" in code:
+    # Supabase's library names both prefixes to tell keys apart: only a prefix with a key after it counts.
+    if re.search(r"sb_secret_[\w-]", code):
         raise SettingsError("the built website holds a Supabase secret key")
     if accounts.url and accounts.url not in code:
         raise SettingsError("the built website does not have these sign-in settings: run again without --skip-web")
-    if not accounts.url and "sb_publishable_" in code:
+    if not accounts.url and re.search(r"sb_publishable_[\w-]", code):
         raise SettingsError("the built website has sign-in settings: run again without --skip-web")
 
 
