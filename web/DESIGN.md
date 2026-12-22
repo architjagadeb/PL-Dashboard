@@ -14,9 +14,10 @@ honest about what the numbers can and cannot say. It is not a SaaS admin templat
 ## 1. Principles
 
 1. **The data is the interface.** Tables before cards, figures before decoration, one idea per screen.
-2. **Only what the API returns.** No ratings, scores out of 100, roles, form arrows, photos or crests.
+2. **Only what the API returns.** No overall ratings, scores out of 100, roles, photos or crests.
    Percentiles are shown one statistic at a time on their own tab, never combined (owner decision, 2026-12-22). Where the API says a value is missing, not recorded or undefined, the screen says so in words.
-3. **Descriptive, not evaluative.** Nothing on any screen declares one player better than another.
+3. **Rank by a named statistic, never overall** (owner decision, 2026-12-22). Leaderboards, sorting and "leads on
+   6 of 9 statistics" are welcome, and always say which statistic. Nothing calls one player better than another.
 4. **Limits are part of the result.** Confidence, abstentions, minutes and missing data are shown next to the
    thing they qualify, never hidden behind a tooltip only.
 5. **Speed.** Every action is at most one click from where the scout is; state lives in the URL.

@@ -60,14 +60,14 @@ The capture (`scripts/archive_fpl_raw.py`, S1) already paces requests at one per
 
 # 2. Ground rules for every stage
 
-- **Frozen:** the V1 similarity model (code, settings and configuration), the 153 reviewed lists, the existing API endpoints and the frontend. V1 is only ever *read*, as a baseline.
+- **Frozen:** the V1 similarity model (code, settings and configuration) and the 153 reviewed lists. V1 is only ever *read*, as a baseline, and the default `/similar` results never change. The API and the frontend are open (owner decision, 2026-12-22): new endpoints, optional parameters and response fields are fine.
 - **New work in new modules**, each with its own tests: `ml/data/`, `ml/eval/`, `ml/experiments/`, `ml/models/`, and `backend/collect/` only if section 3's gaps need it.
-- **No quality outputs.** No ratings, scores, tiers, rankings of players by merit or "best player" lists. The permitted outputs are similarity, profiles, position percentiles of single statistics, and forecasts with uncertainty.
-- **BR-11.** Real FPL data never appear in docs, screenshots, committed fixtures, model cards or MLflow artefacts that leave the machine. Tests use synthetic data. Reports give aggregates only, with no player names or IDs.
+- **Rankings by a named statistic only** (owner decision, 2026-12-22; replaces "no rankings"). Leaderboards, sorting, percentile colours and "leads on 6 of 9 statistics" are allowed. Statistics are never added up into an overall rating, score, tier or "best player": nothing in the data can validate one.
+- **Real data stays out of git:** docs, screenshots, committed fixtures, model cards and MLflow artefacts hold no real FPL data. Tests use synthetic data. BR-11 itself was withdrawn on 2026-12-22 (REQUIREMENTS.md).
 - **Git-ignored:** raw data, derived datasets, model files, the MLflow store (`mlruns/`) and experiment outputs. Nothing is committed until the owner approves.
 - **Explained, tested, documented.** Every method is one we can state in a sentence, with its assumptions; every number has a test; every decision is recorded with its reason.
 - **Fixed seeds** and versioned results files, so every number can be reproduced.
-- **One phase at a time.** Stop and report after each phase.
+- **Work from an approved plan,** through to its end, and report then (2026-12-22; it was one phase at a time).
 
 ---
 

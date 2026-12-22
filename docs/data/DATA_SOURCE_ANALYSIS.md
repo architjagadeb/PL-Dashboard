@@ -398,6 +398,8 @@ Many independent FPL tools use this API publicly. That shows the API is reachabl
 
 **Decision (2026-12-16): Option A.** It is recorded as BR-11 in REQUIREMENTS.md and will be revisited before Phase 9 (deployment). Phase 9 and the V1 release criteria assume a deployed application, so they must be updated to match. This is not legal advice.
 
+**Update (2026-12-22):** the owner withdrew BR-11 as a project rule. The terms in the table above have not changed and still apply to the owner: withdrawing our rule grants no permission. Options B and C remain the ways to get one. The app still has no crests or player photos, and nothing has been published.
+
 ---
 
 # 8. Raw response archive (ROADMAP Phase 1, task 11)

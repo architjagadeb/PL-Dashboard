@@ -372,7 +372,7 @@ The following rules define important application behavior.
 | BR-08 | Similarity scores represent statistical resemblance, not the probability of recruitment success or player interchangeability. |
 | BR-09 | Derived statistics must use documented formulas and consistent definitions. |
 | BR-10 | V1 shortlists are browser-local and do not require user authentication. |
-| BR-11 | V1 is built and run for private and personal use only. FPL data, raw or stored, is not published, shared or deployed publicly. Revisit before Phase 9 (see docs/data/DATA_SOURCE_ANALYSIS.md section 7). |
+| BR-11 | **Withdrawn as a project rule by the owner, 2026-12-22.** It read: V1 is built and run for private and personal use only; FPL data, raw or stored, is not published, shared or deployed publicly. The Premier League's own terms are unaffected by this (docs/data/DATA_SOURCE_ANALYSIS.md section 7). Real data, databases and secrets still stay out of git, and tests use synthetic players. Publishing anything is a separate step that the owner starts. |
 
 ---
 

@@ -89,7 +89,7 @@ The label states **counts** and the comparison group in plain words, with the pe
 - **"More than N of M"** or **"percentile P in this group"**. Never "top 10%", "elite", "good", "poor", "best", "worst", "rank", "better than", or a medal or position number.
   - The tests check the label text for these words.
   - "More" describes the count of an event. For yellow cards it is plainly not praise, which is the point: the wording is the same for every statistic.
-- **No colour scale** from red to green, no traffic lights, no star or bar meant to look like a score. If a bar is drawn at all, it is one neutral colour with the pool's spread behind it, and every statistic is drawn the same way.
+- **One colour scale, from dim to bright** (owner decision, 2026-12-22; it was "no colour scale"). It shows how far along the pool the value sits, always with the number beside it, and never red to green: high is not good for every statistic. No traffic lights, stars or score-like bars.
 - **One statistic per line.** Never a radar or a summary figure that adds them up visually: the area of a radar chart is itself a combination.
 - **Ties and small groups are said in words,** as above.
 
