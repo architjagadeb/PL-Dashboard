@@ -1,0 +1,65 @@
+# Fetches the day's stats, rebuilds the percentiles and forecasts, and uploads the public site.
+# It does nothing while FPL is still confirming a gameweek. If a step fails, the live site stays as it was.
+#
+# Secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID, and SITE_SETTINGS (all of web/.env.production.local).
+# This repository and its logs are public: never upload data as an artifact or a cache, and never print it.
+name: Update site
+on:
+  schedule:
+    - cron: "37 0 * * *"      # 06:07 in India
+    - cron: "37 12 * * *"     # 18:07: only does the work if the morning run did not
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: update-site
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      UV_PYTHON: "3.14"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch the live database and see if an update is due
+        id: live
+        run: python3 scripts/cloud_update.py restore
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      - uses: actions/setup-node@v4
+        if: steps.live.outputs.due == 'true'
+        with:
+          node-version: 24
+      - name: Install
+        if: steps.live.outputs.due == 'true'
+        run: |
+          pipx install uv
+          uv sync --frozen
+          npm ci --prefix web
+      - name: Fetch and check the stats
+        if: steps.live.outputs.due == 'true'
+        run: |
+          uv run --frozen python -m backend.database.migrate data/pl_dashboard.sqlite
+          uv run --frozen python -m backend.ingestion.update
+          uv run --frozen python -m ml.serve     # does nothing if the update built them; stops the job if they cannot be built
+      - name: Build the site
+        if: steps.live.outputs.due == 'true'
+        run: |
+          printf '%s\n' "$SITE_SETTINGS" > web/.env.production.local
+          uv run --frozen python scripts/build_site.py
+        env:
+          SITE_SETTINGS: ${{ secrets.SITE_SETTINGS }}
+      - name: Upload
+        if: steps.live.outputs.due == 'true'
+        run: npx --yes vercel@69.7.0 deploy --cwd .site --prod --yes --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      - name: Check the live site
+        if: steps.live.outputs.due == 'true'
+        run: python3 scripts/cloud_update.py verify
